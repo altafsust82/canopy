@@ -1,0 +1,20 @@
+# This repository is public. Only what is listed below goes up; everything else stays on this computer.
+/*
+!/.gitignore
+!/README.md
+!/canopy_folio/
+/canopy_folio/*
+!/canopy_folio/canopy-v2-app/
+!/canopy_folio/brand/
+!/canopy_folio/Start-Canopy.cmd
+!/canopy_folio/Start-Canopy-Phone.cmd
+
+# Never: people's accounts, messages and photos, keys, and private links
+storage/
+storage-backup/
+*.db
+*.db-*
+.env
+settings.env
+/canopy_folio/canopy-v2-app/figma/
+node_modules/

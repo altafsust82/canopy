@@ -1,0 +1,241 @@
+# More services for each job. These follow the three in jobs.json. A line that starts with = replaces those three.
+Plumber: Blocked drains; Taps and toilets; Washing machine hook-ups; Boiler or heater checks; Emergency visits
+Emergency plumber: Leaking tanks; Overflowing toilets; Frozen pipes; Gas leaks made safe; Night and weekend visits
+Heating engineer: Boiler service; Radiators; Thermostats; Underfloor heating; Emergency visits
+Air conditioning technician: Emergency visits; Duct cleaning; Heat pumps; Shop and office units; Advice visit
+Electrician: Rewiring; Fault finding; Outdoor power; Car chargers; Safety checks
+EV charger installer: Site check; Panel upgrades; Shared parking; Grant paperwork; Fault finding
+Locksmith: Car keys; Spare keys; Broken keys; Window locks; Smart locks
+Roofer: Leak repairs; Metal roofs; Skylights; Gutters; Full replacement
+Gutter cleaner: Gutter repairs; New gutters; Roof moss; Outside windows; Yearly plan
+Carpenter: Built-in shelves; Wardrobes; Floors; Sash windows; Repairs
+Kitchen fitter: Cabinets only; Islands; Sinks and taps; Tiling; Planning visit
+Bathroom fitter: Walk-in baths; Tiling; Toilets and basins; Small bathrooms; Planning visit
+House painter: Outside walls; Wallpaper; Woodwork; Colour advice; Whole homes
+Bricklayer: Extensions; New walls; Steps and paths; Brick repairs; Outdoor ovens
+Tiler: Kitchen floors; Showers; Outdoor tiles; Regrouting; Fireplaces
+Plasterer: Ceilings; Patch repairs; Outside render; Damp repairs; Drywall
+Flooring installer: Laminate; Vinyl; Stairs; Carpet; Repairs
+Glazier: Double glazing; Mirrors; Shop fronts; Glass doors; Emergency boarding
+Welder: Stairs; Fences; Trailers; Aluminium and steel; Sculpture and furniture
+Concrete finisher: Driveways; Patios; Garage floors; Crack repairs; Sealing
+Chimney sweep: Bird nests; Leak repairs; Fireplace repairs; Smoke tests; Certificates
+Solar installer: Site check; Cleaning; Repairs; Car charger with solar; Savings estimate
+Appliance repairer: Dishwashers; Hobs; Microwaves; Fitting new machines; Same-day visits
+Handyman: Curtains and blinds; Doors and locks; Painting; Half-day visit; Full-day visit
+Fence builder: Decking; Post replacement; Garden walls; Staining and sealing; Free measure
+Builder: Garage conversions; Kitchens; Structural walls; Outside work; Site visit
+Security installer: Doorbells; Smart locks; Monitoring; Shop systems; Yearly checks
+Gardener: Regular visits; Hedges; Lawns; Weeding; One-day tidy
+Landscaper: Decking; Lawns; Walls and steps; Garden lights; Ponds
+Tree surgeon: Tree removal; Stump grinding; Hedges; Storm damage; Reports
+Lawn care: Weeds and moss; Aeration; Edging; Leaf clearing; Season plan
+Pool cleaner: Green pool rescue; Pump repairs; Filter changes; Hot tubs; Holiday cover
+House cleaner: One-off clean; Ovens; Inside windows; Laundry; Holiday lets
+Office cleaner: Kitchens and toilets; Windows; Carpets; Supplies; After-event cleans
+Carpet cleaner: Stairs; Stain removal; Mattresses; Car seats; Offices
+Window cleaner: Conservatories; Gutters; Solar panels; Inside windows; Monthly round
+Pressure washer: Decks; Roofs; Graffiti; Bins; Shop fronts
+Pest control: Bed bugs; Cockroaches; Birds; Proofing; Business contracts
+Mover: Single items; Packing boxes; Storage; Office moves; Long distance
+Junk removal: Garden waste; Appliances; Mattresses; Office clear-outs; Builders' waste
+Home organiser: Moving in; Garages; Paperwork; Children's rooms; Follow-up visits
+Upholsterer: Sofas; Window seats; New foam; Leather repair; Fabric advice
+Laundry service: Pick-up and delivery; Dry cleaning; Shirts; Curtains; Business linen
+Hairdresser: Cut and blow-dry; Highlights; Curls; Treatments; Event hair
+Curly hair specialist: Colour for curls; Deep treatment; Lesson at home; First visit; Children's curls
+Hair braider: Locs; Children's braids; Take-down; Crochet braids; Home visits
+Hair colourist: Balayage; Root touch-up; Grey blending; Toner; Colour advice
+Barber: Hot towel shave; Children's cut; Line-up; Hair design; Home visits
+Wig maker: Repairs; Styling; Hair-loss wigs; Lace fronts; Lessons
+Nail technician: Manicure; Pedicure; Acrylics; Removal; Bridal nails
+Makeup artist: Photo shoots; Trial session; Group bookings; Film and stage; Home visits
+Bridal makeup artist: Hair and makeup; Mother of the bride; Touch-ups all day; Second look; Travel
+Lash technician: Hybrid set; Lash lift; Tint; Removal; Patch test
+Brow artist: Henna brows; Microblading; Wax and shape; Brow lesson; Patch test
+Beautician: Waxing; Manicure; Lash tint; Massage; Packages
+Waxing specialist: Arms; Underarms; Back and chest; Brows; Full body
+Tattoo artist: =Custom design; Flash design; Small tattoos; Half sleeve; Cover-ups; Fine line; Touch-ups; First meeting
+Piercer: Lip; Navel; Eyebrow; Downsizing; Aftercare check
+Henna artist: Eid henna; Feet; Pregnancy henna; Lessons; Natural paste to buy
+Tailor: Hems; Dresses; Wedding wear; Zips and repairs; Shirts
+Personal stylist: Colour advice; Online styling; Wedding guests; Work wardrobe; Capsule wardrobe
+Massage therapist: Swedish; Sports; Neck and shoulders; Couples; Home visits
+Physiotherapist: Back and neck; Shoulders; Balance; Home visits; Online visits
+Dietitian: Weight; Food allergies; Gut health; Sports food; Online visits
+Psychotherapist: Anxiety; Low mood; Family; Online sessions; First call
+Couples counsellor: Before marriage; Separation; Parenting; Longer sessions; First call
+Speech therapist: Children; Swallowing; Online sessions; School visits; First visit
+Doula: Night support; Feeding help; Birth class; Loss support; First call
+Midwife: Home birth; Feeding help; Newborn checks; Birth class; First call
+Doctor: Vaccinations; Video visits; Test results; Travel health; Repeat prescriptions
+Dentist: Cleaning; Whitening; Crowns; Children; Emergency visits
+Dental hygienist: Whitening; Polishing; Sensitive teeth; Implant care; First visit
+Optician: Children's tests; Repairs; Sunglasses; Eye pressure check; Home visits
+Chiropractor: Back pain; Neck pain; Sports injuries; Pregnancy; Packages
+Osteopath: Back pain; Headaches; Pregnancy; Babies; Sports injuries
+Acupuncturist: Pain; Sleep; Cupping; Fertility support; Packages
+Podiatrist: Ingrown nails; Heel pain; Diabetic feet; Running check; Home visits
+Occupational therapist: Children; Hand therapy; Return to work; Home changes; Online visits
+Home care nurse: Medicines; Injections; Blood tests; Night care; First assessment
+Elderly caregiver: Meals; Bathing and dressing; Shopping; Rides to visits; Dementia care
+Vet: Neutering; Dental care; Surgery; Home visits; Puppies and kittens
+Personal trainer: Small group; Online plan; Strength; Weight loss; Free first session
+Yoga teacher: Beginners; Prenatal; Workplace classes; Online classes; Retreats
+Pilates teacher: Beginners; Prenatal; Back care; Online classes; Ten classes
+Dance teacher: First wedding dance; Children; Drop-in class; Workshops; Online class
+Basketball coach: Shooting; Team training; Girls' group; Game review; Trial session
+Football coach: Goalkeepers; Team training; Girls' group; First steps; Trial session
+Swimming teacher: Babies; Stroke improvement; Open water; One to one; Trial lesson
+Tennis coach: Adults; Doubles; Holiday camp; Serve lesson; Trial lesson
+Boxing coach: One to one; Women's class; Fitness boxing; Children; Fight preparation
+Martial arts teacher: Self-defence; Private lesson; Women's class; Grading; Trial class
+Running coach: Technique check; Online plan; Group runs; Trail running; Race day plan
+Golf coach: Short game; Putting; Children; Video lesson; Six lessons
+Hiking guide: =Half-day walk; Full-day walk; Sunrise walk; Overnight trip; Private group; Beginners; Navigation lesson; School groups
+Math tutor: Homework help; Small group; Online lessons; Algebra; Catch-up plan
+Science tutor: Exam practice; Homework help; Online lessons; Small group; Trial lesson
+English tutor: Homework help; Grammar; Speaking; Online lessons; Trial lesson
+Test prep tutor: Maths section; Reading section; Essay section; Small group; Online lessons
+Language teacher: Beginners; Exam practice; Business language; Online lessons; Trial lesson
+Piano teacher: Adults; Children; Home visits; Online lessons; Accompanying
+Guitar teacher: Children; Theory; Songwriting; Online lessons; Trial lesson
+Singing teacher: Audition practice; Children; Pop and musicals; Online lessons; Trial lesson
+Drum teacher: Children; Reading music; Band practice; Online lessons; Trial lesson
+Art teacher: Watercolour; Portfolio help; Weekend workshop; Private lesson; Online lessons
+Coding teacher: JavaScript; Homework help; Career change; Online lessons; Trial lesson
+Driving instructor: Motorway driving; Refresher lesson; Automatic car; Theory help; Ten lessons
+Babysitter: Newborns; Date night; Holidays; Homework help; Overnight
+Nanny: Part time; Newborn care; School runs; Travel with family; Shared nanny
+Daycare: Babies; Toddlers; Before and after school; Trial morning; Visit us
+Life coach: Confidence; Big changes; Habits; Online sessions; Single session
+Career coach: CV review; Leadership; First job; Online sessions; Six-week plan
+Resume writer: LinkedIn profile; Resume review; Career change; Executive resume; Fast turnaround
+Lawyer: Contracts; Disputes; Business setup; Property; Letters
+Tenant lawyer: =First consultation; Eviction help; Deposit disputes; Lease review; Repairs and rent; Hearing preparation; Letters to landlord; Online advice
+Immigration lawyer: Family sponsorship; Study permits; Permanent residence; Citizenship; Visitor visas
+Family lawyer: Divorce; Custody; Child support; Adoption; Mediation
+Wills and estates lawyer: Trusts; Probate; Living wills; Will updates; First consultation
+Accountant: Company accounts; Sales tax; Payroll; New business setup; Tax letters
+Bookkeeper: Invoices; Sales tax; Software setup; Year-end files; Weekly books
+Tax preparer: Small business; Students; Rental income; Tax letters; Online filing
+Financial planner: Savings; Investing; University costs; Debt plan; First meeting
+Mortgage broker: Self-employed; Refinancing; Investment property; Pre-approval; First call
+Insurance broker: Life; Travel; Health; Landlords; Claims help
+Notary public: Power of attorney; Signatures; Affidavits; Home visits; Online appointments
+Business consultant: Pricing; New business; Team workshop; Funding plan; First call
+Marketing consultant: Social media; Search; Website review; Launch plan; Monthly support
+AI consultant: First call; Tool setup; Data and privacy review; Custom assistant; Monthly support
+HR consultant: Policies; Training; Reviews; Leaving terms; Monthly support
+IT support: Virus removal; Data recovery; New computers; Printers; Home visits
+Virtual assistant: Travel plans; Invoices; Social media; Research; Monthly hours
+Recruiter: Job adverts; Shortlists; Temporary staff; Executive search; CV advice
+Translator: Websites; Legal documents; Subtitles; Proofreading; Rush work
+Keynote speaker: Online talk; Hosting; School visit; Half-day workshop; Book signing
+Real estate agent: Selling your home; Rentals; First-time buyers; Investment property; Photos and staging
+Property manager: Inspections; Holiday lets; Leases; Accounts; Emergency calls
+Home inspector: New builds; Roof check; Electrical check; Pest check; Written report
+Graphic designer: Brochures; Social media graphics; Packaging; Book covers; Signs
+Brand designer: =Brand identity; Logo; Brand guidelines; Packaging; Brand refresh; Typeface; Social templates; Naming
+Packaging designer: Labels; Boxes; Bottles and jars; Samples; Shelf review
+Web designer: Landing pages; Brand and logo; Monthly care; Speed and search; Website review
+Web developer: Online shops; Custom features; Moving hosts; Bug fixes; Accessibility check
+App developer: iPhone apps; Android apps; App review; Store launch; Monthly support
+UX designer: Prototypes; Research; Design systems; Workshops; Accessibility review
+Copywriter: Adverts; Brand voice; Blog posts; Brochures; Editing
+Illustrator: =Commission; Book illustration; Editorial; Portraits; Prints; Packaging; Murals; Licensing
+Animator: Title sequences; Social clips; 3D; Music videos; Storyboards
+Architect: Extensions; New homes; Loft rooms; Interiors; First consultation
+Interior designer: Whole homes; Bedrooms; Online design; Shopping list; First visit
+Sign painter: Gold leaf; Vans; Murals; House numbers; Workshops
+Photographer: =Weddings; Portraits; Families; Events; Business; Prints; Half day; Full day
+Portrait photographer: Headshots; Families; Couples; Prints; Studio hour
+Wedding photographer: Engagement shoot; Album; Second photographer; Film add-on; Prints
+Newborn photographer: Bumps; Home visits; Siblings; Albums; Prints
+Food photographer: Recipes; Cookbooks; Social media set; Styling; Video clips
+Property photographer: =Homes for sale; Holiday lets; Drone; Floor plans; Video tour; Commercial buildings; Twilight photos; Next-day delivery
+Fashion photographer: Lookbook; Online shop photos; Model portfolio; Backstage; Studio day
+Videographer: Social clips; Music videos; Interviews; Drone; Live stream
+Filmmaker: =Short films; Documentaries; Music videos; Commercials; Directing; Editing; Colour grading; Screenings
+Video editor: Colour; Sound clean-up; Thumbnails; Monthly package; Rush work
+Drone pilot: Roof checks; Weddings; Mapping; Film and TV; Edited video
+Voice actor: E-learning; Phone messages; Video games; Dubbing; Demo reel
+Social media manager: Short videos; Photo day; Adverts; Account review; Monthly report
+Singer: =Weddings; Private parties; Concerts; Backing vocals; Studio sessions; Funerals; My music; Lessons
+Band: Weddings; Work events; Private parties; Our music; Merchandise
+DJ: Work events; School dances; Speakers and lights; Mixes; Lessons
+Wedding DJ: First dance edit; Lights; Dinner music; After party; Planning call
+Music producer: =Mixing; Mastering; Beats; Full production; Vocal recording; Sample packs; Lessons; Studio day
+Pianist: Ceremonies; Private parties; Accompanying; Recordings; Lessons
+Violinist: Drinks receptions; Funerals; Recordings; Duo with piano; Lessons
+Magician: Weddings; Work events; School show; Online show; Walk-around magic
+Comedian: Private parties; Writing; Online shows; Next shows; Workshops
+Storyteller: Libraries; Weddings; Festivals; Workshops; Online stories
+Children’s entertainer: Balloon animals; Magic show; Puppets; School events; Party bags
+Event planner: Venue search; Budget plan; On the day; Decor; First advice
+Wedding planner: Venue search; Budget plan; Supplier list; Weddings abroad; Decor
+Caterer: Buffets; Canapés; Drop-off trays; Staff and drinks; Tasting
+Bartender: Weddings; Work events; Alcohol-free bar; Drinks menu; Staff only
+Florist: =Bouquets; Weddings; Funerals; Table flowers; Weekly flowers; Same-day delivery; Dried flowers; Workshops
+Balloon decorator: Weddings; Shop openings; Numbers and names; Delivery; Party walls
+MC and host: Online events; Charity auctions; Birthdays; Interviews; Bilingual hosting
+Baker: =Sourdough; Buns and pastries; Celebration cakes; Weekend box; Bread subscription; Gluten-free; Shop orders; Baking class
+Cake maker: Cookies; Gluten-free; Vegan cakes; Tasting box; Delivery
+Café owner: =Coffee; Breakfast; Lunch; Cakes; Book a table; Private hire; Beans to take home; Gift cards
+Coffee cart: =Weddings; Work events; Markets; Coffee menu; Iced drinks; Hot chocolate; Custom cups; Private parties
+Restaurant: Book a table; Menu; Takeaway; Private dining; Gift cards
+Pizza shop: =Pizza menu; By the slice; Takeaway; Delivery; Book a table; Party orders; Vegan pizza; Gift cards
+Food truck: =Menu; Where we are today; Private events; Weddings; Work lunches; Pre-order; Vegan options; Festivals
+Tea house: =Tea menu; Food menu; Afternoon tea; Book a table; Tasting; Tea to take home; Private hire; Gift cards
+Private chef: Weekly cooking; Birthday dinner; Tasting menu; Special diets; Shopping included
+Meal prep cook: High protein; Vegan meals; New parents; Delivery; Trial week
+Ice cream shop: Ice cream cakes; Milkshakes; Vegan scoops; Weddings; Takeaway
+Butcher: Barbecue box; Roasts; Dry-aged beef; Pre-order; Delivery
+Potter: =Bowls and mugs; Plates; Vases; Custom orders; Wheel class; Weekly class; Seconds; Gift cards
+Jeweller: Wedding rings; Necklaces; Earrings; Resizing; Engraving
+Candle maker: Refills; Custom labels; Shops and trade; Workshops; Seasonal scents
+Furniture maker: =Tables; Chairs; Shelves; Custom pieces; Kitchens; Restoration; Ready to buy; Studio visit
+Artist: Portraits; Murals; Studio visit; Exhibitions; Licensing
+Clothing shop: Personal shopping; Made to order; Sale; Online orders; Returns
+Bookshop: Gift cards; Events; Children's books; School orders; Book subscription
+Plant shop: Bouquets; Repotting; Office plants; Workshops; Delivery
+Dog walker: Solo walk; Puppy visits; Home visits; Weekend walks; Meet and greet
+Dog groomer: Puppy's first groom; Hand stripping; De-shedding; Cats; Teeth
+Dog trainer: Recall; Reactive dogs; Group class; Home visits; Online call
+Mechanic: Yearly inspection; Air conditioning; Batteries; Engine lights; Car check before buying
+Bike mechanic: Basic tune-up; Wheel building; E-bikes; Pick-up and return; New bike build
+Car detailer: Ceramic coating; Polish; Seats and carpets; Headlights; We come to you
+Taxi driver: Hospital visits; School runs; Business account; Child seats; Hourly hire
+Phone repair: Charging ports; Tablets; Laptops; Data recovery; Used phones
+Tour guide: Museum tour; Evening walk; Day trip; Families; School groups
+Content creator: =Brand partnerships; Videos for your brand; Templates; Newsletter; Courses; Speaking; Community; Shop
+Running club: =Weekly run; Easy run; Long run; Speed session; Beginners; Race days; Join the club; Club shirts
+Book club: This month's book; Meet the author; Online meeting; Children's club; Join the club
+Cycling club: Beginners' ride; Weekend trip; Gravel ride; Join the club; Club jersey
+Comedy club: Book a table; Private hire; Gift cards; Late show; Perform here
+Charity: Events; Our work; Join us; Corporate partners; News
+Choir: Book us; Weddings; Children's choir; Recordings; Support us
+Getting married: Travel and hotels; Dress code; Gift list; RSVP; Photos
+Influencer: Shop my looks; Events and hosting; Newsletter; Media kit; Discount codes
+Fashion creator: Shop my looks; Brand partnerships; Styling; Media kit; Newsletter
+Beauty creator: Shop my shelf; Reviews; Media kit; Events; Newsletter
+Food creator: Meal plans; Kitchen tools I use; Cooking class; Media kit; Newsletter
+Travel creator: Trip planning; Group trips; Photo prints; What I pack; Media kit
+Fitness creator: Online coaching; Meal plans; Kit I use; Challenges; Media kit
+Home and craft creator: Tools I use; Workshops; Shop; Media kit; Newsletter
+YouTuber: Playlists; Membership; Kit I use; Speaking; Media kit
+Podcaster: Top episodes; Membership; Live shows; Newsletter; Shop
+Streamer: Join the community; Membership; My setup; Merchandise; Media kit
+Model: Runway; Editorial; Commercial; Digitals; Agency contact
+Design studio: Art direction; Exhibitions; Packaging; Consulting; Our work
+Interior design studio: Full design; Concept only; Furniture sourcing; Show homes; Consultation
+Architecture studio: Renovation; Interiors; Competitions; Master planning; Our work
+Branding studio: Naming; Brand strategy; Websites; Brand guidelines; Our work
+Creative director: Brand strategy; Fashion shows; Music and film; Workshops; Selected work
+Fashion designer: Bridal; Bespoke suits; Archive; Showroom visit; Press
+Photo studio: Product photos; Equipment hire; Assistants; Daylight studio; Half-day hire
+Film studio: Music videos; Editing; Colour and sound; Studio hire; Showreel
+Ceramics studio: Restaurants; Lighting; Sculpture; Studio visit; Shop
+Art gallery: Coming next; Plan a visit; Works for sale; Private viewing; Art fairs
+Curator: Collections; Talks; Artist studio visits; Public art; Past projects
+Exhibition space: Plan a visit; Artist proposals; Events; Past shows; Tours

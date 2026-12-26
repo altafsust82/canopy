@@ -1,0 +1,24 @@
+// Everything Canopy keeps: people, sessions, pages, addresses and photos, in one SQLite file.
+import {DatabaseSync} from 'node:sqlite';import fs from 'node:fs';import path from 'node:path';
+export const open=dir=>{
+  fs.mkdirSync(dir,{recursive:true});const db=new DatabaseSync(path.join(dir,'canopy.db'));
+  db.exec('PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3000;');
+  if(db.prepare('PRAGMA user_version').get().user_version<1)db.exec(`BEGIN;
+    CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE COLLATE NOCASE,pass TEXT,created INTEGER NOT NULL);
+    CREATE TABLE sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL);
+    CREATE TABLE identities(provider TEXT NOT NULL,sub TEXT NOT NULL,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(provider,sub));
+    CREATE TABLE pages(id TEXT PRIMARY KEY,user TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,slug TEXT UNIQUE,draft TEXT NOT NULL,rev INTEGER NOT NULL DEFAULT 1,live TEXT,live_at INTEGER,listed INTEGER NOT NULL DEFAULT 0,find TEXT NOT NULL DEFAULT '');
+    CREATE TABLE slugs(slug TEXT PRIMARY KEY,page TEXT REFERENCES pages(id) ON DELETE SET NULL);
+    CREATE TABLE photos(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,bytes BLOB NOT NULL,created INTEGER NOT NULL);
+    CREATE INDEX s_user ON sessions(user);CREATE INDEX p_user ON photos(user);CREATE INDEX p_listed ON pages(listed,live_at);
+    PRAGMA user_version=1;COMMIT;`);
+  /* 2: messages from visitors, people who follow a page, and the picture shown when a link is shared */
+  if(db.prepare('PRAGMA user_version').get().user_version<2)db.exec(`BEGIN;
+    ALTER TABLE pages ADD COLUMN card TEXT;
+    CREATE TABLE messages(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,reply TEXT NOT NULL,body TEXT NOT NULL,about TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,read INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE follows(who TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,at INTEGER NOT NULL,blocked INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(who,page));
+    CREATE INDEX m_page ON messages(page,at);CREATE INDEX f_page ON follows(page,at);
+    PRAGMA user_version=2;COMMIT;`);
+  const c=new Map(),q=s=>{let p=c.get(s);if(!p)c.set(s,p=db.prepare(s));return p};
+  return{db,get:(s,...a)=>q(s).get(...a),all:(s,...a)=>q(s).all(...a),run:(s,...a)=>q(s).run(...a),
+    tx(f){db.exec('BEGIN IMMEDIATE');try{const r=f();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}}};
