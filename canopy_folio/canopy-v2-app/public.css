@@ -16,7 +16,7 @@ footer{padding:18px 20px calc(18px + env(safe-area-inset-bottom));font:500 15px/
 @media(prefers-reduced-motion:no-preference){#message[open]{animation:sheet .38s cubic-bezier(.2,.9,.2,1)}@keyframes sheet{from{translate:0 60px;opacity:0}}
  .v-photo .hero>img:not(.tile){animation:near 1.5s cubic-bezier(.2,.8,.2,1) both}@keyframes near{from{scale:1.09}}.v-photo .hero .id>*,.v-photo .bd>*,.v-photo .t{animation:rise .6s cubic-bezier(.2,.9,.2,1) both;animation-delay:calc(80ms + var(--i,0)*60ms)}.v-photo .id>:nth-child(2){--i:1}.v-photo .id>:nth-child(3){--i:2}.v-photo .bd>*{--i:3}.v-photo .bd>:nth-child(n+2){--i:4}.v-photo .t:nth-child(2n){--i:5}.v-photo .t:nth-child(n+3){--i:6}@keyframes rise{from{translate:0 22px;opacity:0}}
  .v-photo .bare::after{display:block!important;inset:-45%!important;background:radial-gradient(circle at 60% 38%,color-mix(in srgb,var(--g2) 46%,transparent),transparent 34%)!important;animation:drift 9s ease-in-out infinite alternate}@keyframes drift{to{translate:-22% 9%}}
- .v-trade .fnt>*,.v-wall .fnt>*,.v-cinema .fnt>:not(.br,.ptop){animation:rise .65s cubic-bezier(.2,.9,.2,1) both;animation-delay:calc(var(--i,0)*70ms)}.fnt>:nth-child(3){--i:1}.fnt>:nth-child(4){--i:2}.fnt>:nth-child(n+5){--i:3}.fnt>:nth-child(n+8){--i:4}.v-cinema .sh>img{animation:near 1.6s cubic-bezier(.2,.8,.2,1) both}
+ .v-trade .fnt>*,.v-wall .fnt>*,.v-linen .fnt>*,.v-menu .frm>*,.v-cubist .fnt>*,.v-clinic .fnt>:not(.or),.v-cinema .fnt>:not(.br,.ptop){animation:rise .65s cubic-bezier(.2,.9,.2,1) both;animation-delay:calc(var(--i,0)*70ms)}.fnt>:nth-child(3){--i:1}.fnt>:nth-child(4){--i:2}.fnt>:nth-child(n+5){--i:3}.fnt>:nth-child(n+8){--i:4}.v-cinema .sh>img{animation:near 1.6s cubic-bezier(.2,.8,.2,1) both}
  .v-photo :is(.t,.r,.act a,.ptop a){transition:transform .16s,background .2s}.v-photo :is(.t,.r,.act a,.ptop a):active{transform:scale(.97)}}
 .qr{display:flex;flex-wrap:wrap;align-items:center;gap:20px;margin:22px 0}.qr svg{border-radius:24px;box-shadow:0 0 0 1px #180b1221,0 22px 44px -18px #7a0e3c73}.qr b{font-size:20px;font-weight:600}
 @media(max-width:339px){.pubp a b,.pubp button b{overflow-wrap:normal!important}.v-plain h1{font-size:36px}.v-plain form{flex-wrap:wrap}.v-plain input{flex:1 1 180px}}
@@ -27,3 +27,8 @@ footer{text-align:center}footer button{border:0;background:none;font:inherit;col
 /* scroll bars: a slim pill, no track and no arrows. Phones keep their own. */
 :root{--bar:#180b1259}:root:has(body.dk){--bar:#ffffff80}
 @media(hover:hover) and (pointer:fine){@supports selector(::-webkit-scrollbar){::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{min-height:56px;background:var(--bar);background-clip:content-box;border:3px solid transparent;border-radius:99px}::-webkit-scrollbar-thumb:hover{border-width:2px;background-color:var(--bar2,var(--bar))}}@supports not selector(::-webkit-scrollbar){*{scrollbar-color:var(--bar) transparent}:where(*){scrollbar-width:thin}}}
+
+/* a page that follows the visitor's own light or dark setting */
+.au{background:var(--pl)}@media(prefers-color-scheme:dark){.au{background:var(--pd)}.au footer :is(a,button){color:#fff}}
+.lt .ptop button,.lt .ptop a[aria-pressed=true]{background:#1b1817!important}
+.lkt{justify-self:center;color:inherit;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}

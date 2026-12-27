@@ -50,3 +50,5 @@
 /* scroll bars: a slim pill, no track and no arrows. Phones keep their own. */
 :root{--bar:#b3124f73}:root:has(body.cc-page){--bar:#ffffff80}
 @media(hover:hover) and (pointer:fine){@supports selector(::-webkit-scrollbar){::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{min-height:56px;background:var(--bar);background-clip:content-box;border:3px solid transparent;border-radius:99px}::-webkit-scrollbar-thumb:hover{border-width:2px;background-color:var(--bar2,var(--bar))}}@supports not selector(::-webkit-scrollbar){*{scrollbar-color:var(--bar) transparent}:where(*){scrollbar-width:thin}}}
+
+button.cd-old{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;color:inherit;min-height:48px;cursor:pointer}

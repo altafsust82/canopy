@@ -13,6 +13,8 @@ Open http://localhost:4321. `Start-Canopy.cmd` in the folder above does the same
 3. Copy `server/settings.example.env` to `storage/settings.env` and fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 4. Restart Canopy. The button appears by itself.
 
+With Google on, somebody who signs in with a company Google account also proves the website of that company, without a code. Ask for the code before anybody can sell.
+
 While the Google app is in "testing", only people you add as test users can sign in. Microsoft works the same way.
 
 ## What is where
@@ -20,7 +22,7 @@ While the Google app is in "testing", only people you add as test users can sign
 - `storage/canopy.db`: people, pages, photos, messages and follows. Back this folder up and never share it.
 - `server/server.mjs`: addresses and rules. `auth.mjs`: passwords and sessions. `oidc.mjs`: Google and Microsoft. `render.mjs`: draws published pages. `store.mjs`: the database.
 - `import.mjs`: reads a page someone brings over. `agent.mjs`: what AI assistants may do. `export.mjs`: the download of everything. `pages.mjs`: the pages at `/switch`, `/privacy` and `/new`.
-- `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first.
+- `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first. `worlds.js` draws Linen, Menu, Cubist and Clinic, and holds light and dark, corners, spacing, badges, projects and timelines for all of them.
 - `rules.js`: what a page may show. The app and the server share it.
 
 ## Addresses

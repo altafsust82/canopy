@@ -25,6 +25,11 @@ export const open=dir=>{
     CREATE TABLE reports(id TEXT PRIMARY KEY,page TEXT REFERENCES pages(id) ON DELETE CASCADE,why TEXT NOT NULL,note TEXT NOT NULL,at INTEGER NOT NULL);
     ALTER TABLE messages ADD COLUMN done INTEGER NOT NULL DEFAULT 0;
     PRAGMA user_version=3;COMMIT;`);
+  /* 4: what a message brought in, written down by the owner, and websites somebody proved are theirs */
+  if(db.prepare('PRAGMA user_version').get().user_version<4)db.exec(`BEGIN;
+    ALTER TABLE messages ADD COLUMN won REAL NOT NULL DEFAULT 0;
+    CREATE TABLE proofs(user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,site TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(user,site)) WITHOUT ROWID;
+    PRAGMA user_version=4;COMMIT;`);
   const c=new Map(),q=s=>{let p=c.get(s);if(!p)c.set(s,p=db.prepare(s));return p};
   return{db,get:(s,...a)=>q(s).get(...a),all:(s,...a)=>q(s).all(...a),run:(s,...a)=>q(s).run(...a),
     tx(f){db.exec('BEGIN IMMEDIATE');try{const r=f();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}}};
