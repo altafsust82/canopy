@@ -103,6 +103,16 @@ Files are sent with a version in their address, so browsers keep them until they
 
 Start it with `Start-Canopy-Phone.cmd`. A page opens with a QR code; scan it with the phone's camera. Phone and computer must be on the same Wi-Fi, or the computer on the phone's hotspot. Anyone on that network can open Canopy while it runs, so use this at home or on your own hotspot. Google sign-in works only on the computer, because Google does not accept network addresses.
 
+## Changing Canopy
+
+Running Canopy needs only Node. Changing it needs a few tools: open this folder (canopy-v2-app) and run `npm install` once.
+
+    npm run dev      starts Canopy, and rebuilds and restarts it when a file changes
+    npm run check    checks the types, runs the tests and builds
+    npm run attack   the attack test below
+
+Canopy is moving to TypeScript one file at a time. New code goes in `src/`. The server reads those files directly; Vite joins them into `build/shared.js` for the browser, and that file is kept in the repository. Done so far: `rules.ts` (what visitors may see) and `qr.ts`.
+
 ## Attack test
 
     node canopy_folio/canopy-v2-app/test/attack.mjs
