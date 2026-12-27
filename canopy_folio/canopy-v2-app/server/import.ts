@@ -6,6 +6,7 @@ import type { LookupAddress } from 'node:dns';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import zlib from 'node:zlib';
+import { fromExport, fromSite, oldSite, type Shop } from '../src/google.ts';
 import type { Help } from './render.ts';
 
 /** A plain sentence for the person: what went wrong. */
@@ -24,6 +25,12 @@ export type Found = {
   tel: string;
   /** The address of a picture. */
   pic?: string;
+  /** What only a business on Google has: town, hours, services with prices, photos, and when the copy was saved. */
+  town?: string;
+  hours?: string;
+  own?: { t: string; p?: string }[];
+  pics?: string[];
+  saved?: number;
 };
 
 const blocked = new net.BlockList();
@@ -406,6 +413,74 @@ export const read = (html: string, url: string, h: Help): Found => {
     pic,
   };
 };
+/** A business as Google knew it, in the shape of every other page. */
+export const shop = (s: Shop, h: Help): Found => {
+  const said = ` ${s.sort} `.toLowerCase(),
+    job =
+      h
+        .jobs()
+        .filter((j) => said.includes(` ${j.toLowerCase()} `))
+        .sort((a, b) => b.length - a.length)[0] || s.sort.slice(0, 40),
+    web = /^https?:\/\//i.test(s.web) && !oldSite(s.web) ? s.web : '';
+  const net = web && h.netOf(web);
+  return {
+    ...{
+      feel: '',
+      name: s.name,
+      line: s.line,
+      job,
+      mail: '',
+      tel: s.tel.replace(/[^+\d\s()-]/g, '').slice(0, 24),
+    },
+    nets: web ? { [net || 'web']: web } : {},
+    more: s.map && !h.risky(s.map) ? [{ t: 'Find us on Google Maps', u: s.map }] : [],
+    ...{ town: s.town, hours: s.hours, own: s.own },
+  };
+};
+/** A saved copy of a website Google made, or null when the page is something else. */
+export const googleSite = (html: string, h: Help): Found | null => {
+  const s = fromSite(html);
+  return s && { ...shop(s, h), pics: s.pics };
+};
+/* Google closed its free websites in March 2024. The Internet Archive kept copies of many of them. */
+export const oldGoogle = async (typed: string, h: Help): Promise<Found> => {
+  const host = oldSite(typed);
+  if (!host) {
+    throw new Oops('An old Google site looks like yourname.business.site.');
+  }
+  const from = LOCAL() ? 'http://' + LOCAL() : 'https://web.archive.org';
+  let list: string;
+  try {
+    list = (
+      await get(
+        `${from}/cdx/search/cdx?url=${host}&fl=timestamp,original&filter=statuscode:200&to=20240305&limit=-4`,
+        { max: 2e4, accept: 'text/plain', ms: 25000 },
+      )
+    ).body.toString('latin1');
+  } catch {
+    throw new Oops('The web archive is not answering right now. Try again in a few minutes.');
+  }
+  const l = [...list.matchAll(/^(\d{14}) (https?:\/\/\S+)$/gm)].reverse();
+  if (!l.length) {
+    throw new Oops(
+      `No copy of ${host} was kept. Check the name, or use the file from Google below: it has more in it anyway.`,
+    );
+  }
+  /* the newest copy first. The last days of some sites only say that they moved. */
+  for (const [, at, u] of l.slice(0, 3)) {
+    let r: Found | null = null;
+    try {
+      r = googleSite(
+        (await get(`${from}/web/${at}id_/${u}`, { max: 4e6, ms: 25000 })).body.toString('utf8'),
+        h,
+      );
+    } catch {}
+    if (r) {
+      return { ...r, saved: Date.UTC(+at!.slice(0, 4), +at!.slice(4, 6) - 1, +at!.slice(6, 8), 12) };
+    }
+  }
+  throw new Oops('A copy was kept, but it is empty or damaged. Use the file from Google below.');
+};
 /* words and links somebody copied by hand: "My shop: shop.com", a name above its link, or "Instagram: @me" */
 export const readText = (t: string, h: Help): Found => {
   const e = (s: string) => s.replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -459,6 +534,10 @@ export const readText = (t: string, h: Help): Found => {
 };
 /* a saved Read.cv or similar export */
 export const readJson = (o: any, h: Help): Found => {
+  const s = fromExport(o);
+  if (s) {
+    return shop(s, h);
+  }
   const html = '<script type="application/json">' + JSON.stringify(o).replace(/</g, '\\u003c') + '</script>';
   const r = read(html, 'https://read.cv/', h);
   const g = o.general || o.profile || o.basics || o;

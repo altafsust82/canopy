@@ -1,6 +1,7 @@
 /* What the app can ask for. Each address checks who is asking and what was sent. */
 import type { IncomingMessage as Req, OutgoingHttpHeaders as Heads } from 'node:http';
 import { amount, mailOk, TABLES } from '../src/rules.ts';
+import { lead, SOON } from '../src/leads.ts';
 import * as agent from './agent.ts';
 import { check, hash, id, weak } from './auth.ts';
 import { clean, pub, str, type Kept, type Public } from './clean.ts';
@@ -52,6 +53,25 @@ export function need(u: User | null | undefined): asserts u is User {
 type Answer = object | [object, Heads];
 
 type Call = (q: Req, b: any, u: User | null | undefined) => Answer | Promise<Answer>;
+
+/** The name of the website a visitor came from. Only known names are kept, never the address. */
+const SITES = {
+  Google: /(^|\.)google\./,
+  Bing: /(^|\.)bing\.com$/,
+  Instagram: /(^|\.)instagram\.com$/,
+  Facebook: /(^|\.)(facebook|fb)\.com$/,
+  TikTok: /(^|\.)tiktok\.com$/,
+  YouTube: /(^|\.)youtube\.com$/,
+  LinkedIn: /(^|\.)(linkedin\.com|lnkd\.in)$/,
+  X: /(^|\.)(t\.co|twitter\.com|x\.com)$/,
+  WhatsApp: /(^|\.)whatsapp\.com$/,
+  Pinterest: /(^|\.)pinterest\./,
+  ChatGPT: /(^|\.)(chatgpt|openai)\.com$/,
+  Perplexity: /(^|\.)perplexity\.ai$/,
+  Claude: /(^|\.)claude\.ai$/,
+};
+const camefrom = (host: string): string =>
+  Object.entries(SITES).find((x) => x[1].test(host.toLowerCase()))?.[0] || 'Other websites';
 
 export const API: Record<string, Call> = {
   'GET /api/me': (q, b, u) => state(u),
@@ -278,7 +298,7 @@ export const API: Record<string, Call> = {
       throw new No(429, 'This inbox is full.');
     }
     s.run(
-      'INSERT INTO messages VALUES(?,?,?,?,?,?,?,0,0,0,0,0)',
+      'INSERT INTO messages VALUES(?,?,?,?,?,?,?,0,0,0,0,0,?,?)',
       id(),
       p.id,
       name,
@@ -286,20 +306,45 @@ export const API: Record<string, Call> = {
       text,
       str(b.about, 60),
       Date.now(),
+      SOON.includes(b.soon) ? b.soon : '',
+      typeof b.via === 'string' && b.via && q.headers['sec-gpc'] !== '1' && q.headers.dnt !== '1'
+        ? camefrom(b.via)
+        : '',
     );
     return { ok: 1 };
   },
   'GET /api/messages'(q, b, u) {
     need(u);
     const p = mine(u);
-    return {
-      messages: p
-        ? s.all(
-            'SELECT id,name,reply,body,about,at,read,done,won,sent,nudged FROM messages WHERE page=? ORDER BY at DESC LIMIT 200',
-            p.id,
-          )
-        : [],
-    };
+    if (!p) {
+      return { messages: [] };
+    }
+    const l = s.all(
+      'SELECT id,name,reply,body,about,at,read,done,won,sent,nudged,soon,via FROM messages WHERE page=? ORDER BY at DESC LIMIT 200',
+      p.id,
+    );
+    const d: Kept = JSON.parse(p.draft);
+    const prices: Record<string, number> = {};
+    for (const [k, v] of Object.entries(d.info || {})) {
+      prices[k] = amount((v.p || '').match(/\d[\d.,]*/)?.[0] || '');
+    }
+    const who = (r: string) => (r.includes('@') ? r.toLowerCase().trim() : r.replace(/\D/g, '').slice(-9));
+    const wrote = new Set<string>();
+    /* the oldest first, so only the second message counts as writing again */
+    for (const m of [...l].reverse()) {
+      const k = who(m.reply);
+      if (!m.done && !m.sent) {
+        Object.assign(
+          m,
+          lead(m as Parameters<typeof lead>[0], {
+            before: cal?.knows(u!.id, m.reply) ? 'booked' : wrote.has(k) ? 'wrote' : '',
+            prices,
+          }),
+        );
+      }
+      wrote.add(k);
+    }
+    return { messages: l };
   },
   'POST /api/messages/read'(q, b, u) {
     need(u);
@@ -361,7 +406,14 @@ export const API: Record<string, Call> = {
     slow('im', 200, 60);
     let r: bring.Found;
     try {
-      if (typeof b.file === 'string' && b.file.length > (b.paste === true ? 3 : 20)) {
+      /* the free websites Google closed in 2024 */
+      const old = typeof b.google === 'string' ? str(b.google, 200) : '';
+      if (b.google !== undefined) {
+        if (old.length < 2) {
+          throw new No(400, 'Type the name of your old site first.', 'google');
+        }
+        r = await bring.oldGoogle(old, R.help);
+      } else if (typeof b.file === 'string' && b.file.length > (b.paste === true ? 3 : 20)) {
         const f = b.file.trim();
         r =
           b.paste === true && !/<a\b/i.test(f)
@@ -370,7 +422,8 @@ export const API: Record<string, Call> = {
               ? bring.readZip(Buffer.from(f, 'base64'), R.help)
               : f[0] === '{'
                 ? bring.readJson(JSON.parse(f), R.help)
-                : bring.read(
+                : bring.googleSite(f, R.help) ||
+                  bring.read(
                     f,
                     typeof b.url === 'string' && /^https?:/.test(b.url) ? b.url : 'https://web.archive.org/',
                     R.help,
@@ -391,13 +444,18 @@ export const API: Record<string, Call> = {
         if (!/html/.test(g.type)) {
           throw new No(400, 'That link is not a web page.', 'url');
         }
-        r = bring.read(g.body.toString('utf8'), g.url, R.help);
+        const h = g.body.toString('utf8');
+        r = bring.googleSite(h, R.help) || bring.read(h, g.url, R.help);
       }
     } catch (e) {
       if (e instanceof No) {
         throw e;
       }
-      throw new No(400, e instanceof bring.Oops ? e.message : 'That page could not be read.', 'url');
+      throw new No(
+        400,
+        e instanceof bring.Oops ? e.message : 'That page could not be read.',
+        b.google === undefined ? 'url' : 'google',
+      );
     }
     if ((b.paste === true || !r.name) && !r.more.length && !Object.keys(r.nets).some((k) => k !== 'web')) {
       throw new No(
@@ -415,6 +473,9 @@ export const API: Record<string, Call> = {
     }
     const pic = await bring.photo(r.pic);
     delete r.pic;
+    if (r.pics) {
+      r.pics = (await Promise.all(r.pics.map((x) => bring.photo(x)))).filter(Boolean).slice(0, 6);
+    }
     return { ...r, photo: pic, left: all - r.more.length };
   },
   /* prove a website: a code on the page, or a TXT record */
@@ -483,23 +544,7 @@ export const API: Record<string, Call> = {
     if (b.kind === 'view') {
       hit(p.id, 'view');
       const f = typeof b.from === 'string' ? b.from.toLowerCase() : '';
-      const n = f
-        ? (Object.entries({
-            Google: /(^|\.)google\./,
-            Bing: /(^|\.)bing\.com$/,
-            Instagram: /(^|\.)instagram\.com$/,
-            Facebook: /(^|\.)(facebook|fb)\.com$/,
-            TikTok: /(^|\.)tiktok\.com$/,
-            YouTube: /(^|\.)youtube\.com$/,
-            LinkedIn: /(^|\.)(linkedin\.com|lnkd\.in)$/,
-            X: /(^|\.)(t\.co|twitter\.com|x\.com)$/,
-            WhatsApp: /(^|\.)whatsapp\.com$/,
-            Pinterest: /(^|\.)pinterest\./,
-            ChatGPT: /(^|\.)(chatgpt|openai)\.com$/,
-            Perplexity: /(^|\.)perplexity\.ai$/,
-            Claude: /(^|\.)claude\.ai$/,
-          }).find((x) => x[1].test(f)) || ['Other websites'])[0]
-        : 'Typed, scanned or an app';
+      const n = f ? camefrom(f) : 'Typed, scanned or an app';
       hit(p.id, 'from', n);
     } else if (b.kind === 'tap' && R.labels(JSON.parse(p.live)).has(b.label)) {
       hit(p.id, 'tap', b.label);

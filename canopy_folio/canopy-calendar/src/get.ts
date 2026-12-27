@@ -44,7 +44,8 @@ const open = (ip: string): boolean =>
 const TEST = () =>
   process.env.CANOPY_URL || process.env.CALENDAR_URL ? '' : process.env.CALENDAR_LINK_TEST || '';
 type Got = { to: URL; text?: undefined } | { text: string; to?: undefined };
-const once = async (u: URL, max: number, ms: number): Promise<Got> => {
+type Send = { body: string; head: Record<string, string> };
+const once = async (u: URL, max: number, ms: number, send?: Send): Promise<Got> => {
   const test = !!TEST() && u.host === TEST(),
     host = u.hostname;
   if (!test) {
@@ -70,8 +71,9 @@ const once = async (u: URL, max: number, ms: number): Promise<Got> => {
     ip = (l.find((x) => x.family === 4) || l[0]!).address;
   }
   return new Promise((ok, no) => {
-    const q = (u.protocol === 'https:' ? https : http).get(
+    const q = (u.protocol === 'https:' ? https : http).request(
       {
+        method: send ? 'POST' : 'GET',
         protocol: u.protocol,
         host: ip,
         ...(test ? {} : { servername: host }),
@@ -82,12 +84,18 @@ const once = async (u: URL, max: number, ms: number): Promise<Got> => {
           'user-agent': 'CanopyCalendar/1.0',
           accept: 'text/calendar, text/plain;q=0.8',
           'accept-encoding': 'gzip',
+          ...(send ? { ...send.head, 'content-length': String(Buffer.byteLength(send.body)) } : {}),
         },
         signal: AbortSignal.timeout(ms),
       },
       (r) => {
         const to = r.headers.location,
           code = r.statusCode || 0;
+        if (send) {
+          /* what it says does not matter, only that it took it */
+          r.destroy();
+          return code >= 200 && code < 300 ? ok({ text: '' }) : no(new Oops(`It answered with ${code}.`));
+        }
         if ([301, 302, 303, 307, 308].includes(code) && to) {
           r.resume();
           try {
@@ -119,10 +127,18 @@ const once = async (u: URL, max: number, ms: number): Promise<Got> => {
       },
     );
     q.on('error', (e) =>
-      no(e instanceof Oops ? e : new Oops('That calendar did not answer. Try again later.')),
+      no(
+        e instanceof Oops
+          ? e
+          : new Oops(send ? 'It did not answer.' : 'That calendar did not answer. Try again later.'),
+      ),
     );
+    q.end(send?.body);
   });
 };
+/** Sends something to an address the owner gave. The same checks, and it is never followed elsewhere. */
+export const post = (url: string, body: string, head: Record<string, string>): Promise<unknown> =>
+  once(new URL(url), 0, 8000, { body, head });
 export const get = async (url: string, { max = 12e6, ms = 12000 } = {}): Promise<string> => {
   let u = new URL(url);
   for (let i = 0; i < 5; i++) {

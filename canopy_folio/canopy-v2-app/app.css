@@ -227,3 +227,48 @@ h1{font-size:min(44px,11.6vw);line-height:1;letter-spacing:-.05em;font-weight:60
 #say:not(:empty){z-index:40}#app:has(.vsw)~#say:not(:empty){top:76px}
 
 .pub.cod{overflow-x:hidden}
+
+/* ways to bring a page over */
+.way{display:grid;gap:11px;margin-top:20px}
+.way>details,.wy{border-radius:26px;background:#fff;box-shadow:0 0 0 1px #180b120d,0 18px 34px -22px #7a0e3c8c}
+.way summary,.wy{position:relative;display:flex;align-items:center;gap:15px;min-height:84px;padding:14px 18px 14px 14px;cursor:pointer;list-style:none}
+.way summary::-webkit-details-marker{display:none}
+.way summary>i,.wy>i{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff}
+.w0{background:linear-gradient(140deg,#d01c61,#8c0d3e)}.w1{background:linear-gradient(140deg,#ff5c8a,#e0246a)}.w2{background:linear-gradient(140deg,#ffb26b,#f08a2c)}.way .w2{color:#3a1505}
+.way span{flex:1;min-width:0}
+.way summary b,.wy b{display:block;font-weight:600;font-size:18px;letter-spacing:-.025em}
+.way small{display:block;font-size:15px;line-height:20px;color:var(--soft)}
+.wy>svg{color:#9d0f45;flex:none}
+.way summary::after{content:"";width:9px;height:9px;margin-right:5px;border:solid #9d0f45;border-width:0 2.2px 2.2px 0;rotate:45deg;flex:none;translate:0 -2px}
+.way [open] summary::after{rotate:225deg;translate:0 3px}
+.wy input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.wy:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+.way details[open]{padding:0 18px 18px}.way [open] summary{padding-inline:0;margin-left:-4px}
+.way .nf{margin:4px 0 0}.way .btn{margin-top:12px}
+.way h3{font-size:17px;font-weight:600;letter-spacing:-.02em;margin:24px 0 8px}
+.way ol{list-style:none;counter-reset:n;padding:0;margin:0;display:grid;gap:9px;font-size:16px;line-height:22px}
+.way li{counter-increment:n;display:block;position:relative;padding-left:38px;min-height:26px}
+.way li::before{content:counter(n);position:absolute;left:0;top:-2px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;background:var(--blush);color:#9d0f45}
+.way li a{color:#9d0f45;font-weight:600;display:inline-block;padding:9px 0;margin:-9px 0}
+.bri .pss{border-radius:26px}
+.win{overflow:hidden;border-radius:26px;background:#fff;margin:4px 0 18px;box-shadow:0 0 0 1px #180b120d,0 24px 44px -24px #7a0e3c99}
+.win>i{display:block;height:36px;background:radial-gradient(circle at 20px 50%,#b3124f 5px,transparent 5.500px),radial-gradient(circle at 38px 50%,#ffb26b 5px,transparent 5.500px),radial-gradient(circle at 56px 50%,#d9ccd1 5px,transparent 5.500px)}
+.win img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover}
+.win p{padding:14px 18px 16px}.win b{display:block;font-size:19px;font-weight:600;letter-spacing:-.03em;overflow-wrap:anywhere}
+.win small{display:block;margin-top:2px;font-size:15px;line-height:20px;color:var(--soft)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:6px}
+.kpi label{position:relative;aspect-ratio:1;border-radius:20px;overflow:hidden;cursor:pointer;box-shadow:0 0 0 1px #180b1214}
+.kpi img{width:100%;height:100%;object-fit:cover;display:block}
+.kpi input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.kpi u{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:transparent;background:#ffffffd9;box-shadow:inset 0 0 0 1.5px #180b1259}
+.kpi :checked+u{color:#fff;background:var(--berry);box-shadow:0 0 0 2px #fff}
+.kpi label:has(input:not(:checked)) img{opacity:.42}
+.kpi label:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+/* how promising a message is */
+.ibx .seg{margin:0 0 16px}.ibx .seg button{flex:1}
+.ht{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:7px 11px;margin-top:13px}
+.ht b{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 15px 0 11px;border-radius:17px;font-size:15px;font-weight:600}
+.ht span{flex:1 1 170px;font-size:15px;line-height:20px;color:var(--soft)}
+.ht.hot b{color:#fff;background:linear-gradient(95deg,#b3124f,#d92a58 62%,#e8643c);box-shadow:0 10px 20px -9px #d92a58}
+.ht.warm b{color:#5b2a05;background:#ffdcb8}
+.ht.cool b{color:#4e444a;background:#ece6e9}

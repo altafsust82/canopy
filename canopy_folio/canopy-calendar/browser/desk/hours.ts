@@ -1,6 +1,8 @@
 /* Opening hours as bars. Tap a day to change it. */
-import { DF, icon, lang } from '../shared/html.ts';
+import { DF, E, icon, lang } from '../shared/html.ts';
+import { holidayForm } from './holidays.ts';
 import { mm, opts, span, type Desk } from './state.ts';
+import type { Off } from '../../src/types.ts';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
 export const dayName = (i: number, w: 'long' | 'short' = 'long'): string =>
@@ -28,9 +30,9 @@ export const bars = (K: Desk): string => {
 };
 
 /** Days off, for everybody or for one person. path is where they are kept. */
-export const daysOff = (K: Desk, l: { from: string; to: string }[], path: string): string => {
+export const daysOff = (K: Desk, l: Off[], path: string): string => {
   const min = K.ymd(Date.now());
-  return `${l.map((o, i) => `<div class="cd-off"><b>${o.from === o.to ? K.dateText(o.from) : K.dateText(o.from) + ' to ' + K.dateText(o.to)}</b><button data-cut="${path}.${i}" aria-label="Remove these days off">${icon.x}</button></div>`).join('')}<form data-f="off" data-path="${path}" class="cd-2"><label><span>From</span><input type="date" name="f" min="${min}"></label><label><span>Until</span><input type="date" name="t" min="${min}"></label><button class="cd-btn w">Add days off</button><p class="cd-err" role="alert"></p></form>`;
+  return `${l.map((o, i) => `<div class="cd-off"><span><b>${o.from === o.to ? K.dateText(o.from) : K.dateText(o.from) + ' to ' + K.dateText(o.to)}</b>${o.why ? `<small>${E(o.why)}</small>` : ''}</span><button data-cut="${path}.${i}" aria-label="Remove these days off">${icon.x}</button></div>`).join('')}<form data-f="off" data-path="${path}" class="cd-2"><label><span>From</span><input type="date" name="f" min="${min}"></label><label><span>Until</span><input type="date" name="t" min="${min}"></label><button class="cd-btn w">Add days off</button><p class="cd-err" role="alert"></p></form>`;
 };
 
 export const hoursTab = (K: Desk): string => {
@@ -45,7 +47,7 @@ export const hoursTab = (K: Desk): string => {
     .join(
       '',
     )}<form data-f="special" class="cd-3"><label><span>Date</span><input type="date" name="d" min="${min}"></label><label><span>From</span><input type="time" name="a" value="10:00"></label><label><span>Until</span><input type="time" name="b" value="14:00"></label><button class="cd-btn w">Add this date</button><p class="cd-err" role="alert"></p></form>
-  <h2>Days off</h2>${daysOff(K, R.off, 'off')}
+  <h2>Days off</h2>${daysOff(K, R.off, 'off')}${holidayForm(K)}
   <label class="cd-f"><span>Your time zone</span><select data-r="tz">${opts(
     [...new Set([R.tz, ...(Intl.supportedValuesOf?.('timeZone') || [])])].map((t) => [
       t,

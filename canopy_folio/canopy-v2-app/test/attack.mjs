@@ -59,7 +59,7 @@ const src = fs.readFileSync(app + '/server/api.ts', 'utf8'),
   ].filter(
     (x) => !/delete$|signout|password|signup|signin|import|prove/.test(x) || /messages\/delete/.test(x),
   );
-const csrc = ['visitor', 'owner']
+const csrc = ['visitor', 'owner', 'crew', 'polls']
     .map((x) => fs.readFileSync(app + '/../canopy-calendar/src/' + x + '.ts', 'utf8'))
     .join(''),
   cals = [

@@ -1,12 +1,25 @@
 // What a visitor can do: look, book, ask for a place on the waiting list, change, cancel, and enter the video room.
 import { personOf } from './db.ts';
 import { id, isMail, isPhone, moreOf, sha, soonish, type Core, type Known } from './core.ts';
+import { crewVisitor } from './crew.ts';
+import { pollVisitor } from './polls.ts';
 import * as room from './room.ts';
 import { text } from './rules.ts';
 import { addDays, isDate, local } from './time.ts';
 import { No, type Api, type More, type Owner, type Rules, type Visit } from './types.ts';
 
 type Pass = { id: string; type: string; left: number; until: string };
+type Cut = {
+  id: string;
+  code: string;
+  kind: '%' | '-';
+  sum: number;
+  type: string;
+  until: string;
+  most: number;
+  used: number;
+  once: number;
+};
 type Once = { id: string; type: string; until: number };
 const words = (v: unknown): string[] =>
   Array.isArray(v) ? (v as unknown[]).slice(0, 20).filter((x): x is string => typeof x === 'string') : [];
@@ -73,6 +86,7 @@ export const visitor = (C: Core) => {
       money: r.money,
       pass: !!b.pass,
       extras: m.extras,
+      code: m.code || '',
       late: r.late,
       fixed: lateOf(b, r),
       thanks: r.thanks,
@@ -141,9 +155,9 @@ export const visitor = (C: Core) => {
     const p = get<Pass>(
       'SELECT id,type,left,until FROM cal_pass WHERE cal=? AND code=?',
       cal,
-      code.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+      plainCode(code),
     );
-    if (!p) throw new No(400, 'This pass code is not right.', 'pass');
+    if (!p) throw new No(400, 'This code is not right.', 'pass');
     if (p.until && p.until < day) throw new No(400, 'This pass has run out.', 'pass');
     if (p.type && p.type !== t.id) throw new No(400, 'This pass is for another kind of visit.', 'pass');
     if (p.left < n)
@@ -155,7 +169,34 @@ export const visitor = (C: Core) => {
     return p;
   };
 
+  const plainCode = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  /** A discount code, checked. null when there is no such code, then it may be a pass. */
+  const cutOf = (cal: string, code: string, t: Visit, day: string, person: string): Cut | null => {
+    const x = get<Cut>('SELECT * FROM cal_code WHERE cal=? AND code=?', cal, plainCode(code));
+    if (!x) return null;
+    if (x.until && x.until < day) throw new No(400, 'This code has run out.', 'pass');
+    if (x.type && x.type !== t.id) throw new No(400, 'This code is for another kind of visit.', 'pass');
+    if (x.most && x.used >= x.most) throw new No(400, 'This code has been used up.', 'pass');
+    if (
+      x.once &&
+      person &&
+      C.count(
+        "SELECT count(*) n FROM cal_bookings WHERE cal=? AND code=? AND person=? AND status<>'off'",
+        ...[cal, x.id, person],
+      )
+    )
+      throw new No(400, 'You have used this code before.', 'pass');
+    return x;
+  };
+  const cutWords = (x: Cut, money: string) =>
+    x.kind === '%'
+      ? x.sum + '% off'
+      : new Intl.NumberFormat('en', { style: 'currency', currency: money }).format(x.sum) + ' off';
+  const cents = (n: number) => Math.round(n * 100) / 100;
+
   const api: Api = {
+    ...pollVisitor(C),
+    ...crewVisitor(C),
     'GET open'({ query }) {
       const { w, c, r } = open(query.who),
         one = ticketOf(c.id, query.o),
@@ -178,8 +219,22 @@ export const visitor = (C: Core) => {
         policy: r.policy,
         wait: r.wait && !one,
         pass: C.count('SELECT count(*) n FROM cal_pass WHERE cal=? AND left>0', c.id) > 0,
+        code: C.count('SELECT count(*) n FROM cal_code WHERE cal=? AND (most=0 OR used<most)', c.id) > 0,
         once: !!one,
       };
+    },
+
+    /* what a code is worth, before booking */
+    'POST code'({ body, ip }) {
+      slow('p' + ip, 30, 60);
+      const { c, r } = open(body.who),
+        code = text(body.code, 30),
+        t = typeOf(r, body.type),
+        day = local(r.tz, Date.now()).date,
+        x = code ? cutOf(c.id, code, t, day, personOf(text(body.reply, 120))) : null;
+      if (x) return { kind: x.kind, sum: x.sum };
+      passOf(c.id, code, t, day, people(body.n, t));
+      return { kind: 'pass', sum: 0 };
     },
 
     /* free start times for one kind of visit. "first" is the next free moment, so an empty month can point to a full one. */
@@ -259,8 +314,8 @@ export const visitor = (C: Core) => {
         throw new No(400, 'Please accept the rules for bookings.', 'agree');
       slow('b' + ip, 10, 60);
       slow('c' + c.id, 120, 60);
-      const code = text(body.pass, 20);
-      if (code) slow('p' + ip, 20, 60);
+      const code = text(body.pass, 30);
+      if (code) slow('p' + ip, 30, 60);
       C.near.delete(c.id);
       let key = '';
       safe(() => {
@@ -279,9 +334,17 @@ export const visitor = (C: Core) => {
               'reply',
             );
         }
-        const pass = code ? passOf(c.id, code, plain, local(r.tz, now).date, n * starts.length) : null,
+        const today = local(r.tz, now).date,
+          cut = code ? cutOf(c.id, code, plain, today, personOf(reply)) : null,
+          pass = code && !cut ? passOf(c.id, code, plain, today, n * starts.length) : null,
           series = starts.length > 1 ? id() : '';
+        if (cut) more.code = `${cut.code}, ${cutWords(cut, r.money)}`;
+        /* an amount is taken off once, from the first dates on */
+        let off = cut?.kind === '-' ? cut.sum : 0;
         for (const start of starts) {
+          const whole = cents((pass ? 0 : type.price * n) + cost),
+            less = cut?.kind === '%' ? cents((whole * cut.sum) / 100) : Math.min(off, whole);
+          if (cut?.kind === '-') off = cents(off - less);
           const spot = C.place(c, r, { type, staff: text(body.staff, 12), n }, start);
           if (!spot)
             throw new No(
@@ -295,12 +358,13 @@ export const visitor = (C: Core) => {
             ...{ start, end: start + type.mins * 6e4, type: type.id, kind: type.name, place: type.place },
             ...{ name, reply, addr, note: text(body.note, 500), status: r.ask ? 'ask' : 'ok' },
             ...{ staff: spot.staff, n, series, pass: pass?.id || '' },
-            price: Math.round(((pass ? 0 : type.price * n) + cost) * 100) / 100,
-            more: more.answers.length || more.extras.length ? JSON.stringify(more) : '',
+            ...{ price: cents(whole - less), code: cut?.id || '' },
+            more: more.answers.length || more.extras.length || more.code ? JSON.stringify(more) : '',
           });
           key ||= made.key;
         }
         if (pass) run('UPDATE cal_pass SET left=left-? WHERE id=?', n * starts.length, pass.id);
+        if (cut) run('UPDATE cal_code SET used=used+1 WHERE id=?', cut.id);
         if (one) run('DELETE FROM cal_once WHERE id=?', one.id);
       });
       return { key, ...seenBy(byKey(key), w, base) };
@@ -320,11 +384,13 @@ export const visitor = (C: Core) => {
       if (C.count('SELECT count(*) n FROM cal_wait WHERE cal=?', c.id) >= 300)
         throw new No(409, 'The waiting list is full.');
       run('DELETE FROM cal_wait WHERE cal=? AND person=? AND type=?', c.id, personOf(reply), type.id);
+      const k = id();
       run(
         'INSERT INTO cal_wait VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0)',
-        ...[id(), c.id, type.id, C.personIn(r, text(body.staff, 12))?.id || '', name, reply, personOf(reply)],
+        ...[k, c.id, type.id, C.personIn(r, text(body.staff, 12))?.id || '', name, reply, personOf(reply)],
         ...[text(body.note, 200), a, b, people(body.n, type), Date.now()],
       );
+      C.tell(c.id, 'waiting.new', k);
       return { ok: 1 };
     },
 
@@ -367,9 +433,10 @@ export const visitor = (C: Core) => {
           spot = C.place(c, r, { type, staff: C.personIn(r, b.staff)?.id || '', n: b.n, not: b.id }, start);
         if (!spot) throw new No(409, 'That time was just taken. Please choose another.', 'start');
         run(
-          'UPDATE cal_bookings SET start=?,end=?,status=?,staff=?,seen=0,told=0 WHERE id=?',
+          'UPDATE cal_bookings SET start=?,end=?,status=?,staff=?,seen=0,told=0,hinted=0 WHERE id=?',
           ...[start, start + mins * 6e4, r.ask ? 'ask' : 'ok', spot.staff, b.id],
         );
+        C.tell(c.id, 'booking.moved', b.id);
       });
       C.near.delete(c.id);
       return seenBy(byKey(body.t, body.id), whoOf(b.owner), base);

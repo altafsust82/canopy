@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server/server.mjs",
     "dev": "node tools/dev.mjs",
-    "build": "vite build --mode app && vite build --mode public",
+    "build": "vite build --mode app && vite build --mode public && vite build --mode cv",
     "types": "tsc",
     "format": "prettier --write src server test",
     "test": "node --test test/*.test.ts",
@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
+    "pdfjs-dist": "6.5.438",
     "prettier": "3.10.3",
     "typescript": "7.1.2",
     "vite": "8.4.6"

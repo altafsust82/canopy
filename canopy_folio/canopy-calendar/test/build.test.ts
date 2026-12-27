@@ -10,7 +10,7 @@ const here = path.join(import.meta.dirname, '..');
 test('web/ is up to date with browser/', async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'cal-build-'));
   try {
-    for (const mode of ['book', 'desk', 'room']) {
+    for (const mode of ['book', 'desk', 'crew', 'room']) {
       await build({ root: here, mode, logLevel: 'silent', build: { outDir: out, emptyOutDir: false } });
       const same =
         fs.readFileSync(path.join(out, mode + '.js'), 'utf8') ===

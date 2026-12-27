@@ -21,13 +21,30 @@ export type Look = {
   now?: number;
   /** How many places are needed. */
   n?: number;
+  /** Rooms and things this visit needs: how many there are, and when they are in use. */
+  need?: Need[];
+};
+export type Need = { name: string; count: number; used: [from: number, to: number][] };
+/** The most that are in use at one moment between a and b. */
+export const peak = (used: Need['used'], a: number, b: number): number => {
+  const l = used.filter(([p, q]) => p < b && q > a);
+  return Math.max(0, ...l.map(([p]) => l.filter(([x, y]) => x <= p && y > p).length));
 };
 /** left: places still free. joined: somebody is already in this class. */
 export type Slot = { t: number; left: number; joined: boolean };
 
 const monday = (date: string) => addDays(date, -((weekday(date) + 6) % 7));
 
-export const slots = ({ rules, type, busy = [], from, days = 31, now = Date.now(), n = 1 }: Look): Slot[] => {
+export const slots = ({
+  rules,
+  type,
+  busy = [],
+  from,
+  days = 31,
+  now = Date.now(),
+  n = 1,
+  need = [],
+}: Look): Slot[] => {
   const out: Slot[] = [],
     { tz } = rules,
     today = local(tz, now).date,
@@ -85,6 +102,8 @@ export const slots = ({ rules, type, busy = [], from, days = 31, now = Date.now(
             break;
           }
         }
+        /* somebody who joins a class uses the room that class is already in */
+        if (!clash && !used && need.some((x) => peak(x.used, t, t + len) >= x.count)) clash = true;
         if (!clash && seats - used >= n && (used || !full))
           out.push({ t, left: seats - used, joined: used > 0 });
       }

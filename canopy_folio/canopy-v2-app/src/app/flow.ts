@@ -9,7 +9,7 @@ import { calmBox, redo } from './sheet.ts';
 import { draw } from './draw.ts';
 import { fill, wide } from './frame.ts';
 import { link, type Read, url } from './nets.ts';
-import { looks } from './page.ts';
+import { looks, ready } from './page.ts';
 import { netName } from './icons.ts';
 import { save } from './api.ts';
 import { say } from './say.ts';
@@ -25,7 +25,7 @@ export const go = (step: Step) => {
   draw();
 };
 
-export const pick = (n: string, feel = '') => {
+export const pick = (n: string, feel = '', five = false) => {
   S.tool = 'looks';
   S.pub = false;
   if (S.user && S.page && !S.shown) {
@@ -43,7 +43,13 @@ export const pick = (n: string, feel = '') => {
   S.q = n;
   S.look = 0;
   S.lk = false;
+  S.five = five;
   S.feel = feel;
+  if (S.brought) {
+    /* what they brought shows on every look, not only after choosing one */
+    S.for = '';
+    ready();
+  }
   go('look');
 };
 

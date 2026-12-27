@@ -10,7 +10,10 @@ import { nets } from './nets.ts';
 const ownLooks = () => (job(S.job)?.looks || ['two-tabs', 'ledger-lines']).slice(0, 2);
 
 export const looks = () => {
-  const f = first(S.job, job(S.job), S.feel);
+  const three = first(S.job, job(S.job), S.feel);
+  const f = S.five
+    ? [...new Set([...three, 'photo', 'wall', 'linen', 'cinema', 'cubist'])].slice(0, 5)
+    : three;
   return S.lk ? [...new Set([...f, 'photo', ...IDS, ...ownLooks()])] : f;
 };
 
@@ -36,12 +39,14 @@ export const ready = () => {
     return;
   }
   S.for = S.job;
-  S.on = [];
-  S.own = [];
-  S.info = {};
+  const b = S.brought;
+  S.brought = null;
+  S.on = b?.map((x) => x.t) || [];
+  S.own = b?.map((x) => x.t).filter((t) => !job(S.job)?.offers.includes(t)) || [];
+  S.info = Object.fromEntries((b || []).filter((x) => x.p).map((x) => [x.t, { p: x.p }]));
   S.more = !job(S.job);
   S.part = 'social';
-  S.seen = false;
+  S.seen = !!b;
   S.nets = false;
   S.mode = trade() && !S.phone ? 'phone' : '';
   if (S.mode) {

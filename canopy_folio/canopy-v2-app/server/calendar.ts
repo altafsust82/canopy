@@ -60,6 +60,8 @@ export type Calendar = {
   } | null;
   list(owner: string): Booking[];
   count(owner: string, since: number): number;
+  /** Did somebody with this email or phone number book before? */
+  knows(owner: string, reply: string): boolean;
   paid(owner: string, since: number): { n: number; sum: number };
   remove(owner: string): void;
   /** query: v shows a hidden visit, o is a link for one booking, embed is for inside another website. */

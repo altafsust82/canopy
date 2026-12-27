@@ -1,9 +1,12 @@
 // What the owner can do at their desk: bookings, clients, settings, the team, passes, links and other calendars.
 import { address, read } from './away.ts';
-import { DAY, id, moreOf, sha, soonish, type Core } from './core.ts';
+import { DAY, id, sha, soonish, type Core } from './core.ts';
+import { crewOf, crewOwner } from './crew.ts';
 import { Oops } from './get.ts';
 import { numbers } from './numbers.ts';
-import { clean, start as begin, text } from './rules.ts';
+import { sheet } from './sheet.ts';
+import { pollOwner, pollsOf } from './polls.ts';
+import { clean, start as begin, sum, text } from './rules.ts';
 import { isDate, local } from './time.ts';
 import { No, type Api, type Booking, type CalendarRow, type Rules, type Visit } from './types.ts';
 
@@ -32,19 +35,6 @@ const passCode = () => {
 
 export const ownerSide = (C: Core) => {
   const { get, all, run, safe, slow, count, rules, mine, must } = C;
-
-  const forDesk = (r: Rules) => (b: Booking) => {
-    const m = moreOf(b);
-    return {
-      ...(C.video(r, b) ? { room: '/cal/room/' + C.roomOf(b) + '#' + C.hostKey(b) } : {}),
-      ...{ id: b.id, start: b.start, end: b.end, type: b.type, kind: b.kind, place: b.place },
-      ...{ name: b.name, reply: b.reply, addr: b.addr, note: b.note, status: b.status, at: b.at },
-      ...{ seen: !!b.seen, paid: b.paid, staff: b.staff, n: b.n, price: b.price, mark: b.mark },
-      ...{ series: b.series, pass: !!b.pass, person: b.person, told: b.told },
-      answers: m.answers,
-      extras: m.extras,
-    };
-  };
 
   /** Who is waiting, and the first time that would suit each of them now. */
   const waiting = (c: CalendarRow, r: Rules) => {
@@ -89,18 +79,25 @@ export const ownerSide = (C: Core) => {
         "SELECT * FROM cal_bookings WHERE cal=? AND end>? AND status<>'off' ORDER BY start LIMIT 500",
         c.id,
         t - 36 * 36e5,
-      ).map(forDesk(r)),
+      ).map(C.forDesk(r)),
       past: all<Booking>(
         "SELECT * FROM cal_bookings WHERE cal=? AND (end<=? OR status='off') AND kind<>'' ORDER BY start DESC LIMIT 40",
         c.id,
         t,
-      ).map(forDesk(r)),
+      ).map(C.forDesk(r)),
       wait: waiting(c, r),
       once: all('SELECT id,type,note,until FROM cal_once WHERE cal=? ORDER BY at DESC LIMIT 50', c.id),
       passes: all(
         'SELECT id,code,name,type,total,left,until FROM cal_pass WHERE cal=? ORDER BY at DESC LIMIT 200',
         c.id,
       ),
+      codes: all(
+        'SELECT id,code,kind,sum,type,until,most,used,once FROM cal_code WHERE cal=? ORDER BY at DESC LIMIT 100',
+        c.id,
+      ),
+      polls: pollsOf(C, c),
+      crew: crewOf(C, c),
+      hooks: all('SELECT id,url,secret,ok,err FROM cal_hook WHERE cal=? ORDER BY at', c.id),
     };
   };
   type Row = Booking | undefined;
@@ -120,6 +117,8 @@ export const ownerSide = (C: Core) => {
   const inTeam = (r: Rules, v: unknown): string => C.personIn(r, text(v, 12))?.id || '';
 
   const api: Api = {
+    ...pollOwner(C, desk),
+    ...crewOwner(C, desk),
     'GET desk': ({ owner }) => desk(owner),
     'POST begin'({ owner, body, name }) {
       if (!mine(owner))
@@ -157,6 +156,7 @@ export const ownerSide = (C: Core) => {
               `${p.name} still has ${n} ${n === 1 ? 'visit' : 'visits'}. Move or cancel them first.`,
             );
           run('UPDATE cal_links SET staff=? WHERE cal=? AND staff=?', '', c.id, p.id);
+          run('DELETE FROM cal_crew WHERE cal=? AND person=?', c.id, p.id);
         }
       run('UPDATE cal_calendars SET rules=? WHERE id=?', JSON.stringify(x.rules), c.id);
       return desk(owner);
@@ -188,8 +188,10 @@ export const ownerSide = (C: Core) => {
                 )
               : [b];
           for (const x of l)
-            if (body.yes) run("UPDATE cal_bookings SET status='ok' WHERE id=?", x.id);
-            else C.drop(x, b.seen ? 1 : 0);
+            if (body.yes) {
+              run("UPDATE cal_bookings SET status='ok' WHERE id=?", x.id);
+              if (x.status === 'ask') C.tell(c.id, 'booking.confirmed', x.id);
+            } else C.drop(x, b.seen ? 1 : 0);
         });
       if (c) C.near.delete(c.id);
       return desk(owner);
@@ -229,6 +231,8 @@ export const ownerSide = (C: Core) => {
                 : 'There is already something at that time.',
               'start',
             );
+          const gone = C.lacks(c, r, type, a, b, fits);
+          if (gone) throw new No(409, `${gone}: all in use at that time.`, 'start');
           const made = C.write(c, {
             ...{ start: a, end: b, type: type.id, kind: type.name, place: type.place, name, status: 'ok' },
             ...{ reply: text(body.reply, 120), addr: text(body.addr, 160), note: text(body.note, 500) },
@@ -255,7 +259,13 @@ export const ownerSide = (C: Core) => {
         const end = start + b.end - b.start;
         if (C.clash(c, start, end, staff, { not: b.id, n: b.n, ...(type ? { type } : {}) }))
           throw new No(409, 'There is already something at that time.', 'start');
-        run('UPDATE cal_bookings SET start=?,end=?,staff=?,told=0 WHERE id=?', start, end, staff, b.id);
+        const gone = C.lacks(c, r, type, start, end, staff, b.id);
+        if (gone) throw new No(409, `${gone}: all in use at that time.`, 'start');
+        run(
+          'UPDATE cal_bookings SET start=?,end=?,staff=?,told=0,hinted=0 WHERE id=?',
+          ...[start, end, staff, b.id],
+        );
+        if (b.kind) C.tell(c.id, 'booking.moved', b.id);
       });
       C.near.delete(c.id);
       return desk(owner);
@@ -337,7 +347,7 @@ export const ownerSide = (C: Core) => {
           "SELECT * FROM cal_bookings WHERE cal=? AND person=? AND kind<>'' ORDER BY start DESC LIMIT 100",
           c.id,
           query.p || '',
-        ).map(forDesk(rules(c))),
+        ).map(C.forDesk(rules(c))),
       };
     },
     'POST person'({ owner, body }) {
@@ -377,6 +387,10 @@ export const ownerSide = (C: Core) => {
       const c = must(owner),
         days = [30, 90, 365].includes(Number(query.days)) ? Number(query.days) : 30;
       return numbers(C, c, days);
+    },
+
+    'GET sheet'({ owner }) {
+      return { text: sheet(C, must(owner)) };
     },
 
     /* ---- a link for one person, for one booking ---- */
@@ -420,6 +434,89 @@ export const ownerSide = (C: Core) => {
     'POST unpass'({ owner, body }) {
       const c = must(owner);
       run('DELETE FROM cal_pass WHERE id=? AND cal=?', text(body.id, 40), c.id);
+      return desk(owner);
+    },
+
+    /* ---- discount codes: a word anybody may use, until it runs out ---- */
+    'POST newcode'({ owner, body }) {
+      const c = must(owner),
+        code = text(body.code, 30)
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, ''),
+        kind = body.kind === '-' ? '-' : '%',
+        off = sum(body.sum),
+        most = Number(body.most) || 0,
+        type = body.type ? kindOf(rules(c), body.type).id : '';
+      if (code.length < 4 || code.length > 20)
+        throw new No(400, 'Use 4 to 20 letters and numbers, like SPRING10.', 'code');
+      if (!off || (kind === '%' && off > 100))
+        throw new No(
+          400,
+          kind === '%' ? 'Take off between 1 and 100 percent.' : 'How much comes off?',
+          'sum',
+        );
+      if (!Number.isInteger(most) || most < 0 || most > 1e5)
+        throw new No(400, 'Write how often it works as a whole number.', 'most');
+      slow('o' + owner, 100, 60);
+      if (count('SELECT count(*) n FROM cal_code WHERE cal=?', c.id) >= 100)
+        throw new No(400, 'A hundred codes is the most. Remove one first.');
+      if (
+        count('SELECT count(*) n FROM cal_code WHERE cal=? AND code=?', c.id, code) ||
+        count('SELECT count(*) n FROM cal_pass WHERE cal=? AND code=?', c.id, code)
+      )
+        throw new No(400, 'You already have this code.', 'code');
+      run(
+        'INSERT INTO cal_code VALUES(?,?,?,?,?,?,?,?,0,?,?)',
+        ...[id(), c.id, code, kind, off, type, isDate(body.until) ? body.until : '', most],
+        ...[body.once === true ? 1 : 0, Date.now()],
+      );
+      return desk(owner);
+    },
+    'POST uncode'({ owner, body }) {
+      const c = must(owner);
+      run('DELETE FROM cal_code WHERE id=? AND cal=?', text(body.id, 40), c.id);
+      return desk(owner);
+    },
+
+    /* ---- signals to other software ---- */
+    'POST hook'({ owner, body }) {
+      const c = must(owner);
+      let u: URL;
+      try {
+        u = new URL(text(body.url, 600));
+      } catch {
+        throw new No(400, 'Paste the whole address. It starts with https.', 'url');
+      }
+      if ((u.protocol !== 'https:' && !process.env.CALENDAR_LINK_TEST) || u.username || u.password)
+        throw new No(400, 'Paste the whole address. It starts with https.', 'url');
+      slow('l' + owner, 20, 60);
+      if (count('SELECT count(*) n FROM cal_hook WHERE cal=?', c.id) >= 5)
+        throw new No(400, 'Five addresses is the most. Remove one first.');
+      if (count('SELECT count(*) n FROM cal_hook WHERE cal=? AND url=?', c.id, u.href))
+        throw new No(400, 'This address is already here.', 'url');
+      run(
+        "INSERT INTO cal_hook VALUES(?,?,?,?,0,'',?)",
+        ...[id(), c.id, u.href, C.hooks.secret(), Date.now()],
+      );
+      return desk(owner);
+    },
+    async 'POST tryhook'({ owner, body }) {
+      const c = must(owner),
+        k = text(body.id, 40);
+      slow('l' + owner, 20, 60);
+      if (count('SELECT count(*) n FROM cal_hook WHERE id=? AND cal=?', k, c.id)) {
+        C.tell(c.id, 'test', '', k);
+        await C.hooks.flush();
+      }
+      return desk(owner);
+    },
+    'POST unhook'({ owner, body }) {
+      const c = must(owner),
+        k = text(body.id, 40);
+      if (count('SELECT count(*) n FROM cal_hook WHERE id=? AND cal=?', k, c.id)) {
+        run('DELETE FROM cal_send WHERE hook=?', k);
+        run('DELETE FROM cal_hook WHERE id=?', k);
+      }
       return desk(owner);
     },
 

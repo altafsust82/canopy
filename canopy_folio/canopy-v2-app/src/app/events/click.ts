@@ -37,7 +37,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   const b = el(e).closest<HTMLElement>(
-    '[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-cp],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],.msg a.rb',
+    '[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-cp],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],.msg a.rb',
   );
   if (!b) {
     return;
@@ -262,6 +262,10 @@ app.addEventListener('click', (e) => {
     S.mode = 'more';
     wide(true);
     redo('#mt');
+  } else if (d.hot !== undefined) {
+    S.hot = d.hot === '1';
+    draw();
+    $(`[data-hot="${d.hot}"]`)?.focus();
   } else if (d.bu !== undefined) {
     const i = $('#bu');
     i!.value = d.bu;

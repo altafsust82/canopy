@@ -1,6 +1,20 @@
 /* Step 3: who, on a sheet over the page. Also the waiting list. */
 import { E, ask, icon } from '../shared/html.ts';
-import { S, clock, dayOf, f, find, mins, moving, picked, price, root, say, total } from './state.ts';
+import {
+  S,
+  type Cut,
+  clock,
+  dayOf,
+  f,
+  find,
+  mins,
+  moving,
+  picked,
+  price,
+  root,
+  say,
+  costs,
+} from './state.ts';
 
 const line = (name: string, label: string, rest: string): string =>
   `<label><span>${label}</span><input name="${name}" value="${E(S.form[name] || '')}" ${rest}></label>`;
@@ -49,14 +63,41 @@ const button = (): string => {
   const n = S.dates.filter((d) => d.free).length;
   if (moving()) return 'Move my booking';
   if (S.info!.ask) return n > 1 ? `Ask for these ${n} visits` : 'Ask for this time';
-  const cost = total() ? `, ${price(total())}` : '';
+  const { total } = costs(),
+    cost = total ? `, ${price(total)}` : '';
   return (n > 1 ? `Book ${n} visits` : 'Book it') + cost;
 };
 const sum = (): string => {
-  const t = total();
-  return t && !moving()
-    ? `<p class="cc-sum"><span>To pay at the visit${S.dates.length ? 's' : ''}</span><b>${E(price(t))}</b></p>`
+  const { full, total } = costs();
+  return full && !moving()
+    ? `<p class="cc-sum"><span>To pay at the visit${S.dates.length ? 's' : ''}</span><b>${total < full ? `<del>${E(price(full))}</del>` : ''}${total ? E(price(total)) : S.cut?.kind === 'pass' ? 'With your pass' : 'Nothing'}</b></p>`
     : '';
+};
+let asked = 0;
+/** Asks what a typed code is worth, and shows it without touching the fields. */
+export const checkCode = async (): Promise<void> => {
+  const code = (S.form.pass || '').trim(),
+    me = ++asked,
+    show = (words: string) => {
+      const s = find('#cc-sum'),
+        b = find('[data-a=send]'),
+        n = find('#cc-code');
+      if (s) s.innerHTML = sum();
+      if (b) b.textContent = button();
+      if (n) n.textContent = words;
+    };
+  S.cut = null;
+  if (!code) return show('');
+  try {
+    const o = await ask<Cut>('POST', 'code', {
+      ...{ who: S.who, type: S.type!.id, code, n: S.n, reply: S.form.reply || '' },
+    });
+    if (me !== asked) return;
+    S.cut = o;
+    show(o.kind === 'pass' ? 'Your pass works.' : o.kind === '%' ? `${o.sum}% off.` : `${price(o.sum)} off.`);
+  } catch (e) {
+    if (me === asked) show((e as Error).message);
+  }
 };
 
 export const drawForm = (): void => {
@@ -69,9 +110,9 @@ export const drawForm = (): void => {
   ${
     moving()
       ? ''
-      : `<form id="cc-f" novalidate>${again()}${contact(t.place === 'phone')}${t.place === 'yours' ? line('addr', 'Address to come to', 'autocomplete="street-address" maxlength="160"') : ''}${questions()}<label><span>Anything they should know? (optional)</span><textarea name="note" rows="2" maxlength="500">${E(S.form.note || '')}</textarea></label>${S.info!.pass ? line('pass', 'Pass code, if you have one', 'autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20"') : ''}${S.info!.policy ? `<div class="cc-rule"><p>${E(S.info!.policy)}</p><label class="cc-tk"><input type="checkbox" name="agree"${S.agree ? ' checked' : ''}><span>I agree to this</span></label></div>` : ''}${trap}</form>`
+      : `<form id="cc-f" novalidate>${again()}${contact(t.place === 'phone')}${t.place === 'yours' ? line('addr', 'Address to come to', 'autocomplete="street-address" maxlength="160"') : ''}${questions()}<label><span>Anything they should know? (optional)</span><textarea name="note" rows="2" maxlength="500">${E(S.form.note || '')}</textarea></label>${S.info!.pass || S.info!.code ? line('pass', S.info!.code ? 'Code for a discount or pass (optional)' : 'Pass code, if you have one', 'autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24"') + '<p class="cc-note" id="cc-code" role="status"></p>' : ''}${S.info!.policy ? `<div class="cc-rule"><p>${E(S.info!.policy)}</p><label class="cc-tk"><input type="checkbox" name="agree"${S.agree ? ' checked' : ''}><span>I agree to this</span></label></div>` : ''}${trap}</form>`
   }
-  ${sum()}<p class="cc-err" role="alert"></p><button class="cc-btn" data-a="send">${button()}</button><p class="cc-note cc-mid">${moving() ? '' : `Only ${E(S.info!.name)} sees your details.`}</p>`;
+  <div id="cc-sum">${sum()}</div><p class="cc-err" role="alert"></p><button class="cc-btn" data-a="send">${button()}</button><p class="cc-note cc-mid">${moving() ? '' : `Only ${E(S.info!.name)} sees your details.`}</p>`;
 };
 /** Asks which of the repeated dates are free, then draws them. */
 export const checkDates = async (focus: string): Promise<void> => {

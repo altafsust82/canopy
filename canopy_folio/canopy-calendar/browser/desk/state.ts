@@ -26,6 +26,7 @@ export type Visit = {
   told: number;
   answers: [string, string][];
   extras: string[];
+  code: string;
   room?: string;
 };
 export type Waiting = {
@@ -60,6 +61,29 @@ export type Data = {
     left: number;
     until: string;
   }[];
+  codes: {
+    id: string;
+    code: string;
+    kind: '%' | '-';
+    sum: number;
+    type: string;
+    until: string;
+    most: number;
+    used: number;
+    once: number;
+  }[];
+  polls: {
+    id: string;
+    link: string;
+    title: string;
+    mins: number;
+    note: string;
+    done: number;
+    people: string[];
+    times: { start: number; who: string[]; busy: boolean }[];
+  }[];
+  crew: { person: string; kind: string; n: number }[];
+  hooks: { id: string; url: string; secret: string; ok: number; err: string }[];
   made?: string;
 };
 export type Client = {
@@ -132,6 +156,10 @@ export const desk = (root: HTMLElement, opt: Options) => {
     clients: null as Client[] | null,
     numbers: null as Numbers | null,
     days: 30,
+    /** The times offered in a poll that is being made. */
+    offer: [] as number[],
+    /** The country whose holidays are shown. */
+    land: undefined as string | undefined,
   };
   const find = <T extends HTMLElement = HTMLElement>(s: string): T | null => root.querySelector<T>(s);
   const api = <T = Data>(m: 'GET' | 'POST' | 'PUT', p: string, b?: object): Promise<T> =>

@@ -3,6 +3,7 @@ import { E, addDays } from '../shared/html.ts';
 import { bookings } from './bookings.ts';
 import { clientsTab, rows } from './clients.ts';
 import { bars, hoursTab } from './hours.ts';
+import { offered } from './more.ts';
 import { numbersTab } from './numbers.ts';
 import { settings } from './settings.ts';
 import { added, adding, blocking, card, client, group, shifting, waitStart, type Start } from './sheets.ts';
@@ -150,7 +151,9 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     l.push(
       k === 'asks'
         ? { id: newId(), ask: '', kind: 'text', must: false, options: [] }
-        : { id: newId(), name: '', mins: 0, price: 0 },
+        : k === 'things'
+          ? { id: newId(), name: '', count: 1 }
+          : { id: newId(), name: '', mins: 0, price: 0 },
     );
     draw(true);
     focus(`[data-r="${path}.${l.length - 1}.${k === 'asks' ? 'ask' : 'name'}"]`);
@@ -182,6 +185,14 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     },
     add: () => sheet(adding(K)),
     block: () => sheet(blocking(K)),
+    async sheet() {
+      const { text } = await api<{ text: string }>('GET', 'sheet'),
+        a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+      a.download = 'bookings.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+    },
     addcal() {
       S.linking = true;
       S.how ||= 'Google';
@@ -214,6 +225,16 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       focus('h1');
     },
     copy,
+    offer() {
+      const v = (n: string) => find<HTMLInputElement>(`[data-f="newpoll"] [name="${n}"]`)?.value || '',
+        t = v('d') && v('a') ? K.moment(v('d'), v('a')) : 0;
+      if (!t) throw new Error('Choose a day and a time.');
+      if (t < Date.now()) throw new Error('This time is already over.');
+      if (S.offer.length >= 20) throw new Error('Twenty times is the most.');
+      S.offer = [...new Set([...S.offer, t])].sort((a, b) => a - b);
+      find('.cd-times')!.innerHTML = offered(K);
+      note('');
+    },
     async feed() {
       if (confirm('Make a new address? The old one stops working.')) await act('feed', {});
     },
@@ -375,6 +396,54 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     async unonce(v) {
       if (confirm('Stop this link?')) await act('unonce', { id: v });
     },
+    step(v) {
+      const [path = '', n = '0'] = v.split(','),
+        [o, k] = place(path);
+      o[k] = Math.max(1, Math.min(99, Number(o[k]) + +n));
+      save();
+      draw(true);
+      focus(`[data-step="${v}"]:not(:disabled),[data-step^="${path}"]:not(:disabled)`);
+    },
+    async uncode(v) {
+      if (confirm('Remove this code? It stops working. Prices already agreed stay.'))
+        await act('uncode', { id: v });
+    },
+    untime(v) {
+      S.offer = S.offer.filter((t) => t !== +v);
+      find('.cd-times')!.innerHTML = offered(K);
+    },
+    async unpoll(v) {
+      if (
+        confirm(
+          'Remove this poll? Its page stops working. A meeting that was decided stays in your calendar.',
+        )
+      )
+        await act('unpoll', { id: v });
+    },
+    async pick(v) {
+      const [id = '', t = '0'] = v.split(',');
+      if (confirm(`Decide on ${K.short(+t)}, ${K.clock(+t)}? Everybody sees it on the poll page.`)) {
+        await act('endpoll', { id, start: +t });
+        note('Decided, and in your calendar');
+      }
+    },
+    async tryhook(v) {
+      const o = await act('tryhook', { id: v }),
+        h = o.hooks.find((x) => x.id === v);
+      note(h?.err ? h.err : 'It arrived', !!h?.err);
+    },
+    async unhook(v) {
+      if (confirm('Stop sending signals to this address?')) await act('unhook', { id: v });
+    },
+    async invite(v) {
+      /* somebody just added has to be saved before they can be invited */
+      await push();
+      if (!S.err) await act('invite', { staff: v });
+      find('.cd-feed')?.scrollIntoView({ block: 'center' });
+    },
+    async signout(v) {
+      if (confirm('Sign them out on every device?')) await act('signout', { staff: v });
+    },
     a: (v, b) => DO[v]?.(b),
   };
   root.addEventListener('click', (e) => {
@@ -393,7 +462,7 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     const k = Object.keys(b.dataset).find((x) => TAP[x]);
     if (!k) return;
     void (async () => TAP[k]!(b.dataset[k]!, b))().catch((x: Error) => {
-      const q = find('.cd-dlg[open] .cd-err');
+      const q = find('.cd-dlg[open] .cd-err') || b.form?.querySelector('.cd-err');
       if (q) q.textContent = x.message;
       else fault(x);
     });
@@ -452,6 +521,16 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       }
       o[k] = on.length === S.R.staff.length ? [] : on;
       save();
+    } else if (d.need) {
+      const [o, k] = place(d.need);
+      o[k] = [...root.querySelectorAll<HTMLInputElement>(`[data-need="${d.need}"]:checked`)].map(
+        (x) => x.value,
+      );
+      save();
+    } else if (d.land !== undefined) {
+      S.land = t.value;
+      draw(true);
+      focus('[data-land]');
     } else if (d.r) {
       const [o, k] = place(d.r);
       o[k] = valueOf(t);
@@ -555,6 +634,31 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     },
     async pass(v) {
       await act('pass', { name: v('name'), total: +v('total'), until: v('until'), type: v('type') });
+    },
+    async holidays(_, f) {
+      const l = [...f.querySelectorAll<HTMLInputElement>('[name=day]:checked')];
+      if (!l.length) throw new Error('Tick at least one day.');
+      S.R.off.push(...l.map((x) => ({ from: x.value, to: x.value, why: x.dataset.why || '' })));
+      await push();
+      if (S.D.rules && !S.err) S.R = S.D.rules;
+      draw(true);
+      note(`${l.length} ${l.length === 1 ? 'day' : 'days'} off added`);
+    },
+    async newcode(v, f) {
+      await act('newcode', {
+        ...{ code: v('code'), kind: v('kind'), sum: money(v('sum')), type: v('type'), until: v('until') },
+        most: v('most') ? Number(v('most')) : 0,
+        once: (f.elements.namedItem('once') as Field).checked,
+      });
+    },
+    async newpoll(v) {
+      await act('newpoll', { title: v('title'), mins: +v('mins'), note: v('note'), times: S.offer });
+      S.offer = [];
+      draw(true);
+      find('.cd-poll')?.scrollIntoView({ block: 'center' });
+    },
+    async hook(v) {
+      await act('hook', { url: v('url').trim() });
     },
     async once(v) {
       await act('once', { type: v('type'), days: +v('days'), note: v('note') });

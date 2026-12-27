@@ -22,7 +22,7 @@ While the Google app is in "testing", only people you add as test users can sign
 - `storage/canopy.db`: people, pages, photos, messages and follows. Back this folder up and never share it.
 - `server/server.mjs` starts it. `server.ts`: the web server. `settings.ts`: settings and limits. `route.ts`: which address does what. `api.ts`: what the app can ask for. `web.ts`: files, answers and checks on requests. `kept.ts`: what the server keeps at hand.
 - `auth.ts`: passwords and sessions. `oidc.ts`: Google and Microsoft. `store.ts`: the database. `backup.ts`: the daily copy. `clean.ts`: what may be saved. `render.ts`: published pages.
-- `import.ts`: reads a page someone brings over. `agent.ts`: what AI assistants may do. `export.ts`: the download of everything. `label.ts`: the "no AI training" label in pictures. `unsafe.ts`: the list of harmful websites. `calendar.ts`: finds Canopy Calendar. `pages.ts`: the pages at `/switch`, `/privacy` and `/new`.
+- `import.ts`: reads a page someone brings over, with `src/google.ts` for old Google sites. `agent.ts`: what AI assistants may do. `export.ts`: the download of everything. `label.ts`: the "no AI training" label in pictures. `unsafe.ts`: the list of harmful websites. `calendar.ts`: finds Canopy Calendar. `pages.ts`: the pages at `/switch`, `/privacy` and `/new`.
 - `src/app/`: the app. It starts in `main.ts`. `views/` holds the screens, `acts/` what buttons do, `events/` taps and typing, `forms/` the editing forms, `share/` the poster and picture.
 - `src/page/`: draws a page. The app and the server both use it, so they always agree. `photo.ts` is the photo page, `styles.ts` the seven styles Trade, Wall, Cinema, Linen, Menu, Cubist and Clinic, `older.ts` the 14 older looks, and `choose.ts` decides which three looks a job sees first.
 - `src/drawn/`: ten more full styles, such as Leafy gate, String lights and Coffee counter, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 34 looks in all.
@@ -55,11 +55,21 @@ While the Google app is in "testing", only people you add as test users can sign
 
 ## Bringing a page over
 
-People paste the address of their Linktree, Carrd, Bento, Buffer or own page. Canopy reads its public name, photo, line and links, and the person ticks what to keep. The server only opens public web addresses, checks every redirect, and stops at a size and time limit. Some sites refuse to be read; the person then adds links by hand. `CANOPY_IMPORT_TEST` lets the tests read one local address: never set it on a real server.
+People paste the address of their Linktree, Carrd, Bento, Buffer or own page. Canopy reads its public name, photo, line and links, and the person ticks what to keep. The server only opens public web addresses, checks every redirect, and stops at a size and time limit. Some sites refuse to be read; the person then adds links by hand. 
+
+**An old Google site.** Google closed its free business websites in March 2024. Canopy asks web.archive.org for the last saved copy of `name.business.site` and reads name, kind of business, town, hours, words and up to six photos. If no copy was kept, the owner can use the file from Google Takeout (Google Business Profile), which also holds services and prices.
+
+**A CV.** PDF and Word files are read in the browser and never sent to the server. `build/cv.js` (550 KB) loads only when somebody chooses a CV. It contains [PDF.js](https://github.com/mozilla/pdf.js), Apache License 2.0. A scanned CV has no text to read, and Canopy says so. Headings are understood in English.
+
+`CANOPY_IMPORT_TEST` lets the tests read one local address: never set it on a real server.
 
 ## Visitors
 
 Counts of visits, taps and where people came from, per day. No cookies, no addresses and nothing about who visited are stored. Browsers that ask not to be counted are not counted, and nor are owners on their own page.
+
+## Which message first
+
+Messages that wait for an answer are marked Hot, Warm or Can wait, with the reason beside it. `src/leads.ts` holds the rules: how soon, a named amount, which service, booked before, and which website they came from. They are plain rules in English, without AI, and nothing is sent anywhere.
 
 ## AI assistants
 
@@ -114,7 +124,7 @@ Running Canopy needs only Node. Changing it needs a few tools: open this folder 
     npm run check    checks the types, runs the tests and builds
     npm run attack   the attack test below
 
-Canopy is written in TypeScript. The server reads its files directly. Vite joins `src/app/` into `build/app.js` and `src/public/` into `build/public.js` for the browser. Both are kept in the repository, so run `npm run build` before saving a change there; `npm run check` says when they are out of date.
+Canopy is written in TypeScript. The server reads its files directly. Vite joins `src/app/` into `build/app.js` and `src/public/` into `build/public.js` for the browser, and `src/cv/` into `build/cv.js`. All are kept in the repository, so run `npm run build` before saving a change there; `npm run check` says when they are out of date.
 
 ## Attack test
 

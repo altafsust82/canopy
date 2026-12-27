@@ -4,10 +4,12 @@
    find  (name, owner) => { owner, slug, name, about, photo, colour, back } or null. Says whose calendar a visitor may see.
      await cal.handle({ method, path, query, body, owner, ip, base })
        => { status, json | text | file, type, head } or null when the address is not ours */
-import { core, moreOf, type Known, type Options } from './core.ts';
+import { core, type Known, type Options } from './core.ts';
+import { personOf } from './db.ts';
 import { file } from './ics.ts';
 import { ownerSide } from './owner.ts';
-import { header, quiet, roomPage, shell, webFile, E, ver } from './pages.ts';
+import { pollByLink } from './polls.ts';
+import { crewPage, header, quiet, roomPage, shell, webFile, E, ver } from './pages.ts';
 import { addDays, local, mins } from './time.ts';
 import {
   No,
@@ -18,6 +20,7 @@ import {
   type Reply,
   type Request,
 } from './types.ts';
+import { bookings } from './sheet.ts';
 import { visitor } from './visitor.ts';
 
 export { ver };
@@ -29,6 +32,8 @@ export const calendar = (o: Options) => {
     { get, all, run, count, rules, mine } = C,
     guest = visitor(C),
     desk = ownerSide(C);
+  /* once a minute, and only for owners whose other software listens */
+  setInterval(() => void C.hooks.tick().catch(() => {}), 6e4).unref();
   type Times = { times: number[]; first?: number };
 
   /* before times are shown or taken, look at the other calendars once more: at most every ten minutes for looking, every minute for booking */
@@ -118,6 +123,24 @@ export const calendar = (o: Options) => {
       head: { ...quiet, 'content-disposition': 'attachment; filename="booking.ics"' },
     };
   };
+  const pollPage = (k: string, ics: boolean): Reply | null => {
+    const p = pollByLink(C, k),
+      c = p && get<CalendarRow>('SELECT * FROM cal_calendars WHERE id=?', p.cal);
+    if (!p || !c || (ics && !p.done)) return null;
+    const w = C.whoOf(c.owner) || { name: p.title, slug: '' };
+    if (!ics) return shell(p.title, `${header(w)}<main id="cc-book" data-poll="${k}"></main>`, w);
+    return {
+      status: 200,
+      type: 'text/calendar; charset=utf-8',
+      text: file(w.name, [
+        {
+          ...{ id: p.id, at: p.at, start: p.done, end: p.done + p.mins * 6e4, status: 'ok' },
+          ...{ title: p.title + ' with ' + w.name, text: p.note, alarms: [1440, 120] },
+        },
+      ]),
+      head: { ...quiet, 'content-disposition': 'attachment; filename="meeting.ics"' },
+    };
+  };
   const feed = (k: string, base: string): Reply | null => {
     const c = get<CalendarRow>('SELECT * FROM cal_calendars WHERE feed=?', k);
     if (!c) return null;
@@ -191,7 +214,9 @@ export const calendar = (o: Options) => {
       if (!c) return;
       C.near.delete(c.id);
       run('DELETE FROM cal_away WHERE link IN(SELECT id FROM cal_links WHERE cal=?)', c.id);
-      for (const t of ['links', 'bookings', 'people', 'wait', 'once', 'pass'])
+      run('DELETE FROM cal_send WHERE hook IN(SELECT id FROM cal_hook WHERE cal=?)', c.id);
+      run('DELETE FROM cal_vote WHERE poll IN(SELECT id FROM cal_poll WHERE cal=?)', c.id);
+      for (const t of ['links', 'bookings', 'people', 'wait', 'once', 'pass', 'code', 'poll', 'crew', 'hook'])
         run(`DELETE FROM cal_${t} WHERE cal=?`, c.id);
       run('DELETE FROM cal_calendars WHERE id=?', c.id);
     },
@@ -219,28 +244,21 @@ export const calendar = (o: Options) => {
     /** Every booking with what was told, for the owner's own copy. */
     list(owner: string) {
       const c = mine(owner);
-      if (!c) return [];
-      const r = rules(c);
-      return all<Booking & { client: string }>(
-        `SELECT b.*,coalesce(p.note,'') client FROM cal_bookings b LEFT JOIN cal_people p ON p.cal=b.cal AND p.person=b.person
-         WHERE b.cal=? ORDER BY b.start`,
-        c.id,
-      ).map((b) => {
-        const m = moreOf(b);
-        return {
-          ...{ start: b.start, end: b.end, kind: b.kind, place: b.place, name: b.name, reply: b.reply },
-          ...{ addr: b.addr, note: b.note, status: b.status, paid: b.paid, people: b.n, price: b.price },
-          ...{ came: b.mark, staff: C.personIn(r, b.staff)?.name || '', client: b.client },
-          extras: m.extras.join(', '),
-          answers: m.answers.map(([q, a]) => q + ' ' + a).join('; '),
-        };
-      });
+      return c ? bookings(C, c) : [];
     },
     count(owner: string, since: number): number {
       const c = mine(owner);
       return c
         ? count("SELECT count(*) n FROM cal_bookings WHERE cal=? AND kind<>'' AND at>=?", c.id, since)
         : 0;
+    },
+    /** Did somebody with this email or phone number book before? */
+    knows(owner: string, reply: string): boolean {
+      const c = mine(owner),
+        who = personOf(reply);
+      return (
+        !!c && !!who && count('SELECT count(*) n FROM cal_bookings WHERE cal=? AND person=?', c.id, who) > 0
+      );
     },
     /** Money written down since a moment, by the day of the visit. */
     paid(owner: string, since: number): { n: number; sum: number } {
@@ -296,6 +314,8 @@ export const calendar = (o: Options) => {
         );
       return inside ? { ...p, frame: true } : p;
     },
+    /** What happens by itself once a minute. For tests, and for servers that sleep in between. */
+    tick: () => C.hooks.tick(),
     async handle(q: Request): Promise<Reply | null> {
       const api = q.path.match(/^\/api\/cal\/([a-z]+)$/)?.[1];
       if (api) return answer(q, api);
@@ -304,6 +324,9 @@ export const calendar = (o: Options) => {
       if (web) return web;
       const b = q.path.match(/^\/cal\/b\/([0-9a-f]{48})(\.ics)?$/);
       if (b) return bookingPage(b[1]!, !!b[2], q.base || '');
+      const poll = q.path.match(/^\/cal\/poll\/([0-9a-f]{32})(\.ics)?$/);
+      if (poll) return pollPage(poll[1]!, !!poll[2]);
+      if (q.path === '/cal/team') return crewPage();
       const room = q.path.match(/^\/cal\/room\/([0-9a-f]{32})$/);
       if (room) return roomPage(room[1]!);
       const f = q.path.match(/^\/cal\/feed\/([0-9a-f]{48})\.ics$/);

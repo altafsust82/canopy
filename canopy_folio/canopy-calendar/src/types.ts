@@ -4,7 +4,9 @@
 export type Span = [from: string, to: string];
 /** Opening hours for each weekday, 0 is Sunday. */
 export type Week = Record<string, Span[]>;
-export type Off = { from: string; to: string };
+export type Off = { from: string; to: string; why?: string };
+/** A room, a chair or a machine that visits share, and how many of it there are. */
+export type Thing = { id: string; name: string; count: number };
 export type Place = 'here' | 'yours' | 'phone' | 'online';
 
 /** Something the owner wants to know before a visit. */
@@ -36,6 +38,8 @@ export type Visit = {
   extras: Extra[];
   /** Who does this visit. Empty means everybody. */
   staff: string[];
+  /** The rooms and things this visit uses, all of them at once. */
+  needs: string[];
 };
 
 /** Somebody in the team. No hours of their own means the hours of the calendar. */
@@ -72,6 +76,7 @@ export type Rules = {
   wait: boolean;
   money: string;
   staff: Person[];
+  things: Thing[];
 };
 
 /** Something in the calendar that takes time. */
@@ -112,9 +117,13 @@ export type Booking = {
   pass: string;
   person: string;
   told: number;
+  /** The discount code that was used. */
+  code: string;
+  /** Other software has been told that this visit is near. */
+  hinted: number;
 };
 /** What a visitor told or added, kept as text so it stays true when the questions change. */
-export type More = { answers: [string, string][]; extras: string[] };
+export type More = { answers: [string, string][]; extras: string[]; code?: string };
 
 export type CalendarRow = {
   id: string;

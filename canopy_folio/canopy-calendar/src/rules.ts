@@ -1,7 +1,7 @@
 // Opening hours, kinds of visit and limits: the defaults, and the only shapes that are ever stored.
 import { randomBytes } from 'node:crypto';
 import { addDays, isDate, mins, zone } from './time.ts';
-import type { Extra, Off, Person, Place, Question, Rules, Span, Visit, Week } from './types.ts';
+import type { Extra, Off, Person, Place, Question, Rules, Span, Thing, Visit, Week } from './types.ts';
 
 export const PLACES: Place[] = ['here', 'yours', 'phone', 'online'];
 const key = () => randomBytes(6).toString('hex');
@@ -36,6 +36,7 @@ const PLAIN: Omit<Visit, 'id' | 'name' | 'mins' | 'place'> = {
   asks: [],
   extras: [],
   staff: [],
+  needs: [],
 };
 const MORE: Omit<
   Rules,
@@ -53,6 +54,7 @@ const MORE: Omit<
   wait: false,
   money: 'USD',
   staff: [],
+  things: [],
 };
 const isMoney = (v: unknown): v is string => typeof v === 'string' && /^[A-Z]{3}$/.test(v);
 
@@ -140,7 +142,12 @@ const offs = (v: unknown): Off[] =>
   list(v, 60)
     .flatMap((o) =>
       isDate(o.from) && isDate(o.to)
-        ? [o.from <= o.to ? { from: o.from, to: o.to } : { from: o.to, to: o.from }]
+        ? [
+            {
+              ...(o.from <= o.to ? { from: o.from, to: o.to } : { from: o.to, to: o.from }),
+              ...(text(o.why, 60) ? { why: text(o.why, 60) } : {}),
+            },
+          ]
         : [],
     )
     .filter((o) => recent(o.to))
@@ -199,6 +206,20 @@ export const clean = (
   }
   const team = once(staff),
     known = new Set(team.map((p) => p.id));
+  const things: Thing[] = once(
+      list(d.things, 20)
+        .map((x) => ({
+          id: isKey(x.id) ? x.id : key(),
+          name: text(x.name, 40),
+          count: whole(x.count, 1, 99, 1),
+        }))
+        .filter((x) => x.name),
+    ),
+    have = new Set(things.map((x) => x.id)),
+    only = (v: unknown, l: Set<string>) =>
+      Array.isArray(v)
+        ? [...new Set(v as unknown[])].filter((x): x is string => typeof x === 'string' && l.has(x))
+        : [];
 
   const types = list(d.types, 12).map((s): Visit => {
     const t: Loose = { ...PLAIN, ...old.types.find((x) => x.id === s.id), ...s };
@@ -215,9 +236,8 @@ export const clean = (
       repeat: t.repeat === true,
       asks: questions(t.asks),
       extras: extras(t.extras),
-      staff: Array.isArray(t.staff)
-        ? [...new Set(t.staff as unknown[])].filter((x): x is string => typeof x === 'string' && known.has(x))
-        : [],
+      staff: only(t.staff, known),
+      needs: only(t.needs, have),
     };
   });
   if (types.some((t) => !t.name)) return { error: 'Give every visit a name.' };
@@ -264,6 +284,7 @@ export const clean = (
       wait: d.wait === true,
       money: isMoney(d.money) ? d.money : old.money,
       staff: team,
+      things,
     },
   };
 };

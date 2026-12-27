@@ -14,10 +14,17 @@ import { fetch1 } from '../bring.ts';
 import { fill, sizer, wide } from '../frame.ts';
 import { go, load, pick, take } from '../flow.ts';
 import { netName, soc } from '../icons.ts';
-import { photo } from '../forms/photo.ts';
+import { photo, works } from '../forms/photo.ts';
 import { read, workSite } from '../nets.ts';
 import { res } from '../forms/social.ts';
 import { say } from '../say.ts';
+
+const blob = (u: string): Blob => {
+  const [h, b] = u.split(',');
+  return new Blob([Uint8Array.from(atob(b!), (c) => c.charCodeAt(0))], {
+    type: h!.slice(5, h!.indexOf(';')),
+  });
+};
 
 export const formActs = {
   form1() {
@@ -245,8 +252,17 @@ export const formActs = {
     say(S.mi < 0 ? 'Link added' : 'Link saved');
     calmBox();
   },
+  oldg() {
+    const t = S.bg.trim();
+    if (t.length < 2) {
+      $('#bx2')!.textContent = 'Type the name of your old site first.';
+      return $('#bg')!.focus();
+    }
+    fetch1({ google: t });
+  },
   bring() {
     S.word = '';
+    S.bk = '';
     S.pastes = false;
     go('bring');
   },
@@ -291,12 +307,36 @@ export const formActs = {
       wa: false,
       star: '',
     });
+    if (k('town') && g!.town) {
+      S.town = g!.town;
+    }
+    if (k('hours') && g!.hours) {
+      S.hours = g!.hours;
+    }
+    if (g!.path?.length) {
+      S.path = g!.path.filter((_, i) => k('p:' + i));
+    }
+    if (g!.story?.length) {
+      S.story = g!.story.filter((_, i) => k('y:' + i));
+    }
+    if (g!.badge?.length) {
+      S.badge = g!.badge.filter((_, i) => k('b:' + i));
+    }
+    const own = (g!.own || []).filter((_, i) => k('s:' + i));
+    const pics = (g!.pics || []).filter((_, i) => k('i:' + i));
     const fe = S.feel;
-    const go2 = () => pick(n, fe);
+    const go2 = async () => {
+      if (pics.length) {
+        S.work = [];
+        await works(await Promise.all(pics.map((x) => blob(x))));
+      }
+      /* the services of the page start again with what they really do */
+      S.brought = own.length ? own : null;
+      S.for = own.length ? '' : S.for;
+      pick(n, fe, !!g!.cv);
+    };
     if (k('photo') && g!.photo) {
-      const [h, b] = g!.photo.split(',');
-      const u = Uint8Array.from(atob(b!), (c) => c.charCodeAt(0));
-      photo(new Blob([u], { type: h!.slice(5, h!.indexOf(';')) })).then(go2);
+      photo(blob(g!.photo)).then(go2);
     } else {
       go2();
     }

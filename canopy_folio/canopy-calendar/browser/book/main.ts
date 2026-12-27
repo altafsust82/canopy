@@ -1,7 +1,8 @@
 /* Canopy Calendar, the visitor's side: choose a visit, a day and a time, then change or cancel it from a private link. */
 import { E, Fault, ask } from '../shared/html.ts';
-import { checkDates, drawForm, drawQueue, drawWaiting } from './form.ts';
+import { checkCode, checkDates, drawForm, drawQueue, drawWaiting } from './form.ts';
 import { S, dayOf, find, inside, moving, root, say, top, url, type Info, type Ticket } from './state.ts';
+import { poll } from './poll.ts';
 import { drawTicket } from './ticket.ts';
 import { drawTypes } from './types.ts';
 import { drawWhen, load } from './when.ts';
@@ -17,6 +18,7 @@ const choose = async (i: number): Promise<void> => {
     extras: [],
     weeks: 0,
     dates: [],
+    cut: null,
     answers: {},
   });
   S.month = dayOf(Date.now()).slice(0, 7);
@@ -183,7 +185,9 @@ const tapDay = async (d: string) => {
       behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth',
     });
 };
-root?.addEventListener('click', (e) => {
+const booking = root && !root.dataset.poll ? root : null;
+if (root?.dataset.poll) poll();
+booking?.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button'),
     d = b?.dataset;
   if (!b || !d || b.disabled) return;
@@ -225,12 +229,15 @@ const keep = (e: Event) => {
     S[t.name] = +t.value;
     void checkDates(t.name);
     return;
-  } else S.form[t.name] = t.value;
+  } else {
+    S.form[t.name] = t.value;
+    if (t.name === 'pass' && e.type === 'change') void checkCode();
+  }
   say('');
 };
-root?.addEventListener('input', keep);
-root?.addEventListener('change', keep);
-root?.addEventListener('submit', (e) => {
+booking?.addEventListener('input', keep);
+booking?.addEventListener('change', keep);
+booking?.addEventListener('submit', (e) => {
   e.preventDefault();
   find('[data-a="send"],[data-a="wait"]')?.click();
 });
@@ -278,4 +285,4 @@ const start = async () => {
     root.innerHTML = `<h1 tabindex="-1">${(e as Fault).code === 404 ? 'No bookings right now' : 'Something went wrong'}</h1><p>${E((e as Error).message)}</p>`;
   }
 };
-if (root) void start();
+if (booking) void start();

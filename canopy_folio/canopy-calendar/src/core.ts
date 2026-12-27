@@ -3,9 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { read } from './away.ts';
 import { personOf, store } from './db.ts';
-import { get as fetched, Oops } from './get.ts';
+import { get as fetched, Oops, post as posted } from './get.ts';
+import { hooks } from './hooks.ts';
 import { full } from './rules.ts';
-import { busyOf, rulesOf, slotAt, slots, teamOf, type Fit, type Slot } from './slots.ts';
+import { busyOf, peak, rulesOf, slotAt, slots, teamOf, type Fit, type Need, type Slot } from './slots.ts';
 import { addDays, local, moment } from './time.ts';
 import {
   No,
@@ -38,6 +39,8 @@ export type Options = {
   home?: string;
   ice?: Ice[];
   fetch?(url: string): Promise<string>;
+  /** Sends a signal to other software. */
+  post?(url: string, body: string, head: Record<string, string>): Promise<unknown>;
 };
 /** A booking with the calendar it is in. */
 export type Known = Booking & { owner: string; rules: string };
@@ -63,7 +66,8 @@ export const moreOf = (b: Pick<Booking, 'more'>): More =>
 export const soonish = (t: number): boolean =>
   Number.isSafeInteger(t) && Math.abs(t - Date.now()) < 800 * DAY;
 
-export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = fetched }: Options) => {
+export const core = (o: Options) => {
+  const { db, find, limit = 1, home = 'Canopy', ice = [], fetch = fetched, post = posted } = o;
   const S = store(db),
     { get, all, run, safe, count } = S;
 
@@ -87,6 +91,7 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
     }
     return r;
   };
+  const H = hooks(S, rules, post);
   const mine = (owner: string) => get<CalendarRow>('SELECT * FROM cal_calendars WHERE owner=?', owner);
   const must = (owner: string): CalendarRow => {
     const c = mine(owner);
@@ -142,6 +147,21 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
     ...away(c, a, b),
   ];
 
+  /** When the rooms and things of a visit are in use. A class uses them once, however many people come. */
+  const needOf = (r: Rules, needs: string[] | undefined, l: Taken[]): Need[] =>
+    (needs || []).flatMap((k): Need[] => {
+      const x = r.things.find((y) => y.id === k);
+      if (!x) return [];
+      const users = new Set(r.types.filter((t) => t.needs.includes(k)).map((t) => t.id)),
+        used = new Map<string, [number, number]>();
+      l.forEach((b, i) => {
+        if (!b.type || !users.has(b.type)) return;
+        const seats = r.types.find((t) => t.id === b.type)?.seats ?? 1;
+        used.set(seats > 1 ? [b.type, b.start, b.end, b.staff].join() : String(i), [b.start, b.end]);
+      });
+      return [{ name: x.name, count: x.count, used: [...used.values()] }];
+    });
+
   type Want = { type: Fit & Partial<Visit>; staff?: string; n?: number; not?: string };
   /* a limit for each week looks at the whole week, so the range is a week wider on both sides */
   const wide = (r: Rules) => (r.weekMax ? 9 : 2) * DAY;
@@ -150,15 +170,14 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
   const times = (c: CalendarRow, r: Rules, w: Want, from: string, days: number, now = Date.now()): Slot[] => {
     const a = Date.parse(from + 'T00:00:00Z'),
       l = busy(c, a - wide(r), a + days * DAY + wide(r), w.not),
+      need = needOf(r, w.type.needs, l),
       best = new Map<number, Slot>();
     for (const p of team(r, w))
       for (const s of slots({
         rules: rulesOf(r, p),
         type: w.type,
         busy: busyOf(l, p),
-        from,
-        days,
-        now,
+        ...{ from, days, now, need },
         ...(w.n ? { n: w.n } : {}),
       })) {
         const had = best.get(s.t);
@@ -170,6 +189,7 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
   const place = (c: CalendarRow, r: Rules, w: Want, start: number): { staff: string } | null => {
     if (!soonish(start)) return null;
     const l = busy(c, start - wide(r), start + wide(r), w.not),
+      need = needOf(r, w.type.needs, l),
       day = local(r.tz, start).date,
       can = team(r, w).flatMap((p) => {
         const mineToo = busyOf(l, p),
@@ -177,7 +197,7 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
             rules: rulesOf(r, p),
             type: w.type,
             busy: mineToo,
-            start,
+            ...{ start, need },
             ...(w.n ? { n: w.n } : {}),
           });
         return s
@@ -213,6 +233,25 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
     }
     return !!o.type && o.type.seats > 1 && used + (o.n ?? 1) > o.type.seats;
   };
+  /** For the owner's own entries: the name of a room or thing that is all in use, or ''. */
+  const lacks = (
+    c: CalendarRow,
+    r: Rules,
+    type: Visit | undefined,
+    a: number,
+    b: number,
+    staff: string,
+    not = '',
+  ) => {
+    if (!type?.needs.length) return '';
+    const l = booked(c, a, b, not);
+    if (
+      type.seats > 1 &&
+      l.some((x) => x.type === type.id && x.start === a && x.end === b && x.staff === staff)
+    )
+      return '';
+    return needOf(r, type.needs, l).find((x) => peak(x.used, a, b) >= x.count)?.name || '';
+  };
   const personIn = (r: Rules, staff: string): Person | undefined => r.staff.find((p) => p.id === staff);
   /** The same clock time some weeks on, also when the clocks change in between. */
   const weeksOn = (r: Rules, start: number, weeks: number): number => {
@@ -227,8 +266,8 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
     const key = id(24),
       k = id();
     run(
-      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person,code)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       k,
       c.id,
       sha(key),
@@ -251,7 +290,9 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
       b.series || '',
       b.pass || '',
       personOf(b.reply || '') || (b.kind ? 'name:' + b.name.toLowerCase() : ''),
+      b.code || '',
     );
+    if (b.kind) H.tell(c.id, 'booking.new', k);
     return { key, id: k };
   };
   /** Cancels, and gives a visit paid with a pass back to it. */
@@ -259,6 +300,13 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
     if (b.status === 'off') return;
     run("UPDATE cal_bookings SET status='off',seen=? WHERE id=?", seen, b.id);
     if (b.pass) run('UPDATE cal_pass SET left=min(total,left+?) WHERE id=?', b.n, b.pass);
+    /* a code counts once for a whole series, so it comes back with the last date of it */
+    if (
+      b.code &&
+      !(b.series && count("SELECT count(*) n FROM cal_bookings WHERE series=? AND status<>'off'", b.series))
+    )
+      run('UPDATE cal_code SET used=max(0,used-1) WHERE id=?', b.code);
+    if (b.kind) H.tell(b.cal, 'booking.cancelled', b.id);
   };
 
   /* ---- the video room: the guest and the owner have different addresses for it ---- */
@@ -271,6 +319,19 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
   };
   const hostKey = (b: Pick<Booking, 'cal' | 'room'>) => sha('host' + b.cal + b.room).slice(0, 32);
   const video = (r: Rules, b: Pick<Booking, 'place'>) => b.place === 'online' && r.video;
+
+  /** A booking as the owner and the team see it. */
+  const forDesk = (r: Rules) => (b: Booking) => {
+    const m = moreOf(b);
+    return {
+      ...(video(r, b) ? { room: '/cal/room/' + roomOf(b) + '#' + hostKey(b) } : {}),
+      ...{ id: b.id, start: b.start, end: b.end, type: b.type, kind: b.kind, place: b.place },
+      ...{ name: b.name, reply: b.reply, addr: b.addr, note: b.note, status: b.status, at: b.at },
+      ...{ seen: !!b.seen, paid: b.paid, staff: b.staff, n: b.n, price: b.price, mark: b.mark },
+      ...{ series: b.series, pass: !!b.pass, person: b.person, told: b.told },
+      ...{ answers: m.answers, extras: m.extras, code: m.code || '' },
+    };
+  };
 
   /* ---- the owner's other calendars: read again when somebody looks for a time, never in the background.
      A calendar that does not answer keeps its last known times. ---- */
@@ -326,6 +387,8 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
       times,
       place,
       clash,
+      lacks,
+      forDesk,
       personIn,
       weeksOn,
       write,
@@ -334,7 +397,7 @@ export const core = ({ db, find, limit = 1, home = 'Canopy', ice = [], fetch = f
       hostKey,
       video,
     },
-    ...{ near, refresh, find, fetch, home, ice },
+    ...{ near, refresh, find, fetch, home, ice, hooks: H, tell: H.tell },
   };
 };
 export type Core = ReturnType<typeof core>;

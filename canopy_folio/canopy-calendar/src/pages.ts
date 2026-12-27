@@ -45,6 +45,12 @@ export const shell = (title: string, inner: string, w: Partial<Owner>, inside = 
 export const header = (w: Owner, inside = false): string =>
   `<header class="cc-top">${w.back && !inside ? `<a class="cc-back" href="${E(w.back)}" aria-label="Back to ${E(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : ''}${w.photo ? `<img alt="" src="${E(w.photo)}">` : `<i aria-hidden="true">${E((w.name.match(/[\p{L}\p{N}]/u) || [''])[0])}</i>`}<p><b>${E(w.name)}</b>${w.about ? `<small>${E(w.about)}</small>` : ''}</p></header>`;
 
+/** The day of somebody in the team. Who they are is only known to the script, never in the address. */
+export const crewPage = (): Reply =>
+  html(
+    `${top('My day', '#fff1f3', 'calendar.css')}<body class="cc-page"><main id="cc-book" class="cc-solo"><div id="desk" class="cd-root"></div></main><script src="/cal/web/crew.js?v=${ver('crew.js')}"></script></body></html>`,
+  );
+
 /** The video room. Only this page may use the camera. */
 export const roomPage = (k: string): Reply =>
   html(
@@ -55,7 +61,7 @@ export const roomPage = (k: string): Reply =>
 /** A script, a style or the font. null when it is not one of ours. */
 export const webFile = (p: string, v?: string): Reply | null => {
   const f = p.match(
-    /^\/cal\/web\/(book\.js|desk\.js|room\.js|calendar\.css|room\.css|host-grotesk\.woff2)$/,
+    /^\/cal\/web\/(book\.js|desk\.js|crew\.js|room\.js|calendar\.css|room\.css|host-grotesk\.woff2)$/,
   )?.[1];
   if (!f) return null;
   return {

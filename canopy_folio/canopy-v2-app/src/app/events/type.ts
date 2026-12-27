@@ -8,7 +8,7 @@ import { api, keep, save, took } from '../api.ts';
 import { close, pick, take } from '../flow.ts';
 import { draw } from '../draw.ts';
 import { eb, endForm, redo } from '../sheet.ts';
-import { fetch1 } from '../bring.ts';
+import { fetch1, archive, cv } from '../bring.ts';
 import { fill, opts, stageOf, wide } from '../frame.ts';
 import { head, read } from '../nets.ts';
 import { hlink, idea } from '../address.ts';
@@ -125,6 +125,9 @@ app.addEventListener('input', (e) => {
   } else if (t.id === 'bp') {
     S.bp = t.value;
     $('#bx')!.textContent = '';
+  } else if (t.id === 'bg') {
+    S.bg = t.value;
+    $('#bx2')!.textContent = '';
   } else if (t.id === 'bu') {
     S.bu = t.value;
     $('#bx')!.textContent = '';
@@ -203,19 +206,29 @@ app.addEventListener('change', (e) => {
   }
   if ('f7' in el(e).dataset) {
     const f = el(e).files![0];
-    if (f) {
+    if (f && /\.(pdf|docx)$/i.test(f.name)) {
+      cv(f);
+    } else if (f && /\.zip$/i.test(f.name) && f.size < 2.1e9) {
+      const old = () =>
+        f.size > 3.5e6
+          ? ($('#bx')!.textContent = 'No page and no business was found in that file.')
+          : f.arrayBuffer().then((b) => {
+              let s = '';
+              for (const x of new Uint8Array(b)) {
+                s += String.fromCharCode(x);
+              }
+              fetch1({ file: btoa(s), zip: true });
+            });
+      $('#bx')!.textContent = 'Looking inside the file…';
+      archive(f).then(
+        (go) => (go ? go() : old()),
+        () => ($('#bx')!.textContent = 'That ZIP file could not be opened.'),
+      );
+    } else if (f) {
       if (f.size > 3.5e6) {
         $('#bx')!.textContent = 'That file is too large.';
       } else {
-        if (/\.zip$/i.test(f.name)) {
-          new Promise<string>((ok) => {
-            const r = new FileReader();
-            r.onload = () => ok(String(r.result).split(',')[1]!);
-            r.readAsDataURL(f);
-          }).then((t) => fetch1({ file: t, zip: true }));
-        } else {
-          f.text().then((t) => fetch1({ file: t, paste: /\.txt$/i.test(f.name) }));
-        }
+        f.text().then((t) => fetch1({ file: t, paste: /\.txt$/i.test(f.name) }));
       }
     }
   }

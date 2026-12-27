@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
 /* The browser gets build/ and the server reads src/. They must be the same code. */
-for (const mode of ['app', 'public']) {
+for (const mode of ['app', 'public', 'cv']) {
   test(`build/${mode}.js is up to date with src/`, async () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const made = await build({ root, mode, logLevel: 'silent', build: { write: false } });

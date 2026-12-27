@@ -56,5 +56,6 @@ export const numbersTab = (K: Desk): string => {
     true,
   )}</section>
   ${N.kinds.length > 1 ? `<section class="cd-chart"><h2>By visit</h2>${lines(N.kinds)}</section>` : ''}${N.staff.length > 1 ? `<section class="cd-chart"><h2>By person</h2>${lines(N.staff)}</section>` : ''}</div>
+  <button type="button" class="cd-btn w" data-a="sheet">Download all bookings as a spreadsheet</button>
   <p class="cd-h">Counted here from your bookings. Not sent anywhere.</p>`;
 };

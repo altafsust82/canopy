@@ -30,6 +30,7 @@ export type Info = {
   policy: string;
   wait: boolean;
   pass: boolean;
+  code: boolean;
   once: boolean;
 };
 export type Ticket = {
@@ -55,6 +56,7 @@ export type Ticket = {
   money: string;
   pass: boolean;
   extras: string[];
+  code: string;
   late: number;
   fixed: boolean;
   thanks: string;
@@ -70,6 +72,7 @@ export const find = <T extends HTMLElement = HTMLElement>(s: string): T | null =
 export const url = new URLSearchParams(location.search);
 export const inside = document.body.classList.contains('cc-in');
 
+export type Cut = { kind: '%' | '-' | 'pass'; sum: number };
 export const S = {
   who: root?.dataset.who || '',
   key: root?.dataset.key || '',
@@ -91,6 +94,8 @@ export const S = {
   weeks: 0,
   times: 4,
   dates: [] as { start: number; free: boolean }[],
+  /** What the typed code takes off. */
+  cut: null as Cut | null,
 };
 export const moving = (): boolean => !!S.key;
 
@@ -126,9 +131,22 @@ export const picked = (): Extra[] => (S.type?.extras || []).filter((x) => S.extr
 /** How long the visit is with everything chosen. In a class everybody stops together. */
 export const mins = (): number =>
   (S.type?.mins || 0) + ((S.type?.seats || 1) > 1 || moving() ? 0 : picked().reduce((a, x) => a + x.mins, 0));
-export const total = (): number =>
-  ((S.type?.price || 0) * S.n + picked().reduce((a, x) => a + x.price, 0)) *
-  Math.max(1, S.dates.filter((d) => d.free).length);
+const cents = (n: number) => Math.round(n * 100) / 100;
+/** What it costs, before a code and after it. */
+export const costs = (): { full: number; total: number } => {
+  const visit = (S.type?.price || 0) * S.n,
+    more = picked().reduce((a, x) => a + x.price, 0),
+    times = Math.max(1, S.dates.filter((d) => d.free).length),
+    one = cents(visit + more),
+    { kind, sum = 0 } = S.cut || {},
+    after =
+      kind === '%'
+        ? cents(one - cents((one * sum) / 100)) * times
+        : kind === 'pass'
+          ? more * times
+          : Math.max(0, one * times - sum);
+  return { full: cents(one * times), total: cents(after) };
+};
 export const price = (n: number): string => cash(n, S.info?.money || S.was?.money || 'USD');
 
 export const say = (t: string, at?: string | number): void => {

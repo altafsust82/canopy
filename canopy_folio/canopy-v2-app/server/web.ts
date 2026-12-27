@@ -128,7 +128,7 @@ export const go = (r: Res, to: string, h: Heads = {}): void => {
 
 /* files anyone may fetch. Nothing else in this folder is ever served. */
 export const OPEN =
-  /^\/(?:(?:index\.html|app\.css|public\.css|icon\.svg)|build\/(?:app|public|data|profiles|designs)\.js|build\/fonts\.css|fonts\/[\w-]+\.woff2|profiles\/(?:img|fonts)\/[\w-]+\.(?:webp|woff2))$/;
+  /^\/(?:(?:index\.html|app\.css|public\.css|icon\.svg)|build\/(?:app|public|data|profiles|designs|cv)\.js|build\/fonts\.css|fonts\/[\w-]+\.woff2|profiles\/(?:img|fonts)\/[\w-]+\.(?:webp|woff2))$/;
 
 export const made = new Map([['/build/page.css', Buffer.from(R.css())]]);
 

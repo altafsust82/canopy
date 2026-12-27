@@ -1,6 +1,7 @@
 /* Settings: one short list, and a page behind each line. */
 import { E, icon, lang } from '../shared/html.ts';
 import { bars, daysOff } from './hours.ts';
+import { codes, polls, rooms, signIn, signals } from './more.ts';
 import { area, line, opts, pick, toggle, withOwn, type Desk } from './state.ts';
 import { visitList, visitPage } from './visits.ts';
 
@@ -52,41 +53,72 @@ const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? o
 const PICTURE: Record<string, string> = {
   ...{ visits: icon.date, rules: icon.shield, words: icon.words, team: icon.people, passes: icon.pass },
   ...{ once: icon.link, site: icon.site, links: icon.sync, feed: icon.clock },
+  ...{ rooms: icon.door, codes: icon.cut, polls: icon.poll, hooks: icon.bolt },
 };
+type Row = [page: string, name: string, now: string];
 const menu = (K: Desk): string => {
   const { D, R } = K.S,
-    rows: [string, string, string][] = [
-      ['visits', 'What people can book', plural(R.types.length, 'visit')],
+    open = D.polls.filter((p) => !p.done).length;
+  const groups: [string, Row[]][] = [
+    [
+      'Your visits',
       [
-        'rules',
-        'Booking rules',
-        `${R.notice ? nameOf(HOURS, R.notice, hours) : 'no'} notice, ${nameOf(AHEAD, R.ahead, (n) => n + ' days')} ahead`,
+        ['visits', 'What people can book', plural(R.types.length, 'visit')],
+        [
+          'rules',
+          'Booking rules',
+          `${R.notice ? nameOf(HOURS, R.notice, hours) : 'no'} notice, ${nameOf(AHEAD, R.ahead, (n) => n + ' days')} ahead`,
+        ],
+        [
+          'words',
+          'What people read and accept',
+          R.policy ? 'Rules and thank-you words' : 'Cancellation rules, thank-you words',
+        ],
+        ['team', 'Team', R.staff.length ? plural(R.staff.length, 'person', 'people') : 'Only you'],
+        [
+          'rooms',
+          'Rooms and equipment',
+          R.things.length ? R.things.map((x) => x.name).join(', ') : 'Things your visits share',
+        ],
       ],
+    ],
+    [
+      'Offers and links',
       [
-        'words',
-        'What people read and accept',
-        R.policy ? 'Rules and thank-you words' : 'Cancellation rules, thank-you words',
+        [
+          'passes',
+          'Passes',
+          D.passes.length ? plural(D.passes.length, 'pass', 'passes') : 'Ten visits with one code',
+        ],
+        ['codes', 'Discount codes', D.codes.length ? plural(D.codes.length, 'code') : 'Like SPRING10'],
+        [
+          'once',
+          'Link for one booking',
+          D.once.length ? plural(D.once.length, 'open link') : 'Works once, then stops',
+        ],
+        ['polls', 'Meeting polls', open ? plural(open, 'open poll') : 'Find a time with a group'],
       ],
-      ['team', 'Team', R.staff.length ? plural(R.staff.length, 'person', 'people') : 'Only you'],
+    ],
+    [
+      'Works with',
       [
-        'passes',
-        'Passes',
-        D.passes.length ? plural(D.passes.length, 'pass', 'passes') : 'Ten visits with one code',
+        ['site', 'Put it on your website', 'Copy one line'],
+        [
+          'links',
+          'Your other calendars',
+          D.links.length ? D.links.map((l) => l.name).join('; ') : 'Google, Outlook or Apple',
+        ],
+        ['feed', 'See bookings in your own calendar', 'A private address'],
+        [
+          'hooks',
+          'Signals to other software',
+          D.hooks.length ? plural(D.hooks.length, 'address', 'addresses') : 'Zapier, Make or your own',
+        ],
       ],
-      [
-        'once',
-        'Link for one booking',
-        D.once.length ? plural(D.once.length, 'open link') : 'Works once, then stops',
-      ],
-      ['site', 'Put it on your website', 'Copy one line'],
-      [
-        'links',
-        'Your other calendars',
-        D.links.length ? D.links.map((l) => l.name).join('; ') : 'Google, Outlook or Apple',
-      ],
-      ['feed', 'See bookings in your own calendar', 'A private address'],
-    ];
-  return `<div class="cd-rows cd-menu">${rows.map(([k, t, s], n) => `<button data-sub="${k}"><i class="t${n % 3}" aria-hidden="true">${PICTURE[k]}</i><span><b>${t}</b><small>${E(s)}</small></span>${icon.next}</button>`).join('')}</div>${toggle('on', 'Booking is on', 'Switch off to stop new bookings. Existing ones stay.', R.on, 'data-draw="all"')}`;
+    ],
+  ];
+  let n = 0;
+  return `${groups.map(([name, rows]) => `<h3>${name}</h3><div class="cd-rows cd-menu">${rows.map(([k, t, s]) => `<button data-sub="${k}"><i class="t${n++ % 3}" aria-hidden="true">${PICTURE[k]}</i><span><b>${t}</b><small>${E(s)}</small></span>${icon.next}</button>`).join('')}</div>`).join('')}${toggle('on', 'Booking is on', 'Switch off to stop new bookings. Existing ones stay.', R.on, 'data-draw="all"')}`;
 };
 
 const MONEY =
@@ -190,12 +222,12 @@ const words = (K: Desk): string => {
 };
 const team = (K: Desk): string => {
   const { R } = K.S;
-  return `<h2 tabindex="-1">Team</h2><p class="cd-p">Visitors can choose a person, or anyone. Everybody has their own free times. Add yourself too.</p>${R.staff.length ? `<div class="cd-rows">${R.staff.map((p, i) => `<button data-sub="person:${i}"><span><b>${E(p.name) || 'No name yet'}</b><small>${p.hours ? 'Own hours' : 'Same hours as the calendar'}${p.off.length ? ', ' + plural(p.off.length, 'time') + ' off' : ''}</small></span>${icon.next}</button>`).join('')}</div>` : ''}${R.staff.length < 12 ? `<button class="cd-add" data-a="person">${icon.plus}Add a person</button>` : ''}<p class="cd-h">This is one desk with one sign-in. People in the team do not get a sign-in of their own yet.</p>`;
+  return `<h2 tabindex="-1">Team</h2><p class="cd-p">Visitors can choose a person, or anyone. Everybody has their own free times. Add yourself too.</p>${R.staff.length ? `<div class="cd-rows">${R.staff.map((p, i) => `<button data-sub="person:${i}"><span><b>${E(p.name) || 'No name yet'}</b><small>${p.hours ? 'Own hours' : 'Same hours as the calendar'}${p.off.length ? ', ' + plural(p.off.length, 'time') + ' off' : ''}</small></span>${icon.next}</button>`).join('')}</div>` : ''}${R.staff.length < 12 ? `<button class="cd-add" data-a="person">${icon.plus}Add a person</button>` : ''}<p class="cd-h">Tap somebody to give them a desk of their own, with only their own visits.</p>`;
 };
 const person = (K: Desk, i: number): string => {
   const p = K.S.R.staff[i];
   if (!p) return team(K);
-  return `<h2 tabindex="-1">${E(p.name) || 'New person'}</h2>${line(`staff.${i}.name`, 'Name', p.name, 'maxlength="40"')}${toggle(`staff.${i}.own`, 'Their own hours', 'Off means the same hours as the calendar.', !!p.hours, 'data-own')}${p.hours ? bars(K) : ''}<h2>Days off</h2>${daysOff(K, p.off, `staff.${i}.off`)}<button class="cd-add" data-cut="staff.${i}" data-back="team" data-sure="Remove ${E(p.name || 'this person')} from the team?">${icon.x}Remove from the team</button>`;
+  return `<h2 tabindex="-1">${E(p.name) || 'New person'}</h2>${line(`staff.${i}.name`, 'Name', p.name, 'maxlength="40"')}${toggle(`staff.${i}.own`, 'Their own hours', 'Off means the same hours as the calendar.', !!p.hours, 'data-own')}${p.hours ? bars(K) : ''}<h2>Days off</h2>${daysOff(K, p.off, `staff.${i}.off`)}${signIn(K, p.id, p.name)}<button class="cd-add" data-cut="staff.${i}" data-back="team" data-sure="Remove ${E(p.name || 'this person')} from the team?">${icon.x}Remove from the team</button>`;
 };
 const passes = (K: Desk): string => {
   const { D, R } = K.S,
@@ -263,6 +295,7 @@ const feed = (K: Desk): string =>
 
 const PAGES: Record<string, (K: Desk, i: number) => string> = {
   ...{ visits: visitList, visit: visitPage, rules, words, team, person, passes, once, site, links, feed },
+  ...{ rooms, codes, polls, hooks: signals },
 };
 export const settings = (K: Desk): string => {
   const [k = '', i = '0'] = K.S.sub.split(':'),

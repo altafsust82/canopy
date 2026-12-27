@@ -10,6 +10,21 @@ if (box) {
   const btn = f.querySelector<HTMLButtonElement>('.b')!;
   let about = '';
   let sent = false;
+  /* which website led here, so the owner knows what works. Not told when the visitor asks not to be followed. */
+  const came = () => {
+    if (
+      (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl ||
+      navigator.doNotTrack === '1'
+    ) {
+      return '';
+    }
+    try {
+      const u = new URL(document.referrer);
+      return u.host === location.host ? '' : u.hostname;
+    } catch {
+      return '';
+    }
+  };
   const open = (a?: string) => {
     if (sent) {
       location.hash = 'message';
@@ -60,6 +75,8 @@ if (box) {
         body: v('body'),
         site: v('site'),
         about,
+        soon: f.querySelector<HTMLInputElement>('[name=soon]:checked')?.value || '',
+        via: came(),
       });
       sent = true;
       const to = v('reply').trim();

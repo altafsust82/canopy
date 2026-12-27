@@ -127,6 +127,11 @@ export type Message = {
   won: number;
   sent: number;
   nudged: number;
+  /** When they need it, where they came from, and how promising it looks. Finished and answered ones have no heat. */
+  soon: string;
+  via: string;
+  heat?: 'hot' | 'warm' | 'cool';
+  why?: string[];
   /** A reminder being written, before it is sent. */
   txt?: string;
 };
@@ -159,6 +164,18 @@ export type Found = {
   photo: string;
   /** Links left out because they are harmful. */
   left: number;
+  /** What a business had on Google, or somebody has in their CV. */
+  town?: string;
+  hours?: string;
+  own?: { t: string; p?: string }[];
+  pics?: string[];
+  /** When the copy of an old site was saved. */
+  saved?: number;
+  path?: { y: string; t: string }[];
+  badge?: string[];
+  story?: { t: string; b: string }[];
+  /** It comes from a CV: show five looks. */
+  cv?: boolean;
 };
 
 /** Somebody's page to start from: only its looks and usual services. */
@@ -262,6 +279,15 @@ export type State = {
   mt: string;
   mu: string;
   got: Found | null;
+  /** Services that were brought over, kept until a look is chosen. */
+  brought: { t: string; p?: string }[] | null;
+  /** Five looks to choose from instead of three. */
+  five: boolean;
+  /** Which way of bringing a page is open, and the name of the old Google site. */
+  bk: '' | 'google' | 'cv';
+  bg: string;
+  /** Messages: the most promising first. */
+  hot: boolean;
   drop: Record<string, number>;
   days: number;
   num: Numbers | null;

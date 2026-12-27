@@ -257,7 +257,18 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       [
         'messages.csv',
         csv(
-          ['When', 'Name', 'Reply to', 'Message', 'About', 'You answered', 'Finished', 'Brought in'],
+          [
+            'When',
+            'Name',
+            'Reply to',
+            'Message',
+            'About',
+            'Needed',
+            'Came from',
+            'You answered',
+            'Finished',
+            'Brought in',
+          ],
           s
             .all<Message>('SELECT * FROM messages WHERE page=? ORDER BY at', g.id)
             .map((m) => [
@@ -266,6 +277,8 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
               m.reply,
               m.body,
               m.about,
+              { now: 'This week', month: 'This month', look: 'Just asking' }[m.soon as string] || '',
+              m.via,
               m.sent ? when(m.sent) : '',
               m.done ? 'Yes' : 'No',
               m.won || '',

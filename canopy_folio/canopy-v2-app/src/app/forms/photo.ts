@@ -52,7 +52,7 @@ export const photo = async (f?: Blob) => {
   }
 };
 
-export const works = async (l: File[]) => {
+export const works = async (l: Blob[]) => {
   let bad = 0;
   const room = 6 - S.work.length;
   for (const f of l.slice(0, room)) {
@@ -70,6 +70,10 @@ export const works = async (l: File[]) => {
     } catch {
       bad++;
     }
+  }
+  /* photos that came with a page from elsewhere are saved together with the rest of it */
+  if (S.step === 'keep') {
+    return;
   }
   redo('[data-f6]');
   $('.ctl')!.scrollTop = 1e4;

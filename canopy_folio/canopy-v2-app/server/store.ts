@@ -34,6 +34,8 @@ export type Message = {
   won: number;
   sent: number;
   nudged: number;
+  soon: string;
+  via: string;
 };
 type Value = string | number | bigint | null | Uint8Array;
 export type Store = ReturnType<typeof open>;
@@ -84,6 +86,13 @@ export const open = (dir: string) => {
     ALTER TABLE messages ADD COLUMN sent INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE messages ADD COLUMN nudged INTEGER NOT NULL DEFAULT 0;
     PRAGMA user_version=5;COMMIT;`);
+  }
+  /* 6: when a visitor needs it, and which website they came from. Both help to answer the right message first. */
+  if (version() < 6) {
+    db.exec(`BEGIN;
+    ALTER TABLE messages ADD COLUMN soon TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN via TEXT NOT NULL DEFAULT '';
+    PRAGMA user_version=6;COMMIT;`);
   }
   const c = new Map<string, StatementSync>();
   const q = (s: string) => {

@@ -1,18 +1,119 @@
 /* Bringing in a page from another service. */
 
 import { $, calm, type Trouble } from './dom.ts';
-import { S } from './state.ts';
+import { J, S } from './state.ts';
+import { fromExport } from '../google.ts';
+import { zip } from '../zip.ts';
+import type { Cv } from '../cv/read.ts';
+import type { Found } from './types.ts';
+import { read } from './nets.ts';
 import { api } from './api.ts';
 import { draw } from './draw.ts';
 import { go } from './flow.ts';
 import { say } from './say.ts';
 
-export const fetch1 = async (b: { url?: string; file?: string; zip?: boolean; paste?: boolean }) => {
-  if (!b.file && !b.url) {
+type Ask = { url?: string; file?: string; zip?: boolean; paste?: boolean; google?: string };
+export const fetch1 = (b: Ask, pics: string[] = []) => {
+  if (!b.file && !b.url && b.google === undefined) {
     $('#bx')!.textContent = 'Paste a link first.';
     return $('#bu')!.focus();
   }
   S.bu = b.url || S.bu;
+  S.bk = b.google === undefined ? '' : 'google';
+  return found(async () => {
+    const o: Found = await api('POST', '/api/import', b);
+    return pics.length ? { ...o, pics } : o;
+  }, !!b.paste);
+};
+
+/* a CV is opened on this device by a part of the app that loads only now */
+declare global {
+  var CanopyCv: ((f: Blob, h: { netOf: (u: string) => string; jobs: string[] }) => Promise<Cv>) | undefined;
+}
+const netOf = (u: string) => {
+  const r = read(u);
+  return r.t === 'link' && r.n !== 'web' ? r.n : '';
+};
+export const cv = (f: Blob) => {
+  S.bk = 'cv';
+  return found(async () => {
+    if (!globalThis.CanopyCv) {
+      await new Promise<void>((ok, no) => {
+        const s = document.createElement('script');
+        s.src = '/build/cv.js';
+        s.onload = () => ok();
+        s.onerror = () => no(new Error('That did not load. Check your connection and try again.'));
+        document.head.append(s);
+      });
+    }
+    const o = await globalThis.CanopyCv!(f, { netOf, jobs: J.map((j) => j.name) });
+    return { ...o, feel: '', photo: '', left: 0, cv: true };
+  });
+};
+
+/* the file somebody downloaded from Google: one part describes the business, the pictures are beside it */
+export const archive = async (f: File) => {
+  const l = await zip(f);
+  const small = l.filter((e) => /\.json$/i.test(e.name) && e.size < 2e6);
+  const maybe = small.filter((e) => /business|my business|location/i.test(e.name));
+  for (const e of [...maybe, ...small].slice(0, 80)) {
+    const t = await (await e.open()).text();
+    let o: unknown;
+    try {
+      o = JSON.parse(t);
+    } catch {
+      continue;
+    }
+    if (fromExport(o)) {
+      const pics: string[] = [];
+      const near = l.filter((x) => /\.(jpe?g|png|webp)$/i.test(x.name) && x.size > 8000 && x.size < 2e7);
+      for (const x of near.slice(0, 7)) {
+        const b = await x.open();
+        pics.push(
+          await new Promise((ok) => {
+            const r = new FileReader();
+            r.onload = () =>
+              ok(
+                String(r.result).replace(
+                  /^data:[^;,]*/,
+                  'data:image/' + (/png$/i.test(x.name) ? 'png' : 'jpeg'),
+                ),
+              );
+            r.readAsDataURL(b);
+          }),
+        );
+      }
+      S.bk = 'google';
+      return () => fetch1({ file: t }, pics);
+    }
+  }
+  return null;
+};
+
+/* old sites often hold one photo twice, as the cover and in the album. Keep the first of each. */
+const once = async (l: string[]) => {
+  const seen: Uint8ClampedArray[] = [];
+  const out: string[] = [];
+  for (const u of l) {
+    try {
+      const i = new Image();
+      i.src = u;
+      await i.decode();
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      c.canvas.width = c.canvas.height = 12;
+      c.drawImage(i, 0, 0, 12, 12);
+      const d = c.getImageData(0, 0, 12, 12).data;
+      if (seen.some((x) => x.reduce((a, v, j) => a + Math.abs(v - d[j]!), 0) / d.length < 7)) {
+        continue;
+      }
+      seen.push(d);
+      out.push(u);
+    } catch {} /* not a picture this browser can open */
+  }
+  return out;
+};
+
+const found = async (get: () => Promise<Found>, paste = false) => {
   S.word = '';
   go('bringing');
   const w = (t: number | undefined) => new Promise((r) => setTimeout(r, calm() ? 0 : t));
@@ -28,7 +129,10 @@ export const fetch1 = async (b: { url?: string; file?: string; zip?: boolean; pa
     l.append(e);
   };
   try {
-    const o = await api('POST', '/api/import', b);
+    const o = await get();
+    if (o.pics) {
+      o.pics = await once(o.pics);
+    }
     if (S.step !== 'bringing') {
       return;
     }
@@ -37,9 +141,13 @@ export const fetch1 = async (b: { url?: string; file?: string; zip?: boolean; pa
       o.name && 'Found your name',
       o.photo && 'Found your photo',
       o.line && 'Found a line about you',
+      o.path?.length && `Found ${o.path.length} moment${o.path.length === 1 ? '' : 's'} for your timeline`,
+      o.own?.length && `Found ${o.own.length} ${o.cv ? 'skill' : 'service'}${o.own.length === 1 ? '' : 's'}`,
+      o.hours && 'Found your opening hours',
+      o.pics?.length && `Found ${o.pics.length} photo${o.pics.length === 1 ? '' : 's'}`,
       n && `Found ${n} link${n === 1 ? '' : 's'}`,
-    ].filter(Boolean)) {
-      line(t);
+    ].filter((x) => typeof x === 'string' && x)) {
+      line(t as string);
       await w(420);
     }
     await w(350);
@@ -59,14 +167,14 @@ export const fetch1 = async (b: { url?: string; file?: string; zip?: boolean; pa
       return;
     }
     S.word = e.message;
-    S.pastes = e.at === 'paste' || !!b.paste;
+    S.pastes = e.at === 'paste' || paste;
     if (e.at === 'paste') {
       S.tapb = 1;
     }
     S.step = 'bring';
     history.replaceState({ step: 'bring' }, '', '#bring');
     draw();
-    $(S.pastes ? '#bp' : '#bu')!.focus();
+    $(S.pastes ? '#bp' : S.bk === 'google' ? '#bg' : '#bu')?.focus();
   }
 };
 

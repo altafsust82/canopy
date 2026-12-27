@@ -12,7 +12,7 @@ const lengths = (m: number) =>
   );
 export const newVisit = (place: Visit['place']): Visit => ({
   ...{ id: newId(), name: '', mins: 60, place, about: '', price: 0, seats: 1, gap: null },
-  ...{ hidden: false, repeat: false, asks: [], extras: [], staff: [] },
+  ...{ hidden: false, repeat: false, asks: [], extras: [], staff: [], needs: [] },
 });
 
 /** Where people come to, or how they meet. Asked only when a visit needs it. */
@@ -78,6 +78,7 @@ export const visitPage = (K: Desk, i: number): string => {
       t.hidden ||
       t.repeat ||
       t.staff.length > 0 ||
+      t.needs.length > 0 ||
       t.asks.length > 0 ||
       t.extras.length > 0;
   const extras = `<h2>Extras people can add</h2>${t.extras
@@ -99,6 +100,9 @@ export const visitPage = (K: Desk, i: number): string => {
   const team = R.staff.length
     ? `<h2>Who does this visit?</h2><div class="cd-ticks">${R.staff.map((s) => `<label><input type="checkbox" data-has="${p}staff" value="${s.id}"${!t.staff.length || t.staff.includes(s.id) ? ' checked' : ''}><span>${E(s.name)}</span></label>`).join('')}</div>`
     : '';
+  const needs = R.things.length
+    ? `<h2>What does it need?</h2><div class="cd-ticks">${R.things.map((s) => `<label><input type="checkbox" data-need="${p}needs" value="${s.id}"${t.needs.includes(s.id) ? ' checked' : ''}><span>${E(s.name)}</span></label>`).join('')}</div>`
+    : '';
   return `<h2 tabindex="-1">${E(t.name) || 'New visit'}</h2>
   ${line(p + 'name', 'Name', t.name, 'maxlength="60"')}${area(p + 'about', 'What is it? (optional)', t.about, 240)}
   <div class="cd-2">${pick(p + 'mins', 'Takes', lengths(t.mins), t.mins, 'data-as="n"')}${pick(p + 'place', 'Where', Object.entries(PLACE), t.place, 'data-draw')}</div>
@@ -109,6 +113,6 @@ export const visitPage = (K: Desk, i: number): string => {
   ${toggle(p + 'repeat', 'People can repeat it', 'Every week, or every 2 or 4 weeks, up to 12 times.', t.repeat)}
   ${toggle(p + 'hidden', 'Hide it from my booking page', 'Only people with the link can book it.', t.hidden, 'data-draw')}
   ${t.hidden ? `<div class="cd-feed"><code>${E(K.link)}?v=${t.id}</code><button data-a="copy">Copy</button></div>` : ''}
-  ${team}${extras}${asks}</details>
+  ${team}${needs}${extras}${asks}</details>
   ${R.types.length > 1 ? `<button class="cd-add" data-cut="types.${i}" data-back="visits" data-sure="Remove this visit? Bookings people already made stay.">${icon.x}Remove this visit</button>` : ''}`;
 };
