@@ -23,7 +23,7 @@ While the Google app is in "testing", only people you add as test users can sign
 - `server/server.mjs`: addresses and rules. `auth.mjs`: passwords and sessions. `oidc.mjs`: Google and Microsoft. `render.mjs`: draws published pages. `store.mjs`: the database.
 - `import.mjs`: reads a page someone brings over. `agent.mjs`: what AI assistants may do. `export.mjs`: the download of everything. `unsafe.mjs`: the list of harmful websites. `pages.mjs`: the pages at `/switch`, `/privacy` and `/new`.
 - `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first. `worlds.js` draws Linen, Menu, Cubist and Clinic, and holds light and dark, corners, spacing, badges, projects and timelines for all of them.
-- `drawn.js` draws ten more full styles, such as Leafy gate, String lights and Coffee counter. With the photo page, the seven styles above and 14 older looks, that makes 32.
+- `drawn.js` draws ten more full styles, such as Leafy gate, String lights and Coffee counter. With the photo page, the seven styles above and 14 older looks, that makes 32. It also draws the two swipe styles, `cards` (Full bleed) and `deck`, so 34 in all.
 - `rules.js`: what a page may show. The app and the server share it.
 
 ## Addresses
@@ -86,6 +86,8 @@ There is no email sender yet, so nobody can reset a password by themselves. You 
 ## Pictures
 
 Each example picture is saved twice, as `.webp` and `.avif`. The server sends the smaller AVIF at the `.webp` address to browsers that can show it.
+
+When an owner switches on "Not for AI training", `label.mjs` writes the IPTC/PLUS "no AI training" label and the owner's name into each picture as it is sent, without changing the picture. Hidden noise in the style of Glaze is left out on purpose: [a 2025 study](https://www.usenix.org/conference/usenixsecurity25/presentation/foerster) showed it can be removed.
 
 ## Harmful links
 
