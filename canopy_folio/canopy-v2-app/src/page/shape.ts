@@ -1,13 +1,14 @@
 /* Corners, lines and spacing the owner may change. Empty means: as drawn. */
-import { mix } from './extras.ts';
+import { mix } from './mix.ts';
 import type { Me } from './types.ts';
 
 const CORNER: Record<string, string> = { square: '5px', soft: '15px', round: '34px' };
 const LINE: Record<string, string> = { thin: '1.5px', bold: '3px' };
 const CARD =
-  '.r,.t,.rw,.inf,.big>*,.act>*,.gs>*,.bt,.br>*,.pj,.card1,.sl,.mb,.gal>*,.film>*,.hd.pc,.sxa,.bdg li,.av1';
+  '.r,.t,.rw,.inf,.big>*,.act>*,.gs>*,.bt,.br>*,.pj,.card1,.sl,.mb,.gal>*,.film>*,.hd.pc,.sxa,.bdg li,.av1,' +
+  '.pkg,.qa,.vd,.vf,.fl,.sy,.cd0 span,.plc,.lkd';
 const ROWS = '.r,.rw,.gs>*,.ls>*,.sv>*,.sl,.li1';
-const LINED = '.r,.t,.rw,.inf,.big>*,.act>*,.gs>*,.bt,.br>*,.pj,.card1,.sl,.mb';
+const LINED = '.r,.t,.rw,.inf,.big>*,.act>*,.gs>*,.bt,.br>*,.pj,.card1,.sl,.mb,.qa,.fl,.sy,.plc';
 const ROOM: Record<string, string> = {
   tight:
     `.fnt :is(${ROWS}){min-height:52px!important;padding-block:4px!important}` +

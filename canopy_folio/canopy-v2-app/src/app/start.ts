@@ -135,7 +135,7 @@ if (WEB) {
         if (wantCode && o.page.live) {
           return go('code');
         }
-        if (wantPart && ['about', 'offer'].includes(wantPart)) {
+        if (wantPart && ['about', 'offer', 'extra'].includes(wantPart)) {
           S.part = wantPart;
         }
         return go('draft');

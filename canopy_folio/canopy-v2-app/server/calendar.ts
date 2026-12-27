@@ -14,7 +14,11 @@ export type Owner = {
   home: string;
   like: string;
   back: string;
+  /** Where the booking page is, for links in messages. */
+  book: string;
 };
+/** The shared mailbox and text account of this Canopy. */
+export type App = { mail?: object; text?: object };
 type About = { on: boolean; open: { now: boolean } | null; types: string[]; news: number; next: number };
 export type Booking = {
   start: number;
@@ -79,10 +83,17 @@ export type Calendar = {
 };
 type Module = {
   ver(file: string): string;
+  /** The key that locks saved passwords. It is made the first time. */
+  keyIn(file: string): Buffer;
+  appFrom(mail?: string, from?: string, text?: string): App;
   calendar(o: {
     db: DatabaseSync;
     limit: number;
     ice: Ice[];
+    key: Buffer;
+    site: string;
+    app: App;
+    invoices?: string;
     find(name: string | null, owner?: string): Owner | null;
   }): Calendar;
 };

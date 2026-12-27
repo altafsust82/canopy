@@ -113,6 +113,46 @@ const once = async (l: string[]) => {
   return out;
 };
 
+/* pictures of the cards somebody had at Tap Bio: each one becomes a card again, with the links they typed beside them */
+export const cards = (l: File[]) => {
+  S.bk = 'cards';
+  S.tapb = 1;
+  const t = S.bp.trim();
+  return found(async () => {
+    const o: Found =
+      t.length > 3
+        ? await api('POST', '/api/import', { file: t, paste: true })
+        : {
+            feel: '',
+            name: '',
+            line: '',
+            job: '',
+            nets: {},
+            more: [],
+            mail: '',
+            tel: '',
+            photo: '',
+            left: 0,
+          };
+    const pics: string[] = [];
+    for (const f of l.slice(0, 6)) {
+      try {
+        const b = await createImageBitmap(f);
+        const z = Math.min(1, 1200 / Math.max(b.width, b.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(b.width * z);
+        c.height = Math.round(b.height * z);
+        c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height);
+        pics.push(c.toDataURL('image/jpeg', 0.86));
+      } catch {} /* not a picture */
+    }
+    if (!pics.length) {
+      throw new Error('Those files did not open as pictures. Try JPG or PNG.');
+    }
+    return { ...o, pics };
+  });
+};
+
 const found = async (get: () => Promise<Found>, paste = false) => {
   S.word = '';
   go('bringing');
@@ -130,7 +170,12 @@ const found = async (get: () => Promise<Found>, paste = false) => {
   };
   try {
     const o = await get();
-    if (o.pics) {
+    if (o.perk) {
+      try {
+        localStorage.setItem('canopy-perk', o.perk);
+      } catch {}
+    }
+    if (o.pics && S.bk !== 'cards') {
       o.pics = await once(o.pics);
     }
     if (S.step !== 'bringing') {
@@ -144,7 +189,8 @@ const found = async (get: () => Promise<Found>, paste = false) => {
       o.path?.length && `Found ${o.path.length} moment${o.path.length === 1 ? '' : 's'} for your timeline`,
       o.own?.length && `Found ${o.own.length} ${o.cv ? 'skill' : 'service'}${o.own.length === 1 ? '' : 's'}`,
       o.hours && 'Found your opening hours',
-      o.pics?.length && `Found ${o.pics.length} photo${o.pics.length === 1 ? '' : 's'}`,
+      o.pics?.length &&
+        `Found ${o.pics.length} ${S.bk === 'cards' ? 'card' : 'photo'}${o.pics.length === 1 ? '' : 's'}`,
       n && `Found ${n} link${n === 1 ? '' : 's'}`,
     ].filter((x) => typeof x === 'string' && x)) {
       line(t as string);
@@ -168,13 +214,17 @@ const found = async (get: () => Promise<Found>, paste = false) => {
     }
     S.word = e.message;
     S.pastes = e.at === 'paste' || paste;
-    if (e.at === 'paste') {
+    if (e.at === 'tap') {
       S.tapb = 1;
+      S.bk = 'cards';
+    }
+    if (S.bk === 'cards' && e.at === 'paste') {
+      S.pastes = false;
     }
     S.step = 'bring';
     history.replaceState({ step: 'bring' }, '', '#bring');
     draw();
-    $(S.pastes ? '#bp' : S.bk === 'google' ? '#bg' : '#bu')?.focus();
+    $(S.bk === 'cards' ? '#bt2' : S.pastes ? '#bp' : S.bk === 'google' ? '#bg' : '#bu')?.focus();
   }
 };
 

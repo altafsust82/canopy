@@ -5,7 +5,7 @@ import http, { type IncomingMessage } from 'node:http';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { calendar, type Ice, type Owner, type Reply } from './src/calendar.ts';
+import { appFrom, calendar, keyIn, type Ice, type Owner, type Reply } from './src/calendar.ts';
 import { E, ICON } from './src/pages.ts';
 
 /* helpers that let two people on different networks find each other for a video call:
@@ -36,7 +36,7 @@ const me = () => db.prepare('SELECT * FROM desk').get() as Desk | undefined;
 const who = (): Owner | null => {
   const m = me();
   return m
-    ? { owner: 'desk', slug: 'me', name: m.name, about: m.about, photo: '', colour: '', back: '' }
+    ? { owner: 'desk', slug: 'me', name: m.name, about: m.about, photo: '', colour: '', back: '', book: '/' }
     : null;
 };
 const cal = calendar({
@@ -45,6 +45,11 @@ const cal = calendar({
   limit: Number(env.CALENDAR_LIMIT || 1),
   home: 'Canopy Calendar',
   ice: iceFrom(env.CALENDAR_ICE),
+  /* passwords for mail, texts and payments are locked with this key. Keep it with your backups, but not in the same place. */
+  key: keyIn(path.join(dir, 'calendar.key')),
+  site: base,
+  app: appFrom(env.CALENDAR_MAIL, env.CALENDAR_MAIL_FROM, env.CALENDAR_TEXT),
+  ...(env.CALENDAR_INVOICES ? { invoices: env.CALENDAR_INVOICES } : {}),
 });
 
 const mix = (p: string, salt: string): Promise<string> =>

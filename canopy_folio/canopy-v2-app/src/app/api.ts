@@ -16,11 +16,11 @@ export const api = async (m: 'GET' | 'POST' | 'PUT', u: string, b?: Blob | objec
   try {
     r = await fetch(u, {
       method: m,
-      signal: AbortSignal.timeout?.(6e4),
+      signal: AbortSignal.timeout?.(b instanceof Blob && b.size > 1.5e6 ? 115e3 : 6e4),
       headers: {
         ...(S.user && !/sign(in|up)$/.test(u) ? { 'x-canopy-who': S.user.id } : {}),
         ...(b instanceof Blob
-          ? { 'content-type': 'image/jpeg' }
+          ? { 'content-type': b.type || 'image/jpeg' }
           : b
             ? { 'content-type': 'application/json' }
             : {}),
@@ -80,6 +80,8 @@ export const pack = (): Saved => ({
   round: S.round,
   edge: S.edge,
   room: S.room,
+  extra: S.extra,
+  pin: S.pin,
   ai: S.ai,
   shy: S.shy,
   mark: S.mark,

@@ -9,16 +9,19 @@ Online booking in one small folder. It runs on its own, or inside another produc
 - http://localhost:4330/desk : set your name and password, then your hours. The first set-up only works on the computer it runs on.
 - http://localhost:4330 : the page people book on.
 
-Settings: `PORT`, `HOST`, `CALENDAR_URL` (the public address, with https) and `CALENDAR_DATA` (where the data file lives, `storage/` by default). One server is one person's calendar.
+Settings: `PORT`, `HOST`, `CALENDAR_URL` (the public address, with https) and `CALENDAR_DATA` (where the data file lives, `storage/` by default). For messages see below. One server is one person's calendar.
 
 ## Inside another product
 
 ```js
-import { calendar } from './canopy-calendar/src/calendar.ts';
+import { appFrom, calendar, keyIn } from './canopy-calendar/src/calendar.ts';
 
 const cal = calendar({
   db,                       // a node:sqlite database. All tables start with cal_
-  find: (name, owner) => …  // { owner, slug, name, about, photo, colour, back } or null
+  find: (name, owner) => …  // { owner, slug, name, about, photo, colour, back, book } or null
+  key: keyIn('storage/calendar.key'), // locks saved passwords; made the first time
+  site: 'https://your-domain.com',    // for the links in messages
+  app: appFrom(mail, from, text),     // optional: a shared mailbox and number
 });
 
 // give it every request under /cal/ and /api/cal/
@@ -52,8 +55,26 @@ Canopy uses it exactly this way, in `canopy-v2-app/server/calendar.ts`. Without 
 - **Meeting polls**: offer a few times to a group, see what suits, choose one.
 - **Public holidays** of 12 countries, added as days off in one step. They are worked out here, not fetched.
 - **Staff sign-in**: a private link for each person in the team. They see and change only their own day.
+- **Messages**: people hear from you when they book, when something changes and before the visit, by email or text. From your own mailbox or Twilio number, or a shared one.
+- **Card payments** through the owner’s Invoice Optic account. A time is kept for 30 minutes while somebody pays.
+- **Gift cards**: a code with money on it that works until it is empty. Sold on the page, or made by you.
+- **Five languages** for visitors: English, French, Spanish, German and Portuguese. The phone decides, and people can switch.
 - **Signals**: other software hears about new, moved and cancelled bookings.
 - **Desk**: week view, add, move, block time, came or missed, a reminder text to send from your own phone, clients with notes and history, numbers, a spreadsheet.
+
+## Messages, payments and passwords
+
+Each owner fills in their own mailbox (an app password from Gmail, iCloud or Yahoo, or any mail server), Twilio number and Invoice Optic key under Settings. These are stored locked with `calendar.key`. Keep that file with your backups, but in another place: without it the passwords have to be typed again.
+
+To offer a shared sender to everybody, set:
+
+- `CALENDAR_MAIL`: `smtps://name:password@host:465`, with signs like @ in the password written as %40, and `CALENDAR_MAIL_FROM`: the address people see.
+- `CALENDAR_TEXT`: `accountSID|authToken|number` from Twilio.
+- `CALENDAR_INVOICES`: the address of Invoice Optic, only if yours is not the usual one.
+
+Mail and texts were tested with stand-in servers. Payment links need an Invoice Optic that has `POST /api/v1/invoices/{id}/share`.
+
+Words live in `src/words.ts` (messages) and `web/fr.json`, `es.json`, `de.json`, `pt.json` (pages). A test checks that no line is missing.
 
 ## Signals to other software
 
@@ -68,7 +89,7 @@ Under Settings the owner adds an https address. Canopy posts JSON there: `{ id, 
 The built files in `web/` are kept in the repository, so running it needs no install.
 
 - `src/slots.ts` : works out the free times. No storage, no clock of its own, easy to test.
-- `src/calendar.ts` : the one door in. `visitor.ts` and `owner.ts` answer the two sides, `crew.ts` the team, `polls.ts` the polls. `hooks.ts` : signals. `sheet.ts` : the spreadsheet. `core.ts` and `db.ts` : what is shared and stored.
+- `src/calendar.ts` : the one door in. `visitor.ts` and `owner.ts` answer the two sides, `crew.ts` the team, `polls.ts` the polls. `hooks.ts` : signals. `sheet.ts` : the spreadsheet. `reach.ts`, `mail.ts` and `words.ts` : messages. `pay.ts` and `gifts.ts` : payments and gift cards. `vault.ts` : locks passwords. `core.ts` and `db.ts` : what is shared and stored.
 - `src/time.ts` : time zones and clock changes. `rules.ts` : hours, visits and limits. `numbers.ts` : the numbers. `ics.ts` : calendar files. `away.ts` and `get.ts` : reading other calendars. `room.ts` : the video room.
 - `browser/` : what people see. `test/` : the tests.
 
@@ -89,6 +110,6 @@ Each video booking gets a private room, open from 15 minutes before. Picture and
 
 ## Not there yet
 
-- Automatic emails or texts: confirmations, reminders and "somebody booked" need a sender. Until then the desk writes the reminder and you send it from your own phone.
-- Card payments, deposits and gift cards. Prices, passes and discounts are shown and counted, not charged.
-- Other languages. Signals have been tested with a stand-in, not yet with Zapier or Make themselves.
+- Part payments (deposits). A visit is paid in full or at the visit. Passes are not sold on the page.
+- Other languages for the owner’s own screens. The translations have not been read by native speakers.
+- Signals have been tested with a stand-in, not yet with Zapier or Make themselves.

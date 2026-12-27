@@ -2,7 +2,9 @@
 import { FOOD } from '../../page/index.ts';
 import { job } from '../../page/library.ts';
 import * as Rules from '../../rules.ts';
+import type { BlockKind } from '../../types.ts';
 import type { FormKind, Message } from '../types.ts';
+import { isKind, rowForm } from '../extra.ts';
 import { I, svg } from '../icons.ts';
 import { S, TABLES } from '../state.ts';
 import { api, took } from '../api.ts';
@@ -30,7 +32,10 @@ export const tables = () => FOOD.test(S.job) || TABLES.includes(S.stat);
 /* what a person can add about themselves, one small form for all of it */
 type Field = [key: string, words: string, longest: number, example: string, big?: 1];
 
-export const FORMS: Record<FormKind, { h: string; add?: string; list?: string; f: Field[]; max?: number }> = {
+export const FORMS: Record<
+  Exclude<FormKind, BlockKind>,
+  { h: string; add?: string; list?: string; f: Field[]; max?: number }
+> = {
   info: {
     h: 'Details',
     f: [
@@ -78,6 +83,9 @@ const BADGE = () => {
 
 export const formUI = () => {
   const F = S.form!;
+  if (isKind(F.k)) {
+    return rowForm(F.k);
+  }
   const c = FORMS[F.k];
   return `<h2 id="st" tabindex="-1">${F.k === 'info' ? esc(F.i) : F.i < 0 ? 'Add a ' + c.h.toLowerCase() : 'Change this ' + c.h.toLowerCase()}</h2>${
     F.k === 'badge'

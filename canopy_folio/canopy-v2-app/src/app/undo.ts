@@ -49,11 +49,14 @@ export const step = (n: number) => {
   }
   hi += n;
   hT = 0;
-  const v = { part: S.part, seen: S.seen };
+  const v = { part: S.part, seen: S.seen, blk: S.blk };
   S.form = null;
   hold = true;
   load(JSON.parse(hist[hi]!));
   Object.assign(S, v);
+  if (S.blk && !S.extra.some((b) => b.k === S.blk)) {
+    S.blk = '';
+  }
   if (S.step === 'publish') {
     draw();
   } else {

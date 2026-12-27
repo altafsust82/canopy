@@ -8,7 +8,7 @@ import { api, keep, save, took } from '../api.ts';
 import { close, pick, take } from '../flow.ts';
 import { draw } from '../draw.ts';
 import { eb, endForm, redo } from '../sheet.ts';
-import { fetch1, archive, cv } from '../bring.ts';
+import { fetch1, archive, cards, cv } from '../bring.ts';
 import { fill, opts, stageOf, wide } from '../frame.ts';
 import { head, read } from '../nets.ts';
 import { hlink, idea } from '../address.ts';
@@ -19,6 +19,7 @@ import { res } from '../forms/social.ts';
 import { say } from '../say.ts';
 import { shift } from '../order.ts';
 import { soc } from '../icons.ts';
+import { pinHint } from '../extra.ts';
 
 /* bringing a page over: the list only shows what was really found */
 addEventListener('paste', (e) => {
@@ -119,10 +120,10 @@ app.addEventListener('input', (e) => {
       fill();
       save();
     }, 120);
-  } else if (t.id === 'mt' || t.id === 'mu') {
+  } else if (t.id === 'mt' || t.id === 'mu' || t.id === 'ml') {
     S[t.id] = t.value;
     $('#mx')!.textContent = '';
-  } else if (t.id === 'bp') {
+  } else if (t.id === 'bp' || t.id === 'bt2') {
     S.bp = t.value;
     $('#bx')!.textContent = '';
   } else if (t.id === 'bg') {
@@ -140,6 +141,9 @@ app.addEventListener('input', (e) => {
     S[f as 'name'] = t.value;
     if ($('#en')) {
       $('#en')!.textContent = '';
+    }
+    if (f === 'pin' && $('#pinh')) {
+      $('#pinh')!.textContent = pinHint();
     }
     if (f === 'line') {
       $('.sug')?.remove();
@@ -203,6 +207,12 @@ app.addEventListener('change', (e) => {
   }
   if ('f6' in el(e).dataset) {
     works([...el(e).files!]);
+  }
+  if ('f8' in el(e).dataset) {
+    const l = [...el(e).files!];
+    if (l.length) {
+      cards(l);
+    }
   }
   if ('f7' in el(e).dataset) {
     const f = el(e).files![0];

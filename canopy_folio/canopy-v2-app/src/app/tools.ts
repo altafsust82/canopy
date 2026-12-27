@@ -25,7 +25,7 @@ export const tool = () =>
   ({
     looks: () => {
       const L = looks();
-      return `<div class="lts2" role="group" aria-label="Looks">${L.map((id, i) => lv(page(id, S.job, 'lth', i, 'button', `data-l="${i}" aria-pressed="${i === S.look}" aria-label="Look ${i + 1} of ${L.length}"`, '1'))).join('')}${S.lk ? '' : `<button class="mor" data-a="mol">${svg(I.plus, 22, 2.2)}<span>More</span></button>`}</div>${S.name.trim() ? '' : `<button class="txt mol" data-tl="you">Put your name and photo on it</button>`}`;
+      return `<div class="lts2" role="group" aria-label="Looks">${L.map((id, i) => lv(page(id, S.job, 'lth', i, 'button', `data-l="${i}" aria-pressed="${i === S.look}" aria-label="Look ${i + 1} of ${L.length}"`, '1'))).join('')}${S.lk ? '' : `<button class="mor" data-a="mol">${svg(I.plus, 22, 2.2)}<span>More</span></button>`}</div>${S.name.trim() ? '' : `<div class="nml">${nameBox()}</div>`}`;
     },
     tone: tones,
     font: letters,

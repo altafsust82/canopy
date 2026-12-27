@@ -1,13 +1,17 @@
 // What the visitor's side and the owner's side both need: whose calendar, what is taken, and what fits.
-import { createHash, randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { createHash, randomBytes } from 'node:crypto';
 import { read } from './away.ts';
 import { personOf, store } from './db.ts';
-import { get as fetched, Oops, post as posted } from './get.ts';
+import { call as called, get as fetched, Oops, post as posted, type Heard } from './get.ts';
 import { hooks } from './hooks.ts';
+import { post as mailed, type Box, type Letter } from './mail.ts';
+import { paying } from './pay.ts';
+import { reaching, type App } from './reach.ts';
 import { full } from './rules.ts';
 import { busyOf, peak, rulesOf, slotAt, slots, teamOf, type Fit, type Need, type Slot } from './slots.ts';
 import { addDays, local, moment } from './time.ts';
+import { vault } from './vault.ts';
 import {
   No,
   type Booking,
@@ -41,6 +45,16 @@ export type Options = {
   fetch?(url: string): Promise<string>;
   /** Sends a signal to other software. */
   post?(url: string, body: string, head: Record<string, string>): Promise<unknown>;
+  /** 32 bytes that lock saved passwords. Keep them outside the data file. Without them, passwords are forgotten when it stops. */
+  key?: Buffer;
+  /** The public address, for links in messages. */
+  site?: string;
+  /** A mailbox and a text account that every owner may use. */
+  app?: App;
+  /** Where Invoice Optic is. */
+  invoices?: string;
+  mail?(b: Box, m: Letter): Promise<void>;
+  call?(method: string, url: string, head: Record<string, string>, body?: string): Promise<Heard>;
 };
 /** A booking with the calendar it is in. */
 export type Known = Booking & { owner: string; rules: string };
@@ -67,7 +81,9 @@ export const soonish = (t: number): boolean =>
   Number.isSafeInteger(t) && Math.abs(t - Date.now()) < 800 * DAY;
 
 export const core = (o: Options) => {
-  const { db, find, limit = 1, home = 'Canopy', ice = [], fetch = fetched, post = posted } = o;
+  const { db, find, limit = 1, home = 'Canopy', ice = [], fetch = fetched, post = posted } = o,
+    { mail = mailed, call = called, app = {}, site = '', invoices = 'https://invoiceoptic.app' } = o,
+    V = vault(o.key || randomBytes(32));
   const S = store(db),
     { get, all, run, safe, count } = S;
 
@@ -99,6 +115,7 @@ export const core = (o: Options) => {
     return c;
   };
   const whoOf = (owner: string) => find(null, owner) || null;
+  const R = reaching({ S, V, app, rules, whoOf, mail, call, site });
 
   /** Whose calendar may this visitor see? Only one that is switched on. */
   const open = (who: unknown): { w: Owner; c: CalendarRow; r: Rules } => {
@@ -262,12 +279,12 @@ export const core = (o: Options) => {
   /* ---- writing ---- */
   type Fresh = Pick<Booking, 'start' | 'end' | 'name' | 'status'> & Partial<Booking>;
   /** Writes one booking down and gives back the key of its private link. */
-  const write = (c: CalendarRow, b: Fresh): { key: string; id: string } => {
+  const write = (c: CalendarRow, b: Fresh, guest = false): { key: string; id: string } => {
     const key = id(24),
       k = id();
     run(
-      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person,code)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person,code,lang,link,due,gift,gsum)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       k,
       c.id,
       sha(key),
@@ -291,12 +308,43 @@ export const core = (o: Options) => {
       b.pass || '',
       personOf(b.reply || '') || (b.kind ? 'name:' + b.name.toLowerCase() : ''),
       b.code || '',
+      b.lang ||
+        get<{ lang: string }>(
+          "SELECT lang FROM cal_bookings WHERE cal=? AND person=? AND lang<>'' ORDER BY at DESC LIMIT 1",
+          c.id,
+          personOf(b.reply || ''),
+        )?.lang ||
+        '',
+      b.kind ? V.shut('link', key) : '',
+      b.due || 0,
+      b.gift || '',
+      b.gsum || 0,
     );
-    if (b.kind) H.tell(c.id, 'booking.new', k);
+    /* somebody who has to pay first has nothing yet */
+    if (b.kind && !b.due) fresh(k, guest);
     return { key, id: k };
   };
+  const one = (k: string) => get<Booking>('SELECT * FROM cal_bookings WHERE id=?', k)!;
+  /** A booking is there: everybody who should know is told. */
+  const fresh = (k: string, guest: boolean): void => {
+    const b = one(k);
+    H.tell(b.cal, 'booking.new', k);
+    R.tell(b, 'new', guest);
+  };
+  /** It has another time. */
+  const moved = (k: string, guest: boolean): void => {
+    const b = one(k);
+    if (!b.kind || b.due) return;
+    H.tell(b.cal, 'booking.moved', k);
+    R.tell(b, 'moved', guest);
+  };
+  const agreed = (k: string): void => {
+    const b = one(k);
+    H.tell(b.cal, 'booking.confirmed', k);
+    R.tell(b, 'yes', false);
+  };
   /** Cancels, and gives a visit paid with a pass back to it. */
-  const drop = (b: Booking, seen: 0 | 1) => {
+  const drop = (b: Booking, seen: 0 | 1, guest = false) => {
     if (b.status === 'off') return;
     run("UPDATE cal_bookings SET status='off',seen=? WHERE id=?", seen, b.id);
     if (b.pass) run('UPDATE cal_pass SET left=min(total,left+?) WHERE id=?', b.n, b.pass);
@@ -306,7 +354,11 @@ export const core = (o: Options) => {
       !(b.series && count("SELECT count(*) n FROM cal_bookings WHERE series=? AND status<>'off'", b.series))
     )
       run('UPDATE cal_code SET used=max(0,used-1) WHERE id=?', b.code);
-    if (b.kind) H.tell(b.cal, 'booking.cancelled', b.id);
+    if (b.gift) run('UPDATE cal_gift SET left=min(sum,round(left+?,2)) WHERE id=?', b.gsum, b.gift);
+    if (b.kind && !b.due) {
+      H.tell(b.cal, 'booking.cancelled', b.id);
+      R.tell(b, 'off', guest);
+    }
   };
 
   /* ---- the video room: the guest and the owner have different addresses for it ---- */
@@ -329,7 +381,8 @@ export const core = (o: Options) => {
       ...{ name: b.name, reply: b.reply, addr: b.addr, note: b.note, status: b.status, at: b.at },
       ...{ seen: !!b.seen, paid: b.paid, staff: b.staff, n: b.n, price: b.price, mark: b.mark },
       ...{ series: b.series, pass: !!b.pass, person: b.person, told: b.told },
-      ...{ answers: m.answers, extras: m.extras, code: m.code || '' },
+      ...{ answers: m.answers, extras: m.extras, code: m.code || '', gift: b.gsum },
+      ...{ total: b.total, due: b.due, card: b.settled ? 'paid' : b.inv ? 'open' : '' },
     };
   };
 
@@ -378,8 +431,37 @@ export const core = (o: Options) => {
       ]);
   };
 
+  const P = paying({
+    ...{ get, all, run, safe, vault: V, call, site, invoices },
+    /** Is the time of a booking that was let go still free? */
+    fits: (b) => {
+      const c = get<CalendarRow>('SELECT * FROM cal_calendars WHERE id=?', b.cal),
+        r = c && rules(c),
+        type = r?.types.find((t) => t.id === b.type);
+      return (
+        !!c &&
+        !!r &&
+        !clash(c, b.start, b.end, b.staff, { not: b.id, n: b.n, ...(type ? { type } : {}) }) &&
+        !lacks(c, r, type, b.start, b.end, b.staff, b.id)
+      );
+    },
+    paid: (l, back) => {
+      for (const b of l) {
+        run('UPDATE cal_bookings SET due=0 WHERE id=?', b.id);
+        if (!back || b.status === 'off') continue;
+        fresh(b.id, true);
+      }
+    },
+    given: (k) => {
+      const g = get<{ cal: string; reply: string }>('SELECT cal,reply FROM cal_gift WHERE id=?', k);
+      if (g?.reply && R.on(g.cal)) R.put(g.cal, 'gift', k);
+    },
+    drop: (b) => drop(b, 1),
+  });
+
   return {
     ...{ get, all, run, safe, count, slow, rules, mine, must, open, byKey, whoOf },
+    ...{ vault: V, reach: R, pay: P, fresh, moved, agreed, site },
     ...{
       away,
       busy,

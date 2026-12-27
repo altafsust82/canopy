@@ -1,6 +1,6 @@
 /* The bookings: what needs an answer, what is next, the week, one day hour by hour. */
 import { E, addDays, icon } from '../shared/html.ts';
-import { hm, len, mm, reach, tell, type Desk, type Visit } from './state.ts';
+import { hm, len, mm, reach, tell, told, type Desk, type Visit } from './state.ts';
 
 const PETAL =
   'M-7 -52C-33.6 -106 -56 -150 -56 -206A56 56 0 0 1 56 -206C56 -150 33.6 -106 7 -52A8 8 0 0 1 -7 -52Z';
@@ -113,7 +113,15 @@ const extra = (K: Desk): string => {
   const { D } = K.S,
     t = Date.now(),
     soon = D.next.filter(
-      (b) => b.kind && b.status === 'ok' && b.reply && !b.told && b.start > t && b.start < t + 36 * 36e5,
+      (b) =>
+        b.kind &&
+        b.status === 'ok' &&
+        b.reply &&
+        !b.told &&
+        !b.due &&
+        !(told(K, b.reply) && (D.reach.first || D.reach.second)) &&
+        b.start > t &&
+        b.start < t + 36 * 36e5,
     ),
     row = (head: string, small: string, more: string) =>
       `<div class="cd-w"><b>${head}</b><small>${small}</small><div class="cd-ac">${more}</div></div>`;
@@ -159,7 +167,7 @@ export const bookings = (K: Desk): string => {
   if (S.only && !R.staff.some((p) => p.id === S.only)) S.only = '';
   const shown = D.next.filter((b) => !S.only || !b.staff || b.staff === S.only),
     live = shown.filter((b) => b.end > t && b.kind),
-    nx = live.find((b) => b.status === 'ok'),
+    nx = live.find((b) => b.status === 'ok' && !b.due),
     asked = new Set<string>(),
     asks = D.next.filter((b) => {
       if (b.status !== 'ask' || b.end < t || (b.series && asked.has(b.series))) return false;
@@ -215,7 +223,7 @@ export const bookings = (K: Desk): string => {
   const byDay = new Map<string, Visit[]>();
   for (const x of later) byDay.set(ymd(x.start), [...(byDay.get(ymd(x.start)) || []), x]);
   const up = (x: Visit) =>
-    `<button data-b="${x.id}"><em class="k${hue(K, x)}">${clock(x.start)}</em><span><b>${E(x.name)}${x.seen ? '' : '<mark>New</mark>'}</b><small>${E(x.kind)}${people(x)}${x.staff ? ', ' + E(staffName(K, x.staff)) : ''}</small></span>${icon.next}</button>`;
+    `<button data-b="${x.id}"><em class="k${hue(K, x)}">${clock(x.start)}</em><span><b>${E(x.name)}${x.seen ? '' : '<mark>New</mark>'}</b><small>${E(x.kind)}${people(x)}${x.staff ? ', ' + E(staffName(K, x.staff)) : ''}${x.card === 'paid' ? ', paid' : x.due ? ', waiting for payment' : ''}</small></span>${icon.next}</button>`;
   return `<div class="cd-lay"><section>${ask}${hero}<div class="cd-do"><button data-a="add">${icon.plus}Add a booking</button><button data-a="block">${icon.clock}Block time</button></div>${extra(K)}</section>
   <section class="cd-main2"><div class="cd-wh"><h2>${S.week === 0 ? 'This week' : day(days[0]!) + ' to ' + day(days[6]!)}</h2><span>${S.week > 0 ? `<button data-wk="-1" aria-label="Week before">${icon.prev}</button>` : ''}<button data-wk="1" aria-label="Next week">${icon.next}</button></span></div>${who}
   <div class="cd-week" role="group" aria-label="Days">${strip}</div>${timeline(K, S.day, of(S.day))}</section>
@@ -223,4 +231,4 @@ export const bookings = (K: Desk): string => {
   ${D.past.length ? `<details><summary>Earlier and cancelled</summary>${D.past.map((b) => pastRow(K, b)).join('')}</details>` : ''}</section></div>`;
 };
 export const pastRow = (K: Desk, b: Visit): string =>
-  `<button class="cd-old" data-b="${b.id}"><b>${E(b.name)}</b>${K.z({ day: 'numeric', month: 'short' }).format(b.start)}, ${K.clock(b.start)}, ${E(b.kind)}${b.status === 'off' ? ', cancelled' : (b.mark === 'missed' ? ', did not come' : '') + (b.paid ? ', brought in ' + K.cash(b.paid) : '')}</button>`;
+  `<button class="cd-old" data-b="${b.id}"><b>${E(b.name)}</b>${K.z({ day: 'numeric', month: 'short' }).format(b.start)}, ${K.clock(b.start)}, ${E(b.kind)}${b.status === 'off' ? (b.card === 'paid' && b.due ? ', paid, but the time was gone' : b.due ? ', not paid in time' : ', cancelled') : (b.mark === 'missed' ? ', did not come' : '') + (b.paid ? ', brought in ' + K.cash(b.paid) : '')}</button>`;

@@ -38,6 +38,7 @@ export const own1 = () =>
     S.work.length ||
     S.line ||
     S.story.length ||
+    S.extra.length ||
     (S.seen && S.on.length) ||
     ((S.call || S.wa) && phoneOk())
   );
@@ -131,6 +132,10 @@ export const front = () => {
     const h = e.querySelector<HTMLElement>('[data-look]');
     const root = h!.attachShadow({ mode: 'open' });
     root.addEventListener('click', (ev) => tried(ev, root));
+    root.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      say('Visitors type your code here');
+    });
     e.querySelector<HTMLElement>('[data-vw=pub]')!.focus({ preventScroll: true });
   }
   const h = e.querySelector<HTMLElement>('[data-look]')!;
@@ -211,17 +216,21 @@ const tried = (ev: Event, root: ShadowRoot) => {
     return say('An example for now. Yours comes next.');
   }
   const t =
-    u === '#message'
-      ? 'Visitors write to you here'
-      : /\/book(\?|$)/.test(u)
-        ? 'Visitors pick a time here'
-        : /^tel:/.test(u)
-          ? 'Visitors call you here'
-          : /^mailto:/.test(u)
-            ? 'Visitors email you here'
-            : 'vcf' in d
-              ? 'Visitors save your contact here'
-              : '';
+    'video' in d
+      ? 'Your video plays here'
+      : 'file' in d
+        ? 'Visitors give their name here first'
+        : u === '#message'
+          ? 'Visitors write to you here'
+          : /\/book(\?|$)/.test(u)
+            ? 'Visitors pick a time here'
+            : /^tel:/.test(u)
+              ? 'Visitors call you here'
+              : /^mailto:/.test(u)
+                ? 'Visitors email you here'
+                : 'vcf' in d
+                  ? 'Visitors save your contact here'
+                  : '';
   if (t) {
     ev.preventDefault();
     say(t);

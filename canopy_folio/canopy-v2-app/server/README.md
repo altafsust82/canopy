@@ -53,9 +53,18 @@ While the Google app is in "testing", only people you add as test users can sign
 - Publishing also saves a picture that WhatsApp, iMessage and others show with the link. They can only fetch it once the site is online.
 - No alerts go out for new messages or unpublished drafts yet: that needs an email sender.
 
+## Parts of a page
+
+Owners can add prices, packages, questions, videos, files, reviews, press, a countdown and places. `src/page/blocks.ts` draws them, `src/rules.ts` says what they may hold, and each has its own address, such as `/name#prices`.
+
+- **Locked parts** never leave the server without the code, also not to assistants. Twelve wrong codes stop that visitor for a quarter of an hour.
+- **Files** are PDF or sound, up to 10 MB each. A file that asks for a name and email first opens with an address that works for one hour.
+- **Videos** load only after a tap, so nothing goes to YouTube, Vimeo or Loom before that.
+- **Before publishing** the app asks the server whether each link still answers. A site that refuses robots counts as fine.
+
 ## Bringing a page over
 
-People paste the address of their Linktree, Carrd, Bento, Buffer or own page. Canopy reads its public name, photo, line and links, and the person ticks what to keep. The server only opens public web addresses, checks every redirect, and stops at a size and time limit. Some sites refuse to be read; the person then adds links by hand. 
+People paste the address of their Linktree, Carrd, Bento, Buffer or own page. Canopy reads its public name, photo, line and links, and the person ticks what to keep. The server only opens public web addresses, checks every redirect, and stops at a size and time limit. Some sites refuse to be read; the person then adds links by hand.
 
 **An old Google site.** Google closed its free business websites in March 2024. Canopy asks web.archive.org for the last saved copy of `name.business.site` and reads name, kind of business, town, hours, words and up to six photos. If no copy was kept, the owner can use the file from Google Takeout (Google Business Profile), which also holds services and prices.
 
@@ -83,9 +92,11 @@ An assistant can read a published page, see free times, and prepare a message or
 
 Booking comes from Canopy Calendar, a product of its own in `../canopy-calendar`. Owners turn it on under Calendar on their home screen; their booking page is `/name/book`. Its data is in the same `canopy.db`, in tables that start with `cal_`. Remove the folder and Canopy runs without booking.
 
+Its messages, card payments and gift cards are set by each owner under Calendar, Settings. A shared mailbox or number for everybody goes in `settings.env` (`CANOPY_MAIL`, `CANOPY_MAIL_FROM`, `CANOPY_TEXT`). Saved passwords are locked with `storage/calendar.key`: keep a copy of it somewhere else than the backups.
+
 ## Forgotten password
 
-There is no email sender yet, so nobody can reset a password by themselves. You can do it on this computer:
+Canopy itself does not send email yet, only its calendar does, so nobody can reset a password by themselves. You can do it on this computer:
 
     node tools/reset-password.mjs person@email.com
 

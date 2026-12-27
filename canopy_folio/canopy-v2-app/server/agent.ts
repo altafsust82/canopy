@@ -39,7 +39,33 @@ const TEXT = (t: object): Answer => ({
   content: [{ type: 'text', text: JSON.stringify(t, null, 1) }],
   structuredContent: t,
 });
-const BAD = (t: string): Answer => ({ content: [{ type: 'text', text: t }], isError: true });
+/** What went wrong, so an assistant can put it right: a code, plain words, and what to try next. */
+type Trouble = {
+  code: 'no_such_part' | 'no_such_visit' | 'not_free' | 'bad_time' | 'missing';
+  /** Which input it is about. */
+  field: string;
+  message: string;
+  /** What is allowed there. */
+  allowed?: string[];
+  next: string;
+};
+const BAD = (error: Trouble): Answer => ({
+  content: [{ type: 'text', text: JSON.stringify({ error }, null, 1) }],
+  structuredContent: { error },
+  isError: true,
+});
+/** The parts an owner can add, under the names used everywhere. */
+const ADDED = [
+  ['prices', 'prices'],
+  ['packages', 'packages'],
+  ['questions', 'questions'],
+  ['videos', 'videos'],
+  ['files', 'files'],
+  ['reviews', 'reviews'],
+  ['seen_in', 'seen_in'],
+  ['coming_up', 'coming_up'],
+  ['places', 'places'],
+] as const;
 const S = (p: Record<string, Field> = {}, r: string[] = []): Tool['inputSchema'] => ({
   type: 'object',
   properties: p,
@@ -67,7 +93,12 @@ export const tools = (p: Known) => {
       title: 'Details of one part',
       description: 'Full details of one part of the page. Use an id from get_tree_summary.',
       inputSchema: S(
-        { id: str('For example "services", "projects", "links", "contact", "hours" or "booking"', 40) },
+        {
+          id: str(
+            'For example "services", "prices", "packages", "questions", "projects", "links", "contact", "hours" or "booking"',
+            40,
+          ),
+        },
         ['id'],
       ),
     },
@@ -164,11 +195,21 @@ export const call = async (p: Known, name: string, a: any = {}): Promise<Answer 
         ...(j.credentials ? [{ id: 'credentials', names: j.credentials }] : []),
         ...(j.projects ? [{ id: 'projects', names: j.projects.map((x) => x.name) }] : []),
         ...(j.timeline ? [{ id: 'timeline', count: j.timeline.length }] : []),
+        ...ADDED.filter(([, k]) => j[k]).map(([id, k]) => {
+          const v = j[k];
+          return Array.isArray(v) ? { id, count: v.length } : { id };
+        }),
         { id: 'links', count: j.links.length },
         { id: 'contact', ways: Object.keys(j.contact) },
         ...(j.hours ? [{ id: 'hours' }] : []),
         ...(p.book ? [{ id: 'booking', visits: p.types.map((t) => t.name) }] : []),
       ],
+      private_parts: j.private_parts
+        ? {
+            names: j.private_parts,
+            note: 'Only people with a code from the owner can open these. Ask the owner.',
+          }
+        : undefined,
       page: p.url,
     });
   }
@@ -203,13 +244,35 @@ export const call = async (p: Known, name: string, a: any = {}): Promise<Answer 
           }
         : null,
     };
+    for (const [id, key] of ADDED) {
+      d[id] = j[key]
+        ? {
+            [id]: j[key],
+            ...(id === 'reviews' ? { note: 'Chosen by the owner, not checked by Canopy.' } : {}),
+          }
+        : null;
+    }
     const n = Object.hasOwn(d, k) ? d[k] : null;
-    return n ? TEXT(n) : BAD('There is no such part. Use services, links, contact, hours or booking.');
+    return n
+      ? TEXT(n)
+      : BAD({
+          code: 'no_such_part',
+          field: 'id',
+          message: 'This page has no such part.',
+          allowed: Object.keys(d).filter((x) => d[x]),
+          next: 'Call get_node_details again with one of the allowed ids.',
+        });
   }
   if (name === 'get_available_slots') {
     const t = pick(a.visit);
     if (!t) {
-      return BAD('There is no such visit. The kinds are: ' + p.types.map((x) => x.name).join(', '));
+      return BAD({
+        code: 'no_such_visit',
+        field: 'visit',
+        message: 'There is no such visit.',
+        allowed: p.types.map((x) => x.name),
+        next: 'Call get_available_slots again with one of these visits.',
+      });
     }
     const l = p.times!(
       t.id,
@@ -239,14 +302,32 @@ export const call = async (p: Known, name: string, a: any = {}): Promise<Answer 
     const t = pick(a.visit);
     const s = Date.parse(a.start);
     if (!t) {
-      return BAD('There is no such visit.');
+      return BAD({
+        code: 'no_such_visit',
+        field: 'visit',
+        message: 'There is no such visit.',
+        allowed: p.types.map((x) => x.name),
+        next: 'Use one of these visits.',
+      });
+    }
+    if (!s) {
+      return BAD({
+        code: 'bad_time',
+        field: 'start',
+        message: 'The start time could not be read.',
+        next: 'Use a start time from get_available_slots, for example 2027-03-02T09:00:00.000Z.',
+      });
     }
     if (
-      !s ||
       Math.abs(s - Date.now()) > 800 * 864e5 ||
       !p.times!(t.id, new Date(s - 864e5).toISOString().slice(0, 10), 3).times.includes(s)
     ) {
-      return BAD('That time is not free. Ask for free times again.');
+      return BAD({
+        code: 'not_free',
+        field: 'start',
+        message: 'That time is not free.',
+        next: 'Call get_available_slots and offer the person another time.',
+      });
     }
     return TEXT({
       status: 'not booked yet',
@@ -256,7 +337,12 @@ export const call = async (p: Known, name: string, a: any = {}): Promise<Answer 
     });
   }
   if (!String(a.message || '').trim()) {
-    return BAD('Write the message first.');
+    return BAD({
+      code: 'missing',
+      field: 'message',
+      message: 'There is no message yet.',
+      next: 'Ask the person what they want to say.',
+    });
   }
   return TEXT({
     status: 'not sent yet',
@@ -314,6 +400,9 @@ export const manifest = (p: Known) => ({
   tools: tools(p).map((t) => ({ name: t.name, description: t.description })),
   policy: { assistants_may: ['read', 'prepare'], person_must_confirm: ['send', 'book', 'pay'] },
 });
+const flat = (v?: string): string => (v || '').replace(/\s+/g, ' ').trim();
+const line = (a?: string, b?: string, c?: string): string =>
+  flat(a) + (b ? ', ' + flat(b) : '') + (c ? ': ' + flat(c) : '');
 export const llms = (p: Known): string => {
   const j = p.json;
   const l = (t: string, a: string[]) =>
@@ -330,6 +419,31 @@ export const llms = (p: Known): string => {
   )}${l(
     'Timeline',
     (j.timeline || []).map((x) => [x.when, x.what].filter(Boolean).join(': ')),
+  )}${l(
+    'Prices',
+    (j.prices || []).map((x) => line([x.group, x.name].filter(Boolean).join(', '), x.price, x.about)),
+  )}${l(
+    'Packages',
+    (j.packages || []).map((x) => line(x.name, x.price, (x.includes || []).join('; '))),
+  )}${l(
+    'Questions',
+    (j.questions || []).map((x) => line(x.question, '', x.answer)),
+  )}${l(
+    'What people say, chosen by the owner',
+    (j.reviews || []).map((x) => line('“' + flat(x.text) + '”', [x.by, x.from].filter(Boolean).join(', '))),
+  )}${l(
+    'Places',
+    (j.places || []).map((x) => line(x.name || x.address, x.name && x.address, x.hours)),
+  )}${l(
+    'Files and videos',
+    [...(j.files || []), ...(j.videos || [])].map((x) =>
+      'url' in x && x.url
+        ? `[${flat(x.name) || 'Video'}](${x.url})`
+        : `${x.name}: ${'how' in x ? x.how : ''}`,
+    ),
+  )}${l(
+    'Private parts',
+    j.private_parts ? [j.private_parts.join(', ') + ': only with a code from the owner'] : [],
   )}${l('How to reach them', [...Object.entries(j.contact).map(([k, v]) => k + ': ' + v), ...(j.message ? ['Message form: ' + j.message] : []), ...(p.book ? ['Book a time: ' + p.book] : []), ...(j.hours ? ['Hours: ' + j.hours] : [])])}${l(
     'Links',
     j.links.map((x) => `[${x.name}](${x.url})`),

@@ -55,6 +55,7 @@ const MORE: Omit<
   money: 'USD',
   staff: [],
   things: [],
+  gifts: { on: false, sums: [25, 50, 100] },
 };
 const isMoney = (v: unknown): v is string => typeof v === 'string' && /^[A-Z]{3}$/.test(v);
 
@@ -99,6 +100,14 @@ export const start = (o: Begin = {}): Rules => ({
 export const full = (stored: string): Rules => {
   const r = JSON.parse(stored) as Rules;
   return { ...structuredClone(MORE), ...r, types: r.types.map((t) => ({ ...structuredClone(PLAIN), ...t })) };
+};
+
+/** One to six amounts, the smallest first. */
+const money = (v: unknown, old: number[]): number[] => {
+  const l = Array.isArray(v)
+    ? [...new Set((v as unknown[]).slice(0, 6).map(sum))].filter((n) => n >= 1 && n <= 1e5)
+    : [];
+  return l.length ? l.sort((a, b) => a - b) : old;
 };
 
 type Bad = { error: string; day?: string | number };
@@ -285,6 +294,10 @@ export const clean = (
       money: isMoney(d.money) ? d.money : old.money,
       staff: team,
       things,
+      gifts: {
+        on: (d.gifts as Loose | undefined)?.on === true,
+        sums: money((d.gifts as Loose | undefined)?.sums, old.gifts.sums),
+      },
     },
   };
 };

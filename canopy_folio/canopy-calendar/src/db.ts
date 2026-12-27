@@ -20,7 +20,13 @@ const TABLES = `
   CREATE TABLE IF NOT EXISTS cal_crew(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,person TEXT NOT NULL,secret TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,until INTEGER NOT NULL,at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS cal_hook(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,url TEXT NOT NULL,secret TEXT NOT NULL,ok INTEGER NOT NULL DEFAULT 0,err TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS cal_send(id INTEGER PRIMARY KEY AUTOINCREMENT,hook TEXT NOT NULL REFERENCES cal_hook(id) ON DELETE CASCADE,event TEXT NOT NULL,ref TEXT NOT NULL,at INTEGER NOT NULL,tries INTEGER NOT NULL,next INTEGER NOT NULL);
-  CREATE INDEX IF NOT EXISTS cal_n ON cal_send(hook,next);`;
+  CREATE INDEX IF NOT EXISTS cal_n ON cal_send(hook,next);
+  CREATE TABLE IF NOT EXISTS cal_reach(cal TEXT PRIMARY KEY REFERENCES cal_calendars(id) ON DELETE CASCADE,data TEXT NOT NULL,locks TEXT NOT NULL,ok INTEGER NOT NULL,err TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS cal_out(id INTEGER PRIMARY KEY AUTOINCREMENT,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,say TEXT NOT NULL,refs TEXT NOT NULL,at INTEGER NOT NULL,tries INTEGER NOT NULL,next INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS cal_o ON cal_out(cal,next);
+  CREATE TABLE IF NOT EXISTS cal_sent(cal TEXT NOT NULL,who TEXT NOT NULL,day TEXT NOT NULL,n INTEGER NOT NULL,PRIMARY KEY(cal,who,day)) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS cal_pay(cal TEXT PRIMARY KEY REFERENCES cal_calendars(id) ON DELETE CASCADE,lock TEXT NOT NULL,must INTEGER NOT NULL,ok INTEGER NOT NULL,err TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS cal_gift(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,code TEXT NOT NULL,secret TEXT NOT NULL UNIQUE,link TEXT NOT NULL,sum REAL NOT NULL,left REAL NOT NULL,who TEXT NOT NULL,reply TEXT NOT NULL,name TEXT NOT NULL,words TEXT NOT NULL,lang TEXT NOT NULL,until TEXT NOT NULL,at INTEGER NOT NULL,state TEXT NOT NULL,inv TEXT NOT NULL DEFAULT '',pay TEXT NOT NULL DEFAULT '',total REAL NOT NULL DEFAULT 0,looked INTEGER NOT NULL DEFAULT 0,settled INTEGER NOT NULL DEFAULT 0,UNIQUE(cal,code));`;
 
 /* what came later. A file from an older version gets these columns the first time it is opened. */
 const LATER: Record<string, Record<string, string>> = {
@@ -38,6 +44,17 @@ const LATER: Record<string, Record<string, string>> = {
     told: 'INTEGER NOT NULL DEFAULT 0',
     code: "TEXT NOT NULL DEFAULT ''",
     hinted: 'INTEGER NOT NULL DEFAULT 0',
+    lang: "TEXT NOT NULL DEFAULT ''",
+    link: "TEXT NOT NULL DEFAULT ''",
+    nudged: 'INTEGER NOT NULL DEFAULT 0',
+    inv: "TEXT NOT NULL DEFAULT ''",
+    pay: "TEXT NOT NULL DEFAULT ''",
+    total: 'REAL NOT NULL DEFAULT 0',
+    due: 'INTEGER NOT NULL DEFAULT 0',
+    settled: 'INTEGER NOT NULL DEFAULT 0',
+    looked: 'INTEGER NOT NULL DEFAULT 0',
+    gift: "TEXT NOT NULL DEFAULT ''",
+    gsum: 'REAL NOT NULL DEFAULT 0',
   },
   cal_links: { staff: "TEXT NOT NULL DEFAULT ''" },
 };
@@ -65,7 +82,8 @@ export const store = (db: DatabaseSync) => {
   }
   db.exec(`CREATE INDEX IF NOT EXISTS cal_r ON cal_bookings(room) WHERE room<>'';
     CREATE INDEX IF NOT EXISTS cal_s ON cal_bookings(series) WHERE series<>'';
-    CREATE INDEX IF NOT EXISTS cal_p ON cal_bookings(cal,person)`);
+    CREATE INDEX IF NOT EXISTS cal_p ON cal_bookings(cal,person);
+    CREATE INDEX IF NOT EXISTS cal_i ON cal_bookings(cal,inv) WHERE inv<>''`);
 
   const kept = new Map<string, StatementSync>(),
     say = (s: string) => {

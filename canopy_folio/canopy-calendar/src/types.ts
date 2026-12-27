@@ -77,6 +77,8 @@ export type Rules = {
   money: string;
   staff: Person[];
   things: Thing[];
+  /** Gift cards people can buy, and for how much. */
+  gifts: { on: boolean; sums: number[] };
 };
 
 /** Something in the calendar that takes time. */
@@ -121,9 +123,27 @@ export type Booking = {
   code: string;
   /** Other software has been told that this visit is near. */
   hinted: number;
+  /** The language it was booked in. */
+  lang: string;
+  /** The private link, locked, so a message can carry it. */
+  link: string;
+  /** Which reminders have left: 1 the first, 2 the second. */
+  nudged: number;
+  /** The invoice for paying by card, its link and what it asks for with tax. */
+  inv: string;
+  pay: string;
+  total: number;
+  /** Kept until this moment for somebody who has to pay first. */
+  due: number;
+  /** When it was paid by card. */
+  settled: number;
+  looked: number;
+  /** The gift card that was used, and how much of it. */
+  gift: string;
+  gsum: number;
 };
 /** What a visitor told or added, kept as text so it stays true when the questions change. */
-export type More = { answers: [string, string][]; extras: string[]; code?: string };
+export type More = { answers: [string, string][]; extras: string[]; code?: string; gift?: number };
 
 export type CalendarRow = {
   id: string;
@@ -145,6 +165,8 @@ export type Owner = {
   glow?: [string, string];
   home?: string;
   like?: string;
+  /** Where this person can be booked. */
+  book?: string;
   back?: string;
 };
 export type Ice = { urls: string; username?: string; credential?: string };

@@ -59,7 +59,10 @@ export const full = () => Rules.full(S);
 export const phoneOk = () => Rules.phoneOk(S);
 
 /* what the page is allowed to show: only what somebody chose to show */
-export const shown = () => ({ ...Rules.shown({ ...S, more: S.more_ }), open: S.page?.cal?.open || null });
+export const shown = () => ({
+  ...Rules.shown({ ...S, more: S.more_.filter((m) => !Rules.over(m.until)) }),
+  open: S.page?.cal?.open || null,
+});
 
 /* pages */
 export const page = (id: string, j: string, cls: string, n: number, tag = 'div', extra = '', card = '') =>

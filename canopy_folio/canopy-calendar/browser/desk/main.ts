@@ -17,7 +17,9 @@ import {
   type Options,
   type Tab,
   type Visit,
+  told,
 } from './state.ts';
+import { BOXES, pen } from './money.ts';
 import { kinds, newVisit } from './visits.ts';
 
 const TABS: [Tab, string][] = [
@@ -122,6 +124,11 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     if (t.dataset.as === 'n0') return v === '' ? null : +v;
     if (t.dataset.as === 'n') return Math.max(low, Math.round(parseFloat(v)) || 0);
     if (t.dataset.as === 'm') return money(v);
+    if (t.dataset.as === 'nums')
+      return v
+        .split(/[,;\s]+/)
+        .map(Number)
+        .filter((n) => n > 0);
     if (t.dataset.as === 'l')
       return v
         .split(/[,\n]/)
@@ -170,6 +177,21 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
   const copy = async (b: HTMLButtonElement) => {
     await navigator.clipboard.writeText(b.parentElement?.querySelector('code')?.textContent || '');
     b.textContent = 'Copied';
+  };
+  /* what was typed under Messages stays when another way is chosen. Passwords are not kept. */
+  const keepReach = () => {
+    const f = find<HTMLFormElement>('[data-f="reach"]');
+    if (!f) return;
+    const o: Any = {};
+    for (const e of f.querySelectorAll<HTMLInputElement>('[name]'))
+      if (e.name !== 'pass' && e.name !== 'token')
+        o[e.name] =
+          e.type === 'checkbox'
+            ? e.checked
+            : ['port', 'first', 'second'].includes(e.name)
+              ? +e.value
+              : e.value;
+    Object.assign(S.D.reach, o);
   };
   const DO: Record<string, (b: HTMLButtonElement) => unknown> = {
     async share(b) {
@@ -235,6 +257,10 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       find('.cd-times')!.innerHTML = offered(K);
       note('');
     },
+    async uncard() {
+      if (confirm('Stop card payments? Invoices that were made stay in Invoice Optic.'))
+        await act('uncard', {});
+    },
     async feed() {
       if (confirm('Make a new address? The old one stops working.')) await act('feed', {});
     },
@@ -290,6 +316,8 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     },
     sub(v) {
       delete S.D.made;
+      S.pen = null;
+      S.penned = false;
       S.linking = false;
       go(v);
     },
@@ -332,7 +360,7 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       if (
         confirm(
           booking(v)?.kind
-            ? `Cancel ${all ? 'these visits' : 'this visit'}? Please let them know. They are not told automatically.`
+            ? `Cancel ${all ? 'these visits' : 'this visit'}? ${told(K, booking(v)!.reply) ? 'They get a message.' : 'Please let them know. They are not told automatically.'}${booking(v)!.card === 'paid' ? ' The card payment is not given back by itself. Do that in Invoice Optic.' : ''}`
             : 'Remove this block?',
         )
       )
@@ -431,6 +459,28 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       const o = await act('tryhook', { id: v }),
         h = o.hooks.find((x) => x.id === v);
       note(h?.err ? h.err : 'It arrived', !!h?.err);
+    },
+    pen(v) {
+      keepReach();
+      const [k, x] = v.split(',') as ['mail' | 'text', 'off' | 'app' | 'own'];
+      pen(K)[k] = x;
+      S.penned = true;
+      draw(true);
+      focus(`[data-pen="${v}"]`);
+    },
+    box(v) {
+      keepReach();
+      pen(K).box = v;
+      draw(true);
+      focus(`[data-box="${v}"]`);
+    },
+    async stopgift(v) {
+      const g = S.D.gifts.find((x) => x.id === v);
+      if (
+        g?.state === 'stop' ||
+        confirm('Stop this gift card? Nobody can pay with it until you switch it on again.')
+      )
+        await act('stopgift', { id: v });
     },
     async unhook(v) {
       if (confirm('Stop sending signals to this address?')) await act('unhook', { id: v });
@@ -656,6 +706,46 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       S.offer = [];
       draw(true);
       find('.cd-poll')?.scrollIntoView({ block: 'center' });
+    },
+    async reach(v, f) {
+      const p = pen(K),
+        b = BOXES[p.box]!,
+        has = (n: string) => !!f.elements.namedItem(n),
+        o: Any = { mail: p.mail, text: p.text };
+      for (const n of ['from', 'sid', 'num', 'cc', 'most', 'first', 'second', 'me', 'pass', 'token'])
+        if (has(n)) o[n] = v(n);
+      if (has('news')) o.news = (f.elements.namedItem('news') as Field).checked;
+      if (p.mail === 'own')
+        Object.assign(
+          o,
+          b.host
+            ? { host: b.host, port: b.port, user: v('from').trim() }
+            : { host: v('host').trim(), port: +v('port'), user: v('user').trim() },
+        );
+      /* answers go to the mailbox itself, unless they said another */
+      if (p.mail === 'own' && !o.me) o.me = v('from').trim();
+      const d = await api('POST', 'reach', o);
+      took(d);
+      S.pen = null;
+      S.penned = false;
+      draw(true);
+      note('Saved');
+      find('[data-f="tryreach"]')?.scrollIntoView({ block: 'center' });
+    },
+    async tryreach(v) {
+      took(await api('POST', 'tryreach', { to: v('to').trim() }));
+      draw(true);
+      note('Sent. Look in your inbox');
+    },
+    async card(v, f) {
+      await act('card', { key: v('key').trim(), must: (f.elements.namedItem('must') as Field).checked });
+      note('Saved');
+    },
+    async newgift(v) {
+      await act('newgift', {
+        ...{ sum: money(v('sum')), until: v('until'), name: v('name'), words: v('words') },
+      });
+      find('.cd-feed')?.scrollIntoView({ block: 'center' });
     },
     async hook(v) {
       await act('hook', { url: v('url').trim() });

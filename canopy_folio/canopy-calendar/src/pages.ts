@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Owner, Reply } from './types.ts';
+import { LANGS } from './words.ts';
 
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../web'),
   TYPE: Record<string, string> = {
+    json: 'application/json; charset=utf-8',
     js: 'text/javascript; charset=utf-8',
     css: 'text/css; charset=utf-8',
     woff2: 'font/woff2',
@@ -18,6 +20,9 @@ export const ver = (f: string): string => {
   const s = fs.statSync(path.join(WEB, f));
   return s.size.toString(36) + '-' + Math.round(s.mtimeMs).toString(36);
 };
+/** Which languages there are, for the script that loads them. */
+const words = (): string =>
+  `data-words="${E(JSON.stringify(Object.fromEntries(LANGS.filter((l) => l !== 'en').map((l) => [l, ver(l + '.json')]))))}"`;
 export const quiet = { 'cache-control': 'no-store' };
 const html = (text: string, head: Record<string, string> = {}): Reply => ({
   status: 200,
@@ -36,14 +41,14 @@ export const shell = (title: string, inner: string, w: Partial<Owner>, inside = 
     [g1, g2] = Array.isArray(w.glow) ? w.glow : [],
     glow = isColour(g1) && isColour(g2) ? `;--cc-g1:${g1};--cc-g2:${g2}` : '',
     like = w.home
-      ? `<p class="cc-own"><a href="${E(w.like || w.home)}"${inside ? ' target="_blank"' : ''}>Get a booking page like this</a></p>`
+      ? `<p class="cc-own"><a href="${E(w.like || w.home)}"${inside ? ' target="_blank"' : ''} data-t="Get a booking page like this">Get a booking page like this</a></p>`
       : '';
   return html(
-    `${top(title, deep || '#4a0d2b', 'calendar.css')}<body class="cc-page${inside ? ' cc-in' : ''}"${deep ? ` style="--cc-deep:${deep}${glow}"` : ''}>${inner}${like}<script src="/cal/web/book.js?v=${ver('book.js')}"></script></body></html>`,
+    `${top(title, deep || '#4a0d2b', 'calendar.css')}<body ${words()} class="cc-page${inside ? ' cc-in' : ''}"${deep ? ` style="--cc-deep:${deep}${glow}"` : ''}>${inner}${like}<script src="/cal/web/book.js?v=${ver('book.js')}"></script></body></html>`,
   );
 };
 export const header = (w: Owner, inside = false): string =>
-  `<header class="cc-top">${w.back && !inside ? `<a class="cc-back" href="${E(w.back)}" aria-label="Back to ${E(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : ''}${w.photo ? `<img alt="" src="${E(w.photo)}">` : `<i aria-hidden="true">${E((w.name.match(/[\p{L}\p{N}]/u) || [''])[0])}</i>`}<p><b>${E(w.name)}</b>${w.about ? `<small>${E(w.about)}</small>` : ''}</p></header>`;
+  `<header class="cc-top">${w.back && !inside ? `<a class="cc-back" href="${E(w.back)}" data-back="${E(w.name)}" aria-label="Back to ${E(w.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : ''}${w.photo ? `<img alt="" src="${E(w.photo)}">` : `<i aria-hidden="true">${E((w.name.match(/[\p{L}\p{N}]/u) || [''])[0])}</i>`}<p><b>${E(w.name)}</b>${w.about ? `<small>${E(w.about)}</small>` : ''}</p></header>`;
 
 /** The day of somebody in the team. Who they are is only known to the script, never in the address. */
 export const crewPage = (): Reply =>
@@ -54,14 +59,14 @@ export const crewPage = (): Reply =>
 /** The video room. Only this page may use the camera. */
 export const roomPage = (k: string): Reply =>
   html(
-    `${top('Video room', '#25060f', 'room.css')}<body data-room="${k}"><script src="/cal/web/room.js?v=${ver('room.js')}"></script></body></html>`,
+    `${top('Video room', '#25060f', 'room.css')}<body ${words()} data-room="${k}"><script src="/cal/web/room.js?v=${ver('room.js')}"></script></body></html>`,
     { 'permissions-policy': 'camera=(self), microphone=(self), display-capture=(self), geolocation=()' },
   );
 
 /** A script, a style or the font. null when it is not one of ours. */
 export const webFile = (p: string, v?: string): Reply | null => {
   const f = p.match(
-    /^\/cal\/web\/(book\.js|desk\.js|crew\.js|room\.js|calendar\.css|room\.css|host-grotesk\.woff2)$/,
+    /^\/cal\/web\/((?:fr|es|de|pt)\.json|book\.js|desk\.js|crew\.js|room\.js|calendar\.css|room\.css|host-grotesk\.woff2)$/,
   )?.[1];
   if (!f) return null;
   return {

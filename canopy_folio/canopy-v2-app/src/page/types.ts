@@ -1,5 +1,5 @@
 /* What goes into drawing a page, and what the styles hand to each other. */
-import type { Detail, Moment, OwnLink, Project } from '../types.ts';
+import type { Block, Detail, Moment, OwnLink, Project } from '../types.ts';
 import type { Kind } from './library.ts';
 
 /** Everything about the owner that a page may show. All of it is optional: a page is finished with only a name. */
@@ -37,6 +37,7 @@ export type Me = {
   round?: string;
   edge?: string;
   room?: string;
+  extra?: Block[];
   /** Booking: where, whether it is the main button, for which services, and the next free time. */
   book?: string;
   bookMain?: boolean;

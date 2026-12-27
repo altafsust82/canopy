@@ -41,7 +41,8 @@ server.maxConnections = 2000;
 
 process.on('unhandledRejection', (e: any) => log('left over:', e?.stack || e));
 
-server.requestTimeout = 3e4;
+/* long enough for a 10 MB file from a slow phone */
+server.requestTimeout = 12e4;
 
 server.headersTimeout = 1e4;
 

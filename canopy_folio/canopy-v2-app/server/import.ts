@@ -81,6 +81,7 @@ const once = async (
   max: number,
   accept: string,
   ms: number,
+  peek = false,
 ): Promise<{ to: URL } | (File & { to?: undefined })> => {
   if (!/^https?:$/.test(u.protocol) || u.username || u.password) {
     throw new Oops('That link cannot be read.');
@@ -98,8 +99,10 @@ const once = async (
     let l: LookupAddress[];
     try {
       l = await dns.lookup(host, { all: true });
-    } catch {
-      throw new Oops('That page was not found. Check the spelling.');
+    } catch (e) {
+      throw Object.assign(new Oops('That page was not found. Check the spelling.'), {
+        none: (e as NodeJS.ErrnoException).code === 'ENOTFOUND',
+      });
     }
     if (!l.length || l.some((x) => !isPublic(x.address))) {
       throw new Oops('That page cannot be read from here.');
@@ -130,13 +133,21 @@ const once = async (
           ok({ to: new URL(loc, u) });
           return;
         }
+        if (peek && r.statusCode! < 300) {
+          ok({ body: Buffer.alloc(0), type: '' });
+          q.destroy();
+          return;
+        }
         if (r.statusCode !== 200) {
           r.resume();
           no(
-            new Oops(
-              r.statusCode === 404
-                ? 'That page does not exist any more.'
-                : 'That page did not let Canopy read it. You can add your links by hand.',
+            Object.assign(
+              new Oops(
+                r.statusCode === 404
+                  ? 'That page does not exist any more.'
+                  : 'That page did not let Canopy read it. You can add your links by hand.',
+              ),
+              { gone: r.statusCode === 404 || r.statusCode === 410 },
             ),
           );
           return;
@@ -171,7 +182,7 @@ const once = async (
 };
 export const get = async (
   url: string,
-  { max = 3e6, accept = 'text/html,application/xhtml+xml', ms = 9000 } = {},
+  { max = 3e6, accept = 'text/html,application/xhtml+xml', ms = 9000, peek = false } = {},
 ): Promise<File & { url: string }> => {
   let u: URL;
   try {
@@ -180,13 +191,33 @@ export const get = async (
     throw new Oops('That link does not look right.');
   }
   for (let i = 0; i < 6; i++) {
-    const r = await once(u, max, accept, ms);
+    const r = await once(u, max, accept, ms, peek);
     if (!r.to) {
       return { ...r, url: u.href };
     }
     u = r.to;
   }
   throw new Oops('That page keeps sending visitors elsewhere.');
+};
+/** Is a page still there? 'gone' only when that is certain; many websites do not answer programs at all. */
+export const there = async (url: string): Promise<'ok' | 'gone' | 'unsure'> => {
+  try {
+    await get(url, { ms: 6000, accept: '*/*', peek: true });
+    return 'ok';
+  } catch (e) {
+    const x = e as { gone?: boolean; none?: boolean };
+    if (x.gone) {
+      return 'gone';
+    }
+    /* a name that does not exist, and not just a computer without internet */
+    return x.none &&
+      (await dns.lookup('example.com').then(
+        () => true,
+        () => false,
+      ))
+      ? 'gone'
+      : 'unsure';
+  }
 };
 const ENT: Record<string, string> = {
   amp: '&',
@@ -227,6 +258,17 @@ const SHARE =
   /(facebook\.com\/(sharer|share)|twitter\.com\/(intent|share)|x\.com\/intent|linkedin\.com\/share|pinterest\.[a-z.]+\/pin\/create|wa\.me\/\?text|t\.me\/share)/i;
 const old = (u: string) =>
   u.replace(/^https?:\/\/web\.archive\.org\/web\/\d+(?:[a-z_]+)?\/(https?:\/\/)/i, '$1');
+/** The Start Page somebody had at Buffer, live or as a kept copy: "name.start.page". Empty for any other address. */
+export const fromBuffer = (u: string): string => {
+  try {
+    const x = new URL(old(u));
+    return /(^|\.)start\.page$/i.test(x.hostname)
+      ? (x.hostname.replace(/^www\./i, '') + x.pathname.replace(/\/+$/, '')).toLowerCase().slice(0, 200)
+      : '';
+  } catch {
+    return '';
+  }
+};
 /* what a page says about somebody, from its own markup. h: helpers from the page drawer (known networks, jobs). */
 /* how a page feels, from its own words. Said only when the words are clear about it. */
 const FEEL = {

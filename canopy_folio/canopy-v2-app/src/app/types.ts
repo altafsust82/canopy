@@ -1,6 +1,6 @@
 /* What the app holds while somebody works on their page, and what the server tells it. */
 import type { Kind } from '../page/library.ts';
-import type { Detail, Moment, OwnLink, Project } from '../types.ts';
+import type { Block, BlockKind, Detail, Moment, OwnLink, Project } from '../types.ts';
 
 /** The screens. */
 export type Step =
@@ -53,6 +53,8 @@ export type Saved = {
   round: string;
   edge: string;
   room: string;
+  extra: Block[];
+  pin: string;
   ai: boolean;
   shy: boolean;
   mark: boolean;
@@ -75,7 +77,15 @@ export type Saved = {
   show?: boolean;
 };
 
-export type Account = { id: string; email: string; password: boolean; seats: number; linked: string[] };
+export type Account = {
+  id: string;
+  email: string;
+  password: boolean;
+  seats: number;
+  linked: string[];
+  /** The first year of Canopy Pro is promised to them. */
+  pro?: boolean;
+};
 /** Somebody's page, as the server knows it. */
 export type Mine = {
   draft: Saved;
@@ -104,6 +114,10 @@ export type Mine = {
   poke: number;
   /** Links on the list of harmful websites. */
   bad: string[];
+  /** How often assistants came in the last 7 days. */
+  bots: number;
+  /** How many messages became work. */
+  won: number;
 };
 /** Who is here. Most answers of the server carry it. */
 export type Who = {
@@ -132,9 +146,18 @@ export type Message = {
   via: string;
   heat?: 'hot' | 'warm' | 'cool';
   why?: string[];
-  /** A reminder being written, before it is sent. */
+  /** Only the owner sees these: a note, when it comes back, and how far it is. */
+  note: string;
+  later: number;
+  stage: Stage;
+  /** An answer being written, before it is sent. */
   txt?: string;
 };
+export type Stage = '' | 'new' | 'talk' | 'quote' | 'won';
+/** An answer somebody uses again and again. */
+export type Ready = { id: string; name: string; body: string };
+/** Something an assistant did on the page. */
+export type Asked = { at: number; who: string; tool: string; ok: number };
 export type Someone = { name: string; un: string; job: string; photo: string; at: number };
 export type People = { following: Someone[]; followers: Someone[]; all: number };
 export type Numbers = {
@@ -149,7 +172,9 @@ export type Numbers = {
   paid: { n: number; sum: number };
   top: { label: string; n: number }[];
   from: { label: string; n: number }[];
-  each: [day: string, n: number][];
+  /** Visits by people, and what assistants asked. */
+  each: [day: string, people: number, bots: number][];
+  bots: number;
 };
 /** What was found on a page they bring over. */
 export type Found = {
@@ -174,6 +199,8 @@ export type Found = {
   path?: { y: string; t: string }[];
   badge?: string[];
   story?: { t: string; b: string }[];
+  /** They came from Buffer: a code for a free first year. */
+  perk?: string;
   /** It comes from a CV: show five looks. */
   cv?: boolean;
 };
@@ -194,7 +221,7 @@ export type Like = {
 };
 
 /** The small forms: details of a service, a project, a moment, a badge. */
-export type FormKind = 'info' | 'story' | 'path' | 'badge';
+export type FormKind = 'info' | 'story' | 'path' | 'badge' | BlockKind;
 /** Which one is open, for which row, and what is typed so far. */
 type Typed = Record<string, string | undefined>;
 export type Form = { k: 'info'; i: string; v: Typed } | { k: Exclude<FormKind, 'info'>; i: number; v: Typed };
@@ -264,6 +291,18 @@ export type State = {
   /** Style of the QR poster. */
   qs: number;
   msgs: Message[] | null;
+  /** Messages: which pile, what is searched, which one is open, and the board instead of the list. */
+  mf: 'ask' | 'wait' | 'later' | 'done';
+  mq: string;
+  mo: string;
+  mb: boolean;
+  ready: Ready[];
+  /** The name of a ready answer being saved, or null. `rx`: taking some away. */
+  rn: string | null;
+  rx: boolean;
+  calls: Asked[] | null;
+  /** What the link check found, by address. */
+  chk: Record<string, string>;
   people: People | null;
   tab: 'following' | 'followers';
   chg: boolean;
@@ -278,13 +317,15 @@ export type State = {
   mi: number;
   mt: string;
   mu: string;
+  /** Its last day, or ''. */
+  ml: string;
   got: Found | null;
   /** Services that were brought over, kept until a look is chosen. */
   brought: { t: string; p?: string }[] | null;
   /** Five looks to choose from instead of three. */
   five: boolean;
   /** Which way of bringing a page is open, and the name of the old Google site. */
-  bk: '' | 'google' | 'cv';
+  bk: '' | 'google' | 'cv' | 'cards';
   bg: string;
   /** Messages: the most promising first. */
   hot: boolean;
@@ -300,6 +341,10 @@ export type State = {
   round: string;
   edge: string;
   room: string;
+  /** The parts they added, the code for private ones, and which part is open in the editor. */
+  extra: Block[];
+  pin: string;
+  blk: BlockKind | '';
   form: Form | null;
   /** Choosing a look: open tool, whole pages at once, and the public view. */
   tool: 'looks' | 'tone' | 'font' | 'shape' | 'you';

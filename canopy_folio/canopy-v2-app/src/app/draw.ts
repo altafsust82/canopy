@@ -8,6 +8,7 @@ import { eb } from './sheet.ts';
 import { fill } from './frame.ts';
 import { idea } from './address.ts';
 import { load } from './flow.ts';
+import { lookLinks } from './next.ts';
 import { mark, small1 } from './say.ts';
 import { views } from './views/index.ts';
 
@@ -39,6 +40,7 @@ export const draw = () => {
   }
   if (S.step === 'publish') {
     idea();
+    lookLinks();
   }
   if (S.step === 'code') {
     paint();

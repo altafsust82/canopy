@@ -6,3 +6,4 @@ import './visits.ts';
 import './assistant.ts';
 import './follow.ts';
 import './swipe.ts';
+import './parts.ts';

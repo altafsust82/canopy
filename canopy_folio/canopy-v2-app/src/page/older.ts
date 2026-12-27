@@ -62,7 +62,7 @@ export const drawOlder = (host: HTMLElement, id: string, name: string, me: Me, o
 
   const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
   if (host.dataset.look !== id) {
-    const frame = '.pf{width:390px;min-height:100%;position:relative}';
+    const frame = '.pf{width:390px;min-height:100%;position:relative;font-synthesis-weight:none}';
     root.innerHTML = `<style>${CANOPY_CSS}${frame}</style><style>${design.css}</style><div class="w"></div>`;
     host.dataset.look = id;
   }
@@ -229,7 +229,7 @@ export const drawOlder = (host: HTMLElement, id: string, name: string, me: Me, o
       badges(E, me) +
       (told.length ? `<section class="xs"><${h}>Details and prices</${h}>${told.join('')}</section>` : '') +
       extras(E, me, real);
-    if (more) append(`<style>${EXTRAS_CSS}${MORE_CSS}</style><div class="fnt xx">${more}</div>`);
+    if (more) append(`<style>.pf.pf.pf{${EXTRAS_CSS}${MORE_CSS}}</style><div class="fnt xx">${more}</div>`);
     if (opt.top) out = out.replace('<div class="fw">', () => opt.top + '<div class="fw">');
   }
 
@@ -266,5 +266,6 @@ export const drawOlder = (host: HTMLElement, id: string, name: string, me: Me, o
 
 const GALLERY_CSS =
   '.gal{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 20px 24px;background:var(--bg0)}.gal>*{display:block;aspect-ratio:1;border-radius:var(--rd);overflow:hidden}.gal>.w{grid-column:1/-1;aspect-ratio:16/11}.gal img{width:100%;height:100%;object-fit:cover;display:block}';
+/* these stand inside .pf three times over, so the resets of the older designs do not undo them */
 const MORE_CSS =
-  '.xx{padding:4px 20px 26px;background:var(--bg0);color:inherit}.xx .od{display:flex;align-items:center;gap:14px;min-height:56px;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent);color:inherit;text-decoration:none}.xx .od>span{flex:1}';
+  '.xx{padding:4px 20px 26px;background:var(--bg0);color:var(--ln);font-family:var(--fb);--xa:var(--ac);--xb:var(--pn);--xs:currentColor}.xx .xs{margin-top:34px}.xx .xs b{font-synthesis:none}.xx :is(.pkg,.qa,.vd,.vf,.fl,.sy,.cd0 span,.plc,.lkd,.bxb,.pj,.pgr span,.lkd input,.lkd button){border-radius:var(--rd)}.xx .od{display:flex;align-items:center;gap:14px;min-height:56px;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent);color:inherit;text-decoration:none}.xx .od>span{flex:1}';

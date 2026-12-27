@@ -43,7 +43,7 @@ export const HEAD: Heads = {
   'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
   'content-security-policy':
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
   ...(secure
     ? { 'strict-transport-security': 'max-age=31536000', 'cross-origin-opener-policy': 'same-origin' }
     : {}),
@@ -59,6 +59,13 @@ export const FRAMED = {
   ),
 };
 
+/* a page with a video may show the three players we know, or a video file. Nothing loads before somebody taps it. */
+export const FILM = {
+  'content-security-policy':
+    String(HEAD['content-security-policy']).replace("media-src 'self'", "media-src 'self' https:") +
+    '; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com',
+};
+
 export const TYPE = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -71,6 +78,9 @@ export const TYPE = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
+  '.pdf': 'application/pdf',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
 };
 
 const takes = (q: Req, z: string) => String(q.headers['accept-encoding'] || '').includes(z);

@@ -72,6 +72,7 @@ export const take = (r: Read) => {
     S.mode = 'more';
     S.mi = -1;
     S.mu = r.v;
+    S.ml = '';
     S.mt = '';
     wide(true);
     redo('#mt');
@@ -153,6 +154,9 @@ export const load = (d?: Partial<Saved> | null) => {
     round: d.round || '',
     edge: d.edge || '',
     room: d.room || '',
+    extra: (d.extra || []).map((b) => ({ ...b, l: b.l.map((x) => ({ ...x })) })),
+    pin: d.pin || '',
+    blk: '',
     form: null,
     feel: '',
     ai: d.ai !== false,
@@ -179,7 +183,13 @@ export const load = (d?: Partial<Saved> | null) => {
 };
 
 /* then the real page opens, with a card that only its owner sees */
-export const landed = (o: { first?: boolean; more?: boolean; moved?: boolean; link?: number }) => {
+export const landed = (o: {
+  first?: boolean;
+  more?: boolean;
+  moved?: boolean;
+  pro?: boolean;
+  link?: number;
+}) => {
   try {
     sessionStorage.setItem('canopy-live', JSON.stringify(o));
   } catch {}

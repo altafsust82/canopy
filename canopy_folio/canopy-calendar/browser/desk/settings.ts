@@ -1,6 +1,7 @@
 /* Settings: one short list, and a page behind each line. */
 import { E, icon, lang } from '../shared/html.ts';
 import { bars, daysOff } from './hours.ts';
+import { card, gifts, messages } from './money.ts';
 import { codes, polls, rooms, signIn, signals } from './more.ts';
 import { area, line, opts, pick, toggle, withOwn, type Desk } from './state.ts';
 import { visitList, visitPage } from './visits.ts';
@@ -51,6 +52,7 @@ const nameOf = (l: Pairs, n: number, f: (n: number) => string) => l.find((x) => 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 const PICTURE: Record<string, string> = {
+  ...{ reach: icon.bell, card: icon.card, gifts: icon.gift },
   ...{ visits: icon.date, rules: icon.shield, words: icon.words, team: icon.people, passes: icon.pass },
   ...{ once: icon.link, site: icon.site, links: icon.sync, feed: icon.clock },
   ...{ rooms: icon.door, codes: icon.cut, polls: icon.poll, hooks: icon.bolt },
@@ -97,6 +99,23 @@ const menu = (K: Desk): string => {
           D.once.length ? plural(D.once.length, 'open link') : 'Works once, then stops',
         ],
         ['polls', 'Meeting polls', open ? plural(open, 'open poll') : 'Find a time with a group'],
+      ],
+    ],
+    [
+      'Messages and money',
+      [
+        [
+          'reach',
+          'Messages and reminders',
+          D.reach.err
+            ? 'The last one was not sent'
+            : [D.reach.mail !== 'off' ? 'Email' : '', D.reach.text !== 'off' ? 'texts' : '']
+                .filter(Boolean)
+                .join(' and ') +
+              (D.reach.mail === 'off' && D.reach.text === 'off' ? 'Off. You send them yourself' : ' on'),
+        ],
+        ['card', 'Card payments', D.pay ? D.pay.err || 'Connected' : 'Through Invoice Optic'],
+        ['gifts', 'Gift cards', D.gifts.length ? plural(D.gifts.length, 'card') : 'A code with money on it'],
       ],
     ],
     [
@@ -295,7 +314,7 @@ const feed = (K: Desk): string =>
 
 const PAGES: Record<string, (K: Desk, i: number) => string> = {
   ...{ visits: visitList, visit: visitPage, rules, words, team, person, passes, once, site, links, feed },
-  ...{ rooms, codes, polls, hooks: signals },
+  ...{ rooms, codes, polls, hooks: signals, reach: messages, card, gifts },
 };
 export const settings = (K: Desk): string => {
   const [k = '', i = '0'] = K.S.sub.split(':'),

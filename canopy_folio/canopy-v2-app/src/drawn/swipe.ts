@@ -87,7 +87,7 @@ export const drawSwipe = (id: SwipeId, c: Page, h: Helpers): string => {
     add(me.book ? 'Book' : 'Contact', full ? 'm' : 'c', inner(title + book + rows + c.dl));
   }
 
-  if (h.ex) add('Story', 'g', inner(h.ex));
+  if (h.ex) add(me.extra?.length ? 'More' : 'Story', 'g', inner(h.ex));
 
   const anchor = (o: Card): string => 'c-' + o.title.toLowerCase();
   const tab = (o: Card, i: number): string => {

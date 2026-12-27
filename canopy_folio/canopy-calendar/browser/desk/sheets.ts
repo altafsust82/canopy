@@ -1,13 +1,26 @@
 /* What opens over the desk: one booking, a class, a new booking, blocked time, another time, a client. */
 import { E, addDays, icon } from '../shared/html.ts';
 import { reminder, staffName } from './bookings.ts';
-import { PLACE, len, opts, reach, tell, type Client, type Desk, type Visit, type Waiting } from './state.ts';
+import {
+  PLACE,
+  len,
+  opts,
+  reach,
+  tell,
+  told,
+  type Client,
+  type Desk,
+  type Visit,
+  type Waiting,
+} from './state.ts';
 
 const shut = `<form method="dialog"><button class="cd-x" aria-label="Close">${icon.x}</button></form>`;
 const head = (small: string, big: string): string =>
   `${shut}<p class="cd-when">${small}</p><h2 id="cd-dn" tabindex="-1">${big}</h2>`;
 const row = (name: string, v: string): string => (v ? `<div><dt>${name}</dt><dd>${v}</dd></div>` : '');
 
+/** The money came in after the time was given to somebody else. */
+export const lost = (b: Visit): boolean => b.status === 'off' && b.card === 'paid' && !!b.due;
 export const card = (K: Desk, b: Visit): string => {
   const now = Date.now(),
     ahead = b.end > now,
@@ -26,14 +39,20 @@ export const card = (K: Desk, b: Visit): string => {
           : `${b.room && ahead ? `<a href="${E(b.room)}" target="_blank">Video room</a>` : ''}${reach(b.reply)}${ahead ? `<button data-shift="${b.id}">Change time</button>` : ''}`,
     remind =
       b.status === 'ok' && b.start > now && b.reply
-        ? `<p class="cd-h">${b.told ? 'Reminder sent ' + K.short(b.told) + '. Send it again:' : 'Send a reminder from your phone:'}</p><div class="cd-ac cd-soft">${tell(b.reply, reminder(K, b), b.id)}</div>`
+        ? `<p class="cd-h">${
+            b.told
+              ? 'Reminder sent ' + K.short(b.told) + '. Send it again:'
+              : told(K, b.reply) && (K.S.D.reach.first || K.S.D.reach.second)
+                ? 'A reminder leaves by itself. You can also send one from your phone:'
+                : 'Send a reminder from your phone:'
+          }</p><div class="cd-ac cd-soft">${tell(b.reply, reminder(K, b), b.id)}</div>`
         : '',
     came =
       b.status === 'ok' && b.start < now
         ? `<div class="cd-tabs" role="group" aria-label="Did they come?"><button data-mark="${b.id},came" aria-pressed="${b.mark === 'came'}">They came</button><button data-mark="${b.id},missed" aria-pressed="${b.mark === 'missed'}">Did not come</button></div><label class="cd-f"><span>What did this visit bring in? Only you see it</span><input data-paid="${b.id}" inputmode="decimal" maxlength="14" placeholder="0" value="${b.paid || ''}"></label>`
         : '';
-  return `${head(when, E(b.name))}<dl>${row('Visit', E([b.kind, ...b.extras].join(', ')) + ', ' + PLACE[b.place].toLowerCase())}${b.n > 1 ? row('People', String(b.n)) : ''}${row('With', E(staffName(K, b.staff)))}${row('Address', E(b.addr))}${row('Contact', E(b.reply))}${b.price || b.pass ? row('Price', [b.price ? E(K.price(b.price)) : '', b.pass ? 'with a pass' : ''].filter(Boolean).join(', ')) : ''}${b.answers.map(([q, a], i) => row(i ? '&nbsp;' : 'Asked', `<small>${E(q)}</small>${E(a)}`)).join('')}${row('Code', E(b.code))}${row('Note', E(b.note))}${series > 1 ? row('Repeats', `${series} dates from here`) : ''}${b.status === 'off' ? row('Status', 'Cancelled') : ''}</dl>
-  ${acts ? `<div class="cd-ac">${acts}</div>` : ''}${came}${remind}
+  return `${head(when, E(b.name))}<dl>${row('Visit', E([b.kind, ...b.extras].join(', ')) + ', ' + PLACE[b.place].toLowerCase())}${b.n > 1 ? row('People', String(b.n)) : ''}${row('With', E(staffName(K, b.staff)))}${row('Address', E(b.addr))}${row('Contact', E(b.reply))}${b.price || b.pass || b.gift ? row('Price', [b.price ? E(K.price(b.price)) : '', b.pass ? 'with a pass' : '', b.gift ? E(K.price(b.gift)) + ' by gift card' : ''].filter(Boolean).join(', ')) : ''}${b.card === 'paid' ? row('Card', `${E(K.price(b.total))} paid`) : b.card === 'open' && b.status === 'ok' ? row('Card', `not paid yet${b.due ? `, kept until ${K.clock(b.due)}` : ''}`) : ''}${b.answers.map(([q, a], i) => row(i ? '&nbsp;' : 'Asked', `<small>${E(q)}</small>${E(a)}`)).join('')}${row('Code', E(b.code))}${row('Note', E(b.note))}${series > 1 ? row('Repeats', `${series} dates from here`) : ''}${b.status === 'off' ? row('Status', 'Cancelled') : ''}</dl>
+  ${lost(b) ? `<p class="cd-warn">${icon.card}<span><b>Paid, but the time was gone</b>Give the money back in Invoice Optic, or offer another time.</span></p>` : ''}${acts ? `<div class="cd-ac">${acts}</div>` : ''}${came}${remind}
   <div class="cd-mini">${b.person ? `<button data-client="${E(b.person)}">All visits of ${E(b.name.split(' ')[0])}</button>` : ''}${ahead && b.status === 'ok' ? `<button data-no="${b.id}">Cancel visit</button>${series > 1 ? `<button data-no="${b.id}" data-every="1">Cancel all ${series}</button>` : ''}` : ''}</div>`;
 };
 
@@ -99,7 +118,7 @@ export const blocking = (K: Desk): string => {
 };
 export const shifting = (K: Desk, b: Visit): string => {
   const time = new Date(b.start + K.offset(b.start)).toISOString().slice(11, 16);
-  return `${head('Now: ' + E(K.title(b.start)) + ', ' + K.clock(b.start), 'Change the time')}<form data-f="shift" data-id="${b.id}" class="cd-form"><div class="cd-2">${field('d', 'Day', K.ymd(b.start), 'type="date"')}${field('a', 'Time', time, 'type="time"')}</div>${staffField(K, b.staff, '')}<p class="cd-h">${E(b.name)} is not told automatically. Please let them know.</p>${foot('Move it')}</form>`;
+  return `${head('Now: ' + E(K.title(b.start)) + ', ' + K.clock(b.start), 'Change the time')}<form data-f="shift" data-id="${b.id}" class="cd-form"><div class="cd-2">${field('d', 'Day', K.ymd(b.start), 'type="date"')}${field('a', 'Time', time, 'type="time"')}</div>${staffField(K, b.staff, '')}<p class="cd-h">${told(K, b.reply) ? E(b.name) + ' gets a message with the new time.' : E(b.name) + ' is not told automatically. Please let them know.'}</p>${foot('Move it')}</form>`;
 };
 export const waitStart = (K: Desk, w: Waiting): Start => ({
   ...{ type: w.type, day: K.ymd(w.free), name: w.name, reply: w.reply, staff: w.staff, n: w.n, wait: w.id },

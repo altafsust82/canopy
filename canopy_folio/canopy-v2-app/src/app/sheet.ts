@@ -15,6 +15,7 @@ import { mid } from './search.ts';
 import { note1 } from './say.ts';
 import { save } from './api.ts';
 import { social } from './forms/social.ts';
+import { blockOf, extraTab, isKind } from './extra.ts';
 
 export const part = () =>
   S.form
@@ -23,7 +24,9 @@ export const part = () =>
       ? social()
       : S.part === 'about'
         ? about()
-        : `<h2 id="st" tabindex="-1">What do you offer?</h2><p class="hint">${job(S.job) ? 'Tap what you do. Only those show on your page.' : 'Add the first thing you offer.'}</p>${chips()}`;
+        : S.part === 'extra'
+          ? extraTab()
+          : `<h2 id="st" tabindex="-1">What do you offer?</h2><p class="hint">${job(S.job) ? 'Tap what you do. Only those show on your page.' : 'Add the first thing you offer.'}</p>${chips()}`;
 
 const about = () => {
   const l = job(S.job)?.line;
@@ -36,6 +39,7 @@ export const ticks = () => {
     social: linked().length || phoneOk() || S.email || S.town,
     about: S.line.trim() || S.hours.trim() || S.work.length || S.photo,
     offer: S.seen && S.on.length,
+    extra: S.extra.length,
   };
   $$('[data-t]').forEach((b) => b.classList.toggle('has1', !!f[b.dataset.t!]));
 };
@@ -45,7 +49,16 @@ export const see = () => {
   const v = $('.s-draft .pv');
   const h = $('.s-draft .sheet');
   const r = v?.querySelector<HTMLElement>('[data-p]')?.shadowRoot;
-  if (!v || !h || !r || v.dataset.own || !small() || innerWidth > innerHeight) {
+  if (!v || !h || !r) {
+    return;
+  }
+  /* the part being filled in, or else the name */
+  const at = S.part === 'extra' && S.blk && r.querySelector<HTMLElement>(`[data-k="${S.blk}"]`);
+  if (at) {
+    v.scrollTop += at.getBoundingClientRect().top - v.getBoundingClientRect().top - 14;
+    return;
+  }
+  if (v.dataset.own || !small() || innerWidth > innerHeight) {
     return;
   }
   const n = r.querySelector<HTMLElement>('.nm,.id h2,.id h1,.fnt h1,.fnt h2');
@@ -69,9 +82,16 @@ export const eb = () => {
   let a = same ? 'seepg' : 'publish';
   let w = false;
   ticks();
-  if (S.form) {
+  if (S.form?.k === 'file' && !S.user) {
+    t = 'Go back';
+    a = 'back';
+    w = true;
+  } else if (S.form) {
     t = 'Save';
     a = 'form1';
+  } else if (S.part === 'extra' && S.blk) {
+    t = 'Done';
+    a = 'xdone';
   } else if (S.part === 'social') {
     const r = read(S.box);
     if (S.mode === 'prove') {
@@ -138,7 +158,11 @@ export const openForm = (
 };
 
 export const endForm = () => {
+  const F = S.form;
   S.form = null;
+  if (F && isKind(F.k) && !blockOf(F.k)) {
+    S.blk = '';
+  }
   wide(false);
   redo('#st');
   fill();

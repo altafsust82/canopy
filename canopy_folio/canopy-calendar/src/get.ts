@@ -38,13 +38,26 @@ for (const [a, n] of [
   ['3fff::', 20],
 ] as const)
   no6.addSubnet(a, n, 'ipv6');
-const open = (ip: string): boolean =>
+export const open = (ip: string): boolean =>
   net.isIPv4(ip) ? !no4.check(ip) : net.isIPv6(ip) && yes6.check(ip, 'ipv6') && !no6.check(ip, 'ipv6');
 /* tests only: one local host:port. Never once there is a public address. */
-const TEST = () =>
+export const TEST = () =>
   process.env.CANOPY_URL || process.env.CALENDAR_URL ? '' : process.env.CALENDAR_LINK_TEST || '';
 type Got = { to: URL; text?: undefined } | { text: string; to?: undefined };
-type Send = { body: string; head: Record<string, string> };
+type Send = { body?: string; head: Record<string, string>; method?: string; hear?: boolean };
+/** What another program answered. */
+export type Heard = { code: number; json: unknown };
+/** Looks a name up and refuses everything that is not on the open internet. */
+export const found = async (host: string): Promise<string> => {
+  let l: LookupAddress[];
+  try {
+    l = await dns.lookup(host, { all: true });
+  } catch {
+    throw new Oops('That address was not found.');
+  }
+  if (!l.length || l.some((x) => !open(x.address))) throw new Oops('That address cannot be read from here.');
+  return (l.find((x) => x.family === 4) || l[0]!).address;
+};
 const once = async (u: URL, max: number, ms: number, send?: Send): Promise<Got> => {
   const test = !!TEST() && u.host === TEST(),
     host = u.hostname;
@@ -58,22 +71,11 @@ const once = async (u: URL, max: number, ms: number, send?: Send): Promise<Got> 
     )
       throw new Oops('Use the full address, starting with https.');
   }
-  let ip = '127.0.0.1';
-  if (!test) {
-    let l: LookupAddress[];
-    try {
-      l = await dns.lookup(host, { all: true });
-    } catch {
-      throw new Oops('That address was not found.');
-    }
-    if (!l.length || l.some((x) => !open(x.address)))
-      throw new Oops('That address cannot be read from here.');
-    ip = (l.find((x) => x.family === 4) || l[0]!).address;
-  }
+  const ip = test ? '127.0.0.1' : await found(host);
   return new Promise((ok, no) => {
     const q = (u.protocol === 'https:' ? https : http).request(
       {
-        method: send ? 'POST' : 'GET',
+        method: send ? send.method || 'POST' : 'GET',
         protocol: u.protocol,
         host: ip,
         ...(test ? {} : { servername: host }),
@@ -84,13 +86,27 @@ const once = async (u: URL, max: number, ms: number, send?: Send): Promise<Got> 
           'user-agent': 'CanopyCalendar/1.0',
           accept: 'text/calendar, text/plain;q=0.8',
           'accept-encoding': 'gzip',
-          ...(send ? { ...send.head, 'content-length': String(Buffer.byteLength(send.body)) } : {}),
+          ...(send ? { accept: 'application/json', ...send.head } : {}),
+          ...(send?.body === undefined ? {} : { 'content-length': String(Buffer.byteLength(send.body)) }),
         },
         signal: AbortSignal.timeout(ms),
       },
       (r) => {
         const to = r.headers.location,
           code = r.statusCode || 0;
+        if (send?.hear) {
+          const l: Buffer[] = [],
+            s: Readable = r.headers['content-encoding'] === 'gzip' ? r.pipe(zlib.createGunzip()) : r;
+          let n = 0;
+          s.on('data', (d: Buffer) => {
+            n += d.length;
+            if (n > max) q.destroy(new Oops('It did not answer.'));
+            else l.push(d);
+          });
+          s.on('end', () => ok({ text: code + ' ' + Buffer.concat(l).toString('utf8') }));
+          s.on('error', () => no(new Oops('It did not answer.')));
+          return;
+        }
         if (send) {
           /* what it says does not matter, only that it took it */
           r.destroy();
@@ -139,6 +155,26 @@ const once = async (u: URL, max: number, ms: number, send?: Send): Promise<Got> 
 /** Sends something to an address the owner gave. The same checks, and it is never followed elsewhere. */
 export const post = (url: string, body: string, head: Record<string, string>): Promise<unknown> =>
   once(new URL(url), 0, 8000, { body, head });
+/** Asks another program something and reads its answer. Never followed elsewhere. */
+export const call = async (
+  method: string,
+  url: string,
+  head: Record<string, string>,
+  body?: string,
+): Promise<Heard> => {
+  const r = await once(new URL(url), 5e5, 1e4, {
+      ...{ method, head, hear: true },
+      ...(body === undefined ? {} : { body }),
+    }),
+    t = r.text || '';
+  let json: unknown = null;
+  try {
+    json = JSON.parse(t.slice(4));
+  } catch {
+    /* the number says enough */
+  }
+  return { code: Number(t.slice(0, 3)), json };
+};
 export const get = async (url: string, { max = 12e6, ms = 12000 } = {}): Promise<string> => {
   let u = new URL(url);
   for (let i = 0; i < 5; i++) {

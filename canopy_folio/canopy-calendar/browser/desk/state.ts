@@ -1,6 +1,8 @@
 /* The desk: what it knows, and how times, money and choices are written. */
+import type { Reach } from '../../src/reach.ts';
 import type { Place, Rules, Week } from '../../src/types.ts';
 import { DF, E, Fault, addDays, ask, cash, dateIn, lang } from '../shared/html.ts';
+import type { Pen } from './money.ts';
 
 export type Visit = {
   id: string;
@@ -28,6 +30,14 @@ export type Visit = {
   extras: string[];
   code: string;
   room?: string;
+  /** Paid by card, or asked for by card and not paid yet. */
+  card: '' | 'open' | 'paid';
+  /** What the card is asked for, with tax. */
+  total: number;
+  /** The time is only kept until then. */
+  due: number;
+  /** Paid with a gift card. */
+  gift: number;
 };
 export type Waiting = {
   id: string;
@@ -84,6 +94,30 @@ export type Data = {
   }[];
   crew: { person: string; kind: string; n: number }[];
   hooks: { id: string; url: string; secret: string; ok: number; err: string }[];
+  gifts: {
+    id: string;
+    code: string;
+    sum: number;
+    left: number;
+    who: string;
+    reply: string;
+    name: string;
+    until: string;
+    state: 'on' | 'stop';
+    bought: boolean;
+    link: string;
+  }[];
+  reach: Reach & {
+    pass: boolean;
+    token: boolean;
+    ok: number;
+    err: string;
+    waiting: number;
+    app: { mail: boolean; text: boolean };
+  };
+  /** The reminder as it would be read. */
+  sample: string;
+  pay: { must: boolean; ok: number; err: string } | null;
   made?: string;
 };
 export type Client = {
@@ -156,6 +190,9 @@ export const desk = (root: HTMLElement, opt: Options) => {
     clients: null as Client[] | null,
     numbers: null as Numbers | null,
     days: 30,
+    /** What is chosen under Messages and not saved yet. */
+    pen: null as Pen | null,
+    penned: false,
     /** The times offered in a poll that is being made. */
     offer: [] as number[],
     /** The country whose holidays are shown. */
@@ -316,6 +353,11 @@ export const pick = (path: string, label: string, l: Choice[], v: unknown, rest 
 export const toggle = (path: string, label: string, small: string, on: boolean, rest = ''): string =>
   `<label class="cd-tg"><span><b>${label}</b>${small ? `<small>${small}</small>` : ''}</span><input type="checkbox" role="switch" data-r="${path}"${on ? ' checked' : ''} ${rest}></label>`;
 
+/** Does this person hear about a change by itself? */
+export const told = (K: Desk, reply: string): boolean => {
+  const r = K.S.D.reach;
+  return !!reply && (reply.includes('@') ? r.mail : r.text) !== 'off';
+};
 /** Call or email, whichever they left. */
 export const reach = (reply: string): string => {
   if (!reply) return '';

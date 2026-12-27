@@ -65,8 +65,13 @@ if (k) {
       x.setAttribute('aria-pressed', String(x === b));
     }
   });
-  const s = cs.findIndex((c) => '#' + c.id === location.hash);
+  /* the address of a card, or of a part inside one */
+  const part = document.getElementById(location.hash.slice(1));
+  const s = cs.findIndex((c) => c === part || (part && c.contains(part)));
   if (s > 0) {
     go(s, true);
+    if (part !== cs[s]) {
+      part!.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }
   }
 }

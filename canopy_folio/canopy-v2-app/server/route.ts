@@ -23,6 +23,7 @@ import {
   at,
   body,
   code,
+  FILM,
   FRAMED,
   go,
   ip,
@@ -43,14 +44,17 @@ import {
   bySlug,
   cal,
   calV,
+  called,
   fans,
   find,
   firmOf,
   forAgent,
   hit,
   kind,
+  lent,
   mine,
   oidc,
+  papers,
   pics,
   s,
   ses,
@@ -111,13 +115,20 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         }
         need(me);
         b = await body(q, 15e5);
+      } else if (p === '/api/file') {
+        if (!/^(application\/pdf|audio\/)/.test(t)) {
+          throw new No(415, 'Choose a PDF, an MP3 or an M4A file.');
+        }
+        need(me);
+        slow('fu' + me.id, 40, 60);
+        b = await body(q, 10.4e6);
       } else {
         if (!t.startsWith('application/json')) {
           throw new No(415, 'Send JSON.');
         }
         try {
           b = JSON.parse(
-            (await body(q, p === '/api/import' ? 5e6 : p === '/api/draft' ? 9e4 : 4e4)).toString(),
+            (await body(q, p === '/api/import' ? 5e6 : p === '/api/draft' ? 16e4 : 4e4)).toString(),
           );
         } catch (e) {
           throw e instanceof No ? e : new No(400, 'That could not be read.');
@@ -160,7 +171,8 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     if (ag[2] !== 'mcp') {
       return ['GET', 'HEAD'].includes(M)
         ? ag[2] === 'llms.txt'
-          ? send(q, r, 200, 'text/markdown; charset=utf-8', agent.llms(v), free)
+          ? (called(x.id, q.headers['user-agent'] || '', 'read the page', true),
+            send(q, r, 200, 'text/markdown; charset=utf-8', agent.llms(v), free))
           : json(q, r, 200, agent.manifest(v), free)
         : json(q, r, 405, { error: 'Not allowed.' }, free);
     }
@@ -183,6 +195,13 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     const a = await agent.rpc(v, m);
     if (m?.method === 'tools/call') {
       hit(x.id, 'from', 'AI assistants');
+      const tool = agent.tools(v).find((y) => y.name === m.params?.name)?.name || 'an unknown tool';
+      called(
+        x.id,
+        q.headers['user-agent'] || '',
+        tool,
+        !!a && 'result' in a && !(a.result as { isError?: boolean }).isError,
+      );
     }
     if (!a) {
       r.writeHead(202, { ...HEAD, ...free });
@@ -205,7 +224,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     const rd = (f: string) => fs.readFileSync(path.join(root, f));
     const keep = [...new Set([...pics(l), ...pics(d)])];
     const files: [string, string | Buffer][] = [];
-    let h = R.html(l, { base: at(), url, at: g.live_at || Date.now(), un: g.slug || 'page' });
+    /* outside Canopy nothing can ask for a code or a name, so those parts stay out of the page. The files themselves are all here. */
+    const plainly = kind<Public>(l);
+    plainly.extra = plainly.extra
+      ?.filter((b) => !b.lock)
+      .map((b) => (b.k === 'file' ? { ...b, l: b.l.filter((y) => !y.b) } : b));
+    let h = R.html(plainly, { base: at(), url, at: g.live_at || Date.now(), un: g.slug || 'page' });
     const fonts = [...h.matchAll(/href="\/build\/fonts\.css"/g)].length > 0;
     const css = /build\/page\.css/.test(h);
     h = h
@@ -216,6 +240,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       .replace(/<meta property="og:image[^>]*>/g, '')
       .replace(/<a [^>]*href="(?:#message|\/[^"]*\/book[^"]*)"[^>]*>([^]*?)<\/a>/g, '')
       .replaceAll('"/p/', '"photos/')
+      .replaceAll('"/f/', '"files/')
       .replaceAll('"/public.css', '"public.css')
       .replaceAll('"/build/', '"build/')
       .replaceAll('"/icon.svg', '"icon.svg')
@@ -245,6 +270,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         files.push(['photos/' + k.slice(3), Buffer.from(f.bytes)]);
       }
     }
+    for (const k of new Set([...papers(l), ...papers(d)])) {
+      const f = s.get('SELECT bytes FROM files WHERE id=? AND user=?', k.slice(3, 35), w.id);
+      if (f) {
+        files.push(['files/' + k.slice(3), Buffer.from(f.bytes)]);
+      }
+    }
     files.push(
       [
         'page.json',
@@ -268,6 +299,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
             'You answered',
             'Finished',
             'Brought in',
+            'Your note',
           ],
           s
             .all<Message>('SELECT * FROM messages WHERE page=? ORDER BY at', g.id)
@@ -282,6 +314,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
               m.sent ? when(m.sent) : '',
               m.done ? 'Yes' : 'No',
               m.won || '',
+              m.note,
             ]),
         ),
       ],
@@ -315,13 +348,35 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       ],
       [
         'Read me.txt',
-        'This is everything you have on Canopy.\r\n\r\nindex.html   your page. Open it in any browser, or put this folder on any web host.\r\npage.json    the same page as data\r\nmessages.csv and bookings.csv   open them in Excel, Numbers or Google Sheets\r\nphotos       your pictures\r\n\r\nThe message form and online booking need Canopy, so they are left out here.\r\n',
+        'This is everything you have on Canopy.\r\n\r\nindex.html   your page. Open it in any browser, or put this folder on any web host.\r\npage.json    the same page as data\r\nmessages.csv and bookings.csv   open them in Excel, Numbers or Google Sheets\r\nphotos       your pictures\r\nfiles        your PDFs and sound files\r\n\r\nThe message form and online booking need Canopy, so they are left out here.\r\n',
       ],
     );
     return send(q, r, 200, 'application/zip', zip(files), {
       'content-disposition': 'attachment; filename="my-canopy-page.zip"',
       'cache-control': 'no-store',
     });
+  }
+  if (p === '/api/numbers.csv') {
+    need(me);
+    const g = mine(me);
+    if (!g || !['GET', 'HEAD'].includes(M)) {
+      throw new No(400, 'There are no numbers yet.');
+    }
+    slow('ex' + me.id, 10, 60);
+    const what: Record<string, string> = { view: 'Visits', tap: 'Taps', from: 'Came from' };
+    return send(
+      q,
+      r,
+      200,
+      'text/csv; charset=utf-8',
+      csv(
+        ['Day', 'What', 'Which', 'How many'],
+        s
+          .all('SELECT day,kind,label,n FROM hits WHERE page=? ORDER BY day,kind,n DESC', g.id)
+          .map((x) => [x.day, what[x.kind] || x.kind, x.label, x.n]),
+      ),
+      { 'content-disposition': 'attachment; filename="canopy-numbers.csv"', 'cache-control': 'no-store' },
+    );
   }
   if (cal && /^\/(api\/)?cal\//.test(p)) {
     let b: unknown = {};
@@ -475,6 +530,56 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       h,
     );
   }
+  const fl = p.match(/^\/f\/([0-9a-f]{32})\.(pdf|mp3|m4a)$/);
+  if (fl) {
+    const x = s.get<{ user: string; kind: string; bytes: Uint8Array; live: string | null }>(
+      'SELECT f.user,f.kind,f.bytes,g.live FROM files f LEFT JOIN pages g ON g.user=f.user WHERE f.id=?',
+      fl[1]!,
+    );
+    const live: Public | null = x?.live ? JSON.parse(x.live) : null;
+    const free = papers(live, true).includes(p);
+    const ok =
+      !!x &&
+      x.kind === fl[2] &&
+      (free ||
+        (papers(live).includes(p) && lent(p, u.searchParams.get('k') || '')) ||
+        ses.who(q)?.id === x.user);
+    if (!ok) {
+      return lost(q, r);
+    }
+    if (live?.shy && learns(q)) {
+      return send(
+        q,
+        r,
+        403,
+        TYPE['.txt'],
+        'The owner does not allow this file to be used for AI training.\n',
+        QUIET,
+      );
+    }
+    const b = Buffer.from(x.bytes);
+    const h = {
+      'content-disposition': 'inline',
+      'accept-ranges': 'bytes',
+      'cache-control': free ? 'public, max-age=300' : 'private, no-store',
+      'x-robots-tag': free && live?.list && !live.shy ? null : 'noindex, noai',
+    };
+    const type = TYPE[('.' + x.kind) as '.pdf'];
+    /* a player asks for a piece at a time */
+    const w = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range || '');
+    if (w && (w[1] || w[2])) {
+      const from = w[1] ? +w[1] : Math.max(0, b.length - +w[2]!);
+      const to = w[1] && w[2] ? Math.min(+w[2], b.length - 1) : b.length - 1;
+      if (from > to) {
+        return send(q, r, 416, TYPE['.txt'], '', { ...h, 'content-range': `bytes */${b.length}` });
+      }
+      return send(q, r, 206, type, b.subarray(from, to + 1), {
+        ...h,
+        'content-range': `bytes ${from}-${to}/${b.length}`,
+      });
+    }
+    return send(q, r, 200, type, b, h);
+  }
   if (p === '/phone') {
     if (!/^(::1|127\.|::ffff:127\.)/.test(q.socket.remoteAddress || '')) {
       return lost(q, r);
@@ -565,7 +670,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     const n = Math.max(0, Math.min(400, parseInt(u.searchParams.get('page') || '') || 0));
     const l = find(w, n);
     const more = l.length > 24;
-    const x = l.slice(0, 24).map((z) => ({ ...z, live: JSON.parse(z.live) as Public }));
+    const x = l.slice(0, 24).map((z) => ({ ...z, live: kind<Public>(JSON.parse(z.live)) }));
     if (p.endsWith('n')) {
       return json(q, r, 200, {
         results: x.map((z) =>
@@ -614,6 +719,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       home: '/',
       like: '/?like=' + slug,
       back: '/' + slug,
+      book: `/${slug}/book`,
     };
     const o = cal.page(of, Object.fromEntries(u.searchParams));
     return send(q, r, o.status, o.type!, o.text!, { ...o.head, ...(o.frame ? FRAMED : {}) });
@@ -658,7 +764,10 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
           ...(l.shy ? QUIET : {}),
           ...(l.list ? {} : { 'x-robots-tag': l.shy ? 'noindex, noai, noimageai' : 'noindex' }),
         })
-      : send(q, r, 200, TYPE['.html'], R.html(l, o), l.shy ? QUIET : {});
+      : send(q, r, 200, TYPE['.html'], R.html(l, o), {
+          ...(l.shy ? QUIET : {}),
+          ...(l.extra?.some((b) => b.k === 'video' || b.lock) ? FILM : {}),
+        });
   }
   return lost(q, r);
 };

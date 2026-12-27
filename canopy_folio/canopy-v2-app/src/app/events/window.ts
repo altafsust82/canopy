@@ -34,7 +34,12 @@ addEventListener('popstate', (e) => {
     history.pushState({ step: S.step, chg: S.chg }, '', '#' + S.step);
     return front();
   }
-  if (S.form || (S.step === 'draft' && S.part === 'social' && (S.mode || S.box))) {
+  if (
+    S.form ||
+    (S.step === 'inbox' && S.mo) ||
+    (S.step === 'draft' && S.part === 'social' && (S.mode || S.box)) ||
+    (S.step === 'draft' && S.part === 'extra' && S.blk)
+  ) {
     history.pushState({ step: S.step, chg: S.chg }, '', '#' + S.step);
     return acts().back();
   }
@@ -69,6 +74,8 @@ addEventListener('popstate', (e) => {
   }
   S.mode = S.box = '';
   S.form = null;
+  S.blk = '';
+  S.mo = '';
   S.picks = [];
   /* Back from the looks without choosing: the old look returns, a new name or photo stays */ if (
     S.was &&

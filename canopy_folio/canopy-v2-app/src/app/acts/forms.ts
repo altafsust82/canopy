@@ -18,6 +18,8 @@ import { photo, works } from '../forms/photo.ts';
 import { read, workSite } from '../nets.ts';
 import { res } from '../forms/social.ts';
 import { say } from '../say.ts';
+import { isKind } from '../extra.ts';
+import { dropRow, saveRow } from './extra.ts';
 
 const blob = (u: string): Blob => {
   const [h, b] = u.split(',');
@@ -29,6 +31,9 @@ const blob = (u: string): Blob => {
 export const formActs = {
   form1() {
     const F = S.form!;
+    if (isKind(F.k)) {
+      return saveRow(F.k);
+    }
     const c = FORMS[F.k];
     const v: Record<string, string> = {};
     for (const [k] of c.f) {
@@ -69,6 +74,8 @@ export const formActs = {
     const F = S.form!;
     if (F.k === 'info') {
       delete S.info[F.i];
+    } else if (isKind(F.k)) {
+      dropRow(F.k, F.i);
     } else {
       S[F.k].splice(F.i, 1);
     }
@@ -240,7 +247,11 @@ export const formActs = {
       x!.textContent = 'You already have something with this name.';
       return $('#mt')!.focus();
     }
-    const m = { t, u: /^https?:\/\//i.test(u) ? u : 'https://' + u };
+    if (S.ml && Rules.over(S.ml)) {
+      x!.textContent = 'That day has passed. Choose a later one, or leave it empty.';
+      return $('#ml')!.focus();
+    }
+    const m = { t, u: /^https?:\/\//i.test(u) ? u : 'https://' + u, ...(S.ml ? { until: S.ml } : {}) };
     if (S.mi < 0) {
       S.more_.push(m);
     } else {
@@ -265,12 +276,6 @@ export const formActs = {
     S.bk = '';
     S.pastes = false;
     go('bring');
-  },
-  reach() {
-    S.part = 'social';
-    S.mode = '';
-    S.box = '';
-    go('draft');
   },
   sort() {
     const t = S.bp.trim();

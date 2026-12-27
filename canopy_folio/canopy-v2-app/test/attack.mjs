@@ -59,7 +59,7 @@ const src = fs.readFileSync(app + '/server/api.ts', 'utf8'),
   ].filter(
     (x) => !/delete$|signout|password|signup|signin|import|prove/.test(x) || /messages\/delete/.test(x),
   );
-const csrc = ['visitor', 'owner', 'crew', 'polls']
+const csrc = ['visitor', 'owner', 'crew', 'polls', 'gifts']
     .map((x) => fs.readFileSync(app + '/../canopy-calendar/src/' + x + '.ts', 'utf8'))
     .join(''),
   cals = [
@@ -76,6 +76,10 @@ const good = {
   look: 'photo',
   ai: true,
 };
+/* a file of its own, for the parts */
+const lent = (
+  await rq('POST', '/api/file', '%PDF-1.4\n' + 'a'.repeat(500), { 'content-type': 'application/pdf' })
+).j.file;
 await rq('PUT', '/api/draft', { draft: good });
 r = await rq('GET', '/api/me');
 let rev = r.j.page.rev;
@@ -114,7 +118,7 @@ const V = [
   '%',
 ];
 const F =
-    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links'.split(
+    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links pin later stage body drop email file'.split(
       ' ',
     ),
   R = (a) => a[(Math.random() * a.length) | 0];
@@ -131,11 +135,34 @@ const obj = () => {
   if (Math.random() < 0.5) o.start = R([1e15, 8.7e15, 9e15, -9e15, Date.now() + 864e5, 'x']);
   delete o.site;
   if (Math.random() < 0.4) o.to = 'fuzzone';
+  if (Math.random() < 0.2) o.pin = 'LEMON42';
+  if (Math.random() < 0.3) o.file = lent;
+  if (Math.random() < 0.3) o.stage = R(['new', 'talk', 'quote', 'won', '']);
+  if (Math.random() < 0.3)
+    o.links = [R(V), 'http://127.0.0.1/', 'http://[::1]/', 'https://a.example/' + R(V)];
   return o;
 };
+/* the parts somebody can add, half right and half broken */
+const part = () => {
+  const line = () => {
+    const x = R([
+      { t: 'Cut', p: '£30', g: 'Cuts', d: 'One\nTwo', n: 'New', b: '1' },
+      { u: 'https://youtu.be/dQw4w9WgXcQ', t: 'Watch' },
+      { f: lent, t: 'Rates', b: R(['1', '']) },
+      { t: 'Open day', at: R(['2099-01-01T10:00', '1999-01-01T10:00', '275760-09-13']), d: 'Now' },
+      { t: 'Mia', d: 'Good', r: R([5, 99, -1, 'x']), s: 'Google' },
+    ]);
+    return Math.random() < 0.4 ? { ...x, [R(['t', 'd', 'u', 'f', 'at', 'r', 'p', 'g'])]: R(V) } : x;
+  };
+  return {
+    k: R(['price', 'pack', 'ask', 'video', 'file', 'say', 'seen', 'count', 'place', R(V)]),
+    lock: R([true, false, R(V)]),
+    l: R([[line(), line()], [line()], R(V)]),
+  };
+};
 const dr = () => {
-  const d = { ...good };
-  for (const k of 'job look about name town line hours work msg more star tone font stat ai shy mark marked markBy info story path badge shade round edge room photo services own links cc phone call wa email mail list'.split(
+  const d = { ...good, pin: R(['LEMON42', 'LEMON42', R(V)]), extra: [part(), part(), part()] };
+  for (const k of 'job look about name town line hours work msg more star tone font stat ai shy mark marked markBy info story path badge shade round edge room photo services own links extra pin cc phone call wa email mail list'.split(
     ' ',
   ))
     if (Math.random() < 0.35)
@@ -200,11 +227,18 @@ while (Date.now() < end && !dead) {
     const a = await rq('PUT', '/api/draft', { draft: dr(), force: true });
     if (a.s === 200) {
       await rq('POST', '/api/publish', { rev: a.j.page.rev });
-      for (const x of ['/fuzzone', '/fuzzone.json', '/fuzzone/llms.txt', '/fuzzone/book', '/api/export'])
+      for (const x of [
+        '/fuzzone',
+        '/fuzzone.json',
+        '/fuzzone/llms.txt',
+        '/fuzzone/book',
+        '/api/export',
+        '/api/numbers.csv',
+      ])
         jobs.push(
           rq('GET', x).then((q) => {
             if (
-              !/llms|json/.test(x) &&
+              !/llms|json|csv/.test(x) &&
               /function Object|\[object Object\]|>undefined<|<img src=x/.test(q.t) &&
               x !== '/api/export'
             )
@@ -231,6 +265,11 @@ while (Date.now() < end && !dead) {
       '/src/app/main.ts',
       '/package.json',
       '/p/' + '0'.repeat(32) + '.jpg',
+      '/f/' + '0'.repeat(32) + '.pdf',
+      '/f/../canopy.db',
+      '/f/%2e%2e/canopy.db',
+      lent,
+      lent + '?until=9e99&key=' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 200),
       '/.git/config',
       '/cal/web/../src/get.ts',
       '/cal/web/%2e%2e/src/get.ts',
@@ -242,7 +281,7 @@ while (Date.now() < end && !dead) {
   ])
     jobs.push(
       rq('GET', x).then((q) => {
-        if (/server\/|storage|\.git|\/src\//.test(x) && q.s === 200) bad.push(['LEAK', x]);
+        if (/server\/|storage|\.git|\/src\/|canopy\.db/.test(x) && q.s === 200) bad.push(['LEAK', x]);
       }),
     );
   await Promise.all(jobs.map((j) => j.catch((e) => bad.push(['NET', e.cause?.code || e.message]))));

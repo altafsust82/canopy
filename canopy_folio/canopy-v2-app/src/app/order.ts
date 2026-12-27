@@ -1,6 +1,6 @@
 /* Changing the order of things by dragging or with the keyboard. */
 import { $, app, el, kids } from './dom.ts';
-import { S } from './state.ts';
+import { listOf } from './extra.ts';
 import { fill } from './frame.ts';
 import { redo } from './sheet.ts';
 import { save } from './api.ts';
@@ -8,13 +8,13 @@ import { say } from './say.ts';
 
 /* moving rows: drag the grip, or use the arrow keys on it */
 /** The lists whose rows can be moved. */
-type List = 'on' | 'more_' | 'story' | 'path' | 'badge';
+type List = string;
 
 const order = (n: List, a: number, b: number) => {
   if (a === b) {
     return;
   }
-  const l = S[n] as unknown[];
+  const l = listOf(n);
   l.splice(b, 0, l.splice(a, 1)[0]);
   fill();
   save();
@@ -25,14 +25,14 @@ export const shift = (g: HTMLElement, n: number) => {
   const k = r!.parentElement!.dataset.srt as List;
   const i = +r!.dataset.i!;
   const j = i + n;
-  if (j < 0 || j >= S[k].length) {
+  if (j < 0 || j >= listOf(k).length) {
     return;
   }
   order(k, i, j);
   const y = $('.ctl')!.scrollTop;
   redo(`[data-srt="${k}"] [data-i="${j}"] .grip`);
   $('.ctl')!.scrollTop = y;
-  say(`Now number ${j + 1} of ${S[k].length}`);
+  say(`Now number ${j + 1} of ${listOf(k).length}`);
 };
 
 app.addEventListener('pointerdown', (e) => {

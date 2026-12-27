@@ -10,7 +10,7 @@ export const zip = (files: [name: string, body: string | Buffer][]): Buffer => {
   for (const [n, b0] of files) {
     const b = Buffer.isBuffer(b0) ? b0 : Buffer.from(b0);
     const name = Buffer.from(n);
-    const z = /\.(jpg|webp|woff2)$/.test(n) ? b : zlib.deflateRawSync(b);
+    const z = /\.(jpg|webp|woff2|pdf|mp3|m4a)$/.test(n) ? b : zlib.deflateRawSync(b);
     const m = z === b ? 0 : 8;
     const crc = zlib.crc32(b);
     const h = Buffer.alloc(30);

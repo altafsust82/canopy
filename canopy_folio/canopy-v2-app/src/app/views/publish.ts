@@ -5,20 +5,17 @@ import { QS } from '../share/poster.ts';
 import { S, WEB } from '../state.ts';
 import { esc } from '../dom.ts';
 import { hlink } from '../address.ts';
-import { kind, looks, page, shown } from '../page.ts';
-import { linked } from '../nets.ts';
+import { kind, looks, page } from '../page.ts';
+import { checkList } from '../next.ts';
 import { nameBox, pic } from '../frame.ts';
 import { shell } from '../sheet.ts';
 
 export const publishViews = {
   publish() {
-    const o = shown();
-    const way = o.facts.some((f) => f[0] !== 'Hours') || o.wa || linked().length || S.msg;
     return shell(
       `<div class="pbl"><h1 tabindex="-1">${S.page?.live ? 'Publish your changes?' : 'Ready to publish?'}</h1>${S.page?.live ? `<p class="lnk"><a href="${esc(S.page.url)}">${esc(S.page.url.replace(/^https?:\/\//, ''))}</a></p>` : ''}
 <div class="two${S.photo ? '' : ' nologo'}">${pic(true)}${nameBox()}</div><p class="err" id="en" role="alert"></p>${WEB && !S.page?.slug ? `<label class="nf at"><span>Your @name and link</span><i>@</i><input id="hn" maxlength="40" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(S.handle || S.idea)}"></label><p class="hint" id="hl">${hlink()}</p>` : ''}
-<label class="tg"><span><b>List me in the directory</b><small>People and AI assistants can find you there.</small></span><input type="checkbox" role="switch" data-c="list"${S.list ? ' checked' : ''}></label>
-${way ? '' : `<p class="warn">Visitors have no way to reach you yet. <button data-a="reach">Add a link or number</button></p>`}${S.page?.live ? `<button class="txt off" data-a="off">Take my page offline</button>` : ''}</div>`,
+<div id="chk">${checkList()}</div><label class="tg"><span><b>List me in the directory</b><small>People and AI assistants can find you there.</small></span><input type="checkbox" role="switch" data-c="list"${S.list ? ' checked' : ''}></label>${S.page?.live ? `<button class="txt off" data-a="off">Take my page offline</button>` : ''}</div>`,
       `<button class="btn" data-a="send">${S.page?.live ? 'Publish changes' : 'Publish'}</button><p class="note">${S.page?.live ? 'Then you see your page as visitors do.' : `${svg(I.lock, 17)}Private until you tap Publish`}</p>`,
     );
   },

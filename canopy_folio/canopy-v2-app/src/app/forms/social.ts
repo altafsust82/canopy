@@ -1,5 +1,5 @@
 /* The one box for where people can find you. */
-import { CC } from '../../rules.ts';
+import { CC, over } from '../../rules.ts';
 
 import { I, netIcon, netName, svg } from '../icons.ts';
 import { IDP } from '../views/publish.ts';
@@ -25,8 +25,11 @@ import { land } from '../search.ts';
 const proveUI = () =>
   `<h2 id="st" tabindex="-1">Prove this website is yours</h2>${S.with.some((x) => x.id === 'google') ? `<p class="hint">Use a business email at ${esc(host1(S.links.web || '').replace(/:\d+$/, ''))}? Sign in with it and you are done.</p><div class="idp pvg"><button data-idp="google">${IDP.google}Use my business email</button></div><p class="or"><span>or use a code</span></p>` : ''}<p class="hint">Put this code anywhere on ${esc(host1(S.links.web || ''))}, then tap Check. Your page then says the website is verified.</p><div class="cpy2"><code>${esc(S.code || '…')}</code>${S.code ? `<button data-cp="${esc(S.code)}">Copy</button>` : ''}</div><p class="hint">You can also add it to your domain as a TXT record. You may remove it from the page afterwards.</p><p class="err" id="px1" role="alert"></p>`;
 
+const day = (v: string) =>
+  new Date(v + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
 const moreForm = () =>
-  `<h2 id="st" tabindex="-1">${S.mi < 0 ? 'Add a link' : 'Change this link'}</h2><label class="nf hr"><span>Address</span><input id="mu" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" value="${esc(S.mu)}" placeholder="shop.com/my-book"></label><label class="nf hr"><span>What should the button say?</span><input id="mt" maxlength="40" autocapitalize="sentences" enterkeyhint="done" value="${esc(S.mt)}" placeholder="My new book"></label><p class="err" id="mx" role="alert"></p>`;
+  `<h2 id="st" tabindex="-1">${S.mi < 0 ? 'Add a link' : 'Change this link'}</h2><label class="nf hr"><span>Address</span><input id="mu" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" value="${esc(S.mu)}" placeholder="shop.com/my-book"></label><label class="nf hr"><span>What should the button say?</span><input id="mt" maxlength="40" autocapitalize="sentences" enterkeyhint="done" value="${esc(S.mt)}" placeholder="My new book"></label><label class="nf hr"><span>Last day it shows (optional)</span><input id="ml" type="date" value="${esc(S.ml)}"></label><p class="err" id="mx" role="alert"></p>`;
 
 export const social = () => {
   if (S.mode === 'phone') {
@@ -94,7 +97,11 @@ export const res = () => {
       ? `<h3>Your links</h3>${rowOf(
           S.more_.map((m, i) => [
             m.t,
-            S.page?.bad?.includes(m.t) ? 'Hidden: on a list of harmful websites' : host1(m.u),
+            S.page?.bad?.includes(m.t)
+              ? 'Hidden: on a list of harmful websites'
+              : over(m.until)
+                ? 'Hidden: its last day has passed'
+                : host1(m.u) + (m.until ? ', until ' + day(m.until) : ''),
             S.star === m.t ? 2 : 1,
             `data-mx="${i}"`,
           ]),

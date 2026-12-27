@@ -8,9 +8,10 @@ export const editViews = {
   draft() {
     return shell(
       `<div class="parts" role="group" aria-label="Edit">${[
-        ['social', 'Social and contact'],
+        ['social', 'Contact'],
         ['about', 'About'],
         ['offer', 'Services'],
+        ['extra', 'Extras'],
       ]
         .map(([k, t]) => `<button data-t="${k}" aria-pressed="${S.part === k}">${t}</button>`)
         .join('')}</div><div id="part">${part()}</div>`,

@@ -11,6 +11,7 @@ import { draw } from '../draw.ts';
 import { endForm, redo } from '../sheet.ts';
 import { fill } from '../frame.ts';
 import { go, load, pick } from '../flow.ts';
+import { openMessage } from './inbox.ts';
 import { ready } from '../page.ts';
 import { say } from '../say.ts';
 import { step } from '../undo.ts';
@@ -58,6 +59,13 @@ export const moveActs = {
   back(): void {
     if (S.form) {
       return endForm();
+    }
+    if (S.step === 'inbox' && S.mo) {
+      return openMessage('');
+    }
+    if (S.step === 'draft' && S.part === 'extra' && S.blk) {
+      acts().xdone();
+      return;
     }
     if (S.step === 'draft' && S.part === 'social' && (S.mode || S.box)) {
       acts().cancel();
@@ -145,10 +153,12 @@ export const moveActs = {
   },
   async inbox() {
     S.msgs = null;
+    Object.assign(S, { mo: '', mq: '', mf: 'ask', rn: null, rx: false });
     go('inbox');
     try {
       const o = await api('GET', '/api/messages');
       S.msgs = o.messages;
+      S.ready = o.ready || [];
       if (S.step === 'inbox') {
         draw();
       }
@@ -203,6 +213,14 @@ export const moveActs = {
   ai() {
     S.chat = [];
     go('ai');
+    api('GET', '/api/calls')
+      .then((o) => {
+        S.calls = o.calls;
+        if (S.step === 'ai' && !S.chat.length) {
+          draw();
+        }
+      })
+      .catch(() => {});
   },
   flip2() {
     const e = $('.flp');

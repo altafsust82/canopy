@@ -22,6 +22,10 @@ export const publish = async () => {
     b.disabled = true;
     b.textContent = 'Publishing…';
   }
+  let perk = '';
+  try {
+    perk = localStorage.getItem('canopy-perk') || '';
+  } catch {}
   try {
     await push();
     if (S.mark) {
@@ -36,10 +40,14 @@ export const publish = async () => {
         await api('POST', '/api/publish', {
           rev: S.page!.rev,
           card,
+          ...(perk ? { perk } : {}),
           ...(S.handle && !S.page!.slug ? { handle: S.handle } : {}),
         }),
       );
       S.handle = '';
+      if (perk) {
+        localStorage.removeItem('canopy-perk');
+      }
     } catch (err) {
       const e = err as Trouble;
       if (e.code !== 409) {
@@ -53,6 +61,7 @@ export const publish = async () => {
     landed({
       first: !was,
       more: !S.line && !S.work.length,
+      pro: !!perk && !!S.user?.pro,
       moved: /(^|[/.])start\.page(\/|$)/i.test(S.bu || ''),
     });
   } catch (err) {
@@ -70,7 +79,7 @@ export const publish = async () => {
     } else {
       draw();
     }
-    if (['link', 'mark'].includes(e.at || '') && $('#en')) {
+    if (['link', 'mark', 'pin'].includes(e.at || '') && $('#en')) {
       $('#en')!.textContent = e.message;
     } else if (e.at === 'slug' && $('#hn')) {
       $('#en')!.textContent = e.message;

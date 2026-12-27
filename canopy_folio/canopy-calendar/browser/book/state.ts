@@ -1,6 +1,7 @@
 /* What the visitor is doing, and how days and times are written. */
 import type { Place, Question } from '../../src/types.ts';
 import { DF, E, cash, dateIn, lang } from '../shared/html.ts';
+import { many, t as word, w } from '../shared/say.ts';
 
 export type Extra = { id: string; name: string; mins: number; price: number };
 export type Kind = {
@@ -31,6 +32,11 @@ export type Info = {
   wait: boolean;
   pass: boolean;
   code: boolean;
+  gift: boolean;
+  /** The amounts of gift cards that are sold here. */
+  gifts: number[];
+  /** must: paid by card before the visit counts. can: by card or at the visit. */
+  card: '' | 'can' | 'must';
   once: boolean;
 };
 export type Ticket = {
@@ -55,6 +61,15 @@ export type Ticket = {
   price: number;
   money: string;
   pass: boolean;
+  /** Paid with a gift card. */
+  gift: number;
+  /** What the card is asked for, with tax. */
+  total: number;
+  card: '' | 'open' | 'paid';
+  pay: string;
+  /** Until when the time is kept for somebody who pays first. */
+  due: number;
+  book: string;
   extras: string[];
   code: string;
   late: number;
@@ -72,8 +87,15 @@ export const find = <T extends HTMLElement = HTMLElement>(s: string): T | null =
 export const url = new URLSearchParams(location.search);
 export const inside = document.body.classList.contains('cc-in');
 
-export type Cut = { kind: '%' | '-' | 'pass'; sum: number };
+export type Cut = { kind: '%' | '-' | 'pass' | 'gift'; sum: number };
 export const S = {
+  /** The currency of a gift card that is shown by itself. */
+  gift: '',
+  giftKey: '',
+  /** The name of the page in the browser's tab, in the language of now. */
+  name: null as (() => string) | null,
+  /** Draws what is on the page once more, in another language. */
+  draw: (() => {}) as () => unknown,
   who: root?.dataset.who || '',
   key: root?.dataset.key || '',
   one: '',
@@ -113,10 +135,10 @@ export const clock = (t: number): string => f({ hour: 'numeric', minute: '2-digi
 export const long = (t: number): string => f({ weekday: 'long', day: 'numeric', month: 'long' }).format(t);
 export const lasts = (m: number): string =>
   m < 60
-    ? m + ' minutes'
+    ? word('{n} minutes', { n: m })
     : m % 60
       ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min'
-      : m / 60 + (m === 60 ? ' hour' : ' hours');
+      : many(m / 60, '{n} hour', '{n} hours');
 /** Said only when the clock on the page is not the one on the visitor's wall. */
 export const zoneNote = (): string => {
   const at = (tz: string) =>
@@ -124,7 +146,7 @@ export const zoneNote = (): string => {
     theirs = S.info?.tz || HERE;
   if (at(theirs) === at(HERE)) return '';
   const z = E(zone().replace(/_/g, ' '));
-  return `<p class="cc-note">Times are in ${zone() === HERE ? `your time zone (${z})` : `local time there (${z})`}.</p>`;
+  return `<p class="cc-note">${zone() === HERE ? word('Times are in your time zone ({z}).', { z }) : word('Times are in local time there ({z}).', { z })}</p>`;
 };
 
 export const picked = (): Extra[] => (S.type?.extras || []).filter((x) => S.extras.includes(x.id));
@@ -147,7 +169,7 @@ export const costs = (): { full: number; total: number } => {
           : Math.max(0, one * times - sum);
   return { full: cents(one * times), total: cents(after) };
 };
-export const price = (n: number): string => cash(n, S.info?.money || S.was?.money || 'USD');
+export const price = (n: number): string => cash(n, S.info?.money || S.was?.money || S.gift || 'USD');
 
 export const say = (t: string, at?: string | number): void => {
   const e = find('.cc-err');
@@ -159,8 +181,12 @@ export const top = (): void => {
   find('h1')?.focus({ preventScroll: true });
 };
 export const PLACE: Record<Place, string> = {
-  here: 'At their place',
-  yours: 'They come to you',
-  phone: 'By phone',
-  online: 'Online',
+  here: w('At their place'),
+  yours: w('They come to you'),
+  phone: w('By phone'),
+  online: w('Online'),
+};
+export const title = (f: () => string): void => {
+  S.name = f;
+  document.title = f();
 };

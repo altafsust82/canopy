@@ -20,6 +20,9 @@ import { retool } from '../tools.ts';
 import { say } from '../say.ts';
 import { sentIt, waNo } from '../forms/fields.ts';
 import { views } from '../views/index.ts';
+import { blockOf, isKind } from '../extra.ts';
+import { newRow, openPart } from '../acts/extra.ts';
+import { again } from '../acts/inbox.ts';
 
 app.addEventListener('click', (e) => {
   const p = el(e).closest<HTMLElement>('[data-idp]');
@@ -37,20 +40,12 @@ app.addEventListener('click', (e) => {
     return;
   }
   const b = el(e).closest<HTMLElement>(
-    '[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-cp],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],.msg a.rb',
+    '[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-cp],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot]',
   );
   if (!b) {
     return;
   }
   const d = b.dataset;
-  if (b.matches('.msg a.rb')) {
-    const k = b.closest<HTMLElement>('.msg')!.querySelector<HTMLElement>('[data-sn][aria-pressed=false]');
-    if (k) {
-      k.classList.add('yes');
-      k.lastChild!.textContent = 'Sent it? Tap here';
-    }
-    return;
-  }
   if (d.sn) {
     const m = S.msgs!.find((x) => x.id === d.sn)!;
     sentIt(m, !m.sent)
@@ -64,7 +59,9 @@ app.addEventListener('click', (e) => {
   if (d.nd) {
     const [k, id] = d.nd.split(':');
     const m = S.msgs!.find((x) => x.id === id)!;
-    const t = $(`[data-nt="${id}"]`)!.value.trim();
+    const t = $(`[data-nt="${id}"]`)!
+      .value.trim()
+      .replace(/\{name\}/gi, m.name.trim().split(/\s+/)[0]!);
     const e = enc(t);
     if (!t) {
       return $(`[data-nt="${id}"]`)!.focus();
@@ -72,7 +69,11 @@ app.addEventListener('click', (e) => {
     const then = () =>
       sentIt(m, true)
         .then(() =>
-          say(k === 'copy' ? 'Copied. Paste it where you talk to them' : 'Saved as a reminder sent'),
+          say(
+            k === 'copy'
+              ? 'Copied. Paste it where you talk to them'
+              : 'Marked as answered. Did not send it? Tap “I answered” to undo',
+          ),
         )
         .catch((x: Trouble) => say(x.message));
     if (k === 'copy') {
@@ -87,7 +88,7 @@ app.addEventListener('click', (e) => {
             : 'mailto:' +
               encodeURIComponent(m.reply).replace(/%40/g, '@') +
               '?subject=' +
-              encodeURIComponent('Following up') +
+              encodeURIComponent(m.sent ? 'Following up' : 'Your message on my page') +
               '&body=' +
               e;
       }
@@ -120,10 +121,20 @@ app.addEventListener('click', (e) => {
     $$(`[data-sh^="${k}:"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     fill();
   } else if (d.fa) {
-    openForm(d.fa as 'story', -1, {});
+    if (isKind(d.fa)) {
+      newRow(d.fa);
+    } else {
+      openForm(d.fa as 'story', -1, {});
+    }
   } else if (d.fe2) {
     const [k, at] = d.fe2.split(':') as ['on' | 'story' | 'path' | 'badge', string];
     const i = +at;
+    if ((k as string) === 'extra') {
+      return openPart(S.extra[i]!.k);
+    }
+    if (isKind(k)) {
+      return openForm(k, i, blockOf(k)!.l[i]);
+    }
     if (k === 'on') {
       openForm('info', S.on[i]!, S.info[S.on[i]!]);
     } else {
@@ -162,6 +173,7 @@ app.addEventListener('click', (e) => {
       setSh('');
     }
     S.part = d.t;
+    S.blk = '';
     S.mode = S.box = '';
     S.picks = [];
     if (d.t === 'offer' && !S.seen) {
@@ -176,7 +188,7 @@ app.addEventListener('click', (e) => {
     S.box = d.m === 'city' ? S.town : '';
     if (d.m === 'more') {
       S.mi = -1;
-      S.mt = S.mu = '';
+      S.mt = S.mu = S.ml = '';
       wide(true);
       return redo('#mu');
     }
@@ -259,6 +271,7 @@ app.addEventListener('click', (e) => {
     S.mi = +d.edit;
     S.mt = m.t;
     S.mu = m.u;
+    S.ml = m.until || '';
     S.mode = 'more';
     wide(true);
     redo('#mt');
@@ -293,7 +306,7 @@ app.addEventListener('click', (e) => {
       .then((o) => {
         took(o);
         m.done = m.done ? 0 : 1;
-        draw();
+        again();
         $(`[data-ok1="${m.id}"]`)?.focus();
       })
       .catch((e: Trouble) => say(e.message));
@@ -337,6 +350,7 @@ app.addEventListener('click', (e) => {
       .then((o) => {
         took(o);
         S.msgs = S.msgs!.filter((m) => m.id !== d.del);
+        S.mo = '';
         draw();
         say('Message deleted');
       })

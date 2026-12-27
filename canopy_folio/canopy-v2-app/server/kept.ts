@@ -1,8 +1,11 @@
 /* Pages, @names, visits and bookings, as they are kept. */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import path from 'node:path';
 import type * as agent from './agent.ts';
 import { id, sessions } from './auth.ts';
 import { findCalendar, type Ice } from './calendar.ts';
+import { over } from '../src/rules.ts';
+import type { Block } from '../src/types.ts';
 import { pub, type Kept, type Public } from './clean.ts';
 import { providers } from './oidc.ts';
 import * as R from './render.ts';
@@ -30,20 +33,50 @@ const ices = (v?: string): Ice[] =>
 /* links on the list of harmful addresses are never shown to anybody */
 export const safe = guard(store, env, log);
 
-type Links = Pick<Public, 'links' | 'more'>;
+type Links = Pick<Public, 'links' | 'more' | 'extra' | 'pin'>;
 
 export const bads = (l: Links) => R.out(l).filter((x) => safe.bad(x[1]));
 
+/** A page as everybody may see it: no harmful links, nothing past its last day, and nothing from inside a locked part. */
 export const kind = <T extends Links>(l: T): T => {
-  if (!bads(l).length) {
-    return l;
-  }
+  const { pin: _, ...o } = l;
   const links = { ...l.links };
   if (links.web && safe.bad(links.web)) {
     delete links.web;
   }
-  return { ...l, links, more: (l.more || []).filter((m) => !safe.bad(m.u)) };
+  return {
+    ...o,
+    links,
+    more: (l.more || []).filter((m) => !over(m.until) && !safe.bad(m.u)),
+    ...(l.extra ? { extra: l.extra.map((b) => (b.lock ? { k: b.k, l: [], lock: true } : fit(b))) } : {}),
+  } as unknown as T;
 };
+/** A part without links to harmful websites. */
+export const fit = (b: Block): Block => ({
+  ...b,
+  l: b.l
+    .filter((x) => b.k !== 'video' || !safe.bad(x.u!))
+    .map((x) => (x.u && safe.bad(x.u) ? { ...x, u: '' } : x)),
+});
+
+/* files behind a code or a name get an address that works for one hour */
+const KEY = randomBytes(32);
+const seal = (v: string) => createHmac('sha256', KEY).update(v).digest('base64url');
+export const lend = (f: string): string => {
+  const t = (Date.now() + 36e5).toString(36);
+  return `${f}?k=${t}.${seal(f + t)}`;
+};
+export const lent = (f: string, k: string): boolean => {
+  const [t = '', x = ''] = k.split('.');
+  const a = Buffer.from(x);
+  const b = Buffer.from(seal(f + t));
+  return parseInt(t, 36) > Date.now() && a.length === b.length && timingSafeEqual(a, b);
+};
+/** The files of a page: every one of them, or only those that anybody may open. */
+export const papers = (d: { extra?: Block[] } | null | undefined | '', free = false): string[] =>
+  ((d || {}).extra || [])
+    .filter((b) => b.k === 'file' && !(free && b.lock))
+    .flatMap((b) => b.l.filter((x) => !(free && x.b)).map((x) => x.f!));
 
 /* Canopy Calendar is its own product in the folder beside this one. Without that folder Canopy runs as before, without booking. */
 const other = await findCalendar();
@@ -53,6 +86,10 @@ export const cal =
     db: s.db,
     limit: LIM,
     ice: ices(env.CANOPY_ICE),
+    key: other.keyIn(path.join(store, 'calendar.key')),
+    site: base,
+    app: other.appFrom(env.CANOPY_MAIL, env.CANOPY_MAIL_FROM, env.CANOPY_TEXT),
+    ...(env.CANOPY_INVOICES ? { invoices: env.CANOPY_INVOICES } : {}),
     find: (name, owner) => {
       const p = owner
         ? s.get<PageRow>('SELECT * FROM pages WHERE user=?', owner)
@@ -75,6 +112,7 @@ export const cal =
         home: '/',
         like: p.live ? '/?like=' + p.slug : '',
         back: p.live ? '/' + p.slug : '',
+        book: p.slug ? `/${p.slug}/book` : '',
       };
     },
   }) || null;
@@ -122,6 +160,33 @@ export const forAgent = (x: LiveRow): agent.Known => {
     tz: v?.tz || '',
     times: v?.times,
   };
+};
+
+/* what assistants did on a page: which tool, which assistant and whether it worked. Never what somebody asked or wrote. */
+const FAMILY: [RegExp, string][] = [
+  [/claude|anthropic/i, 'Claude'],
+  [/openai|chatgpt|gptbot/i, 'ChatGPT'],
+  [/gemini|google/i, 'Gemini'],
+  [/perplexity/i, 'Perplexity'],
+  [/copilot|bing/i, 'Copilot'],
+  [/mistral/i, 'Mistral'],
+  [/cursor|vscode|visual studio/i, 'A coding assistant'],
+];
+export const called = (page: string, agent: string, tool: string, ok: boolean) => {
+  s.run(
+    'INSERT INTO calls(page,at,who,tool,ok) VALUES(?,?,?,?,?)',
+    page,
+    Date.now(),
+    FAMILY.find((x) => x[0].test(agent))?.[1] || 'An assistant',
+    tool.slice(0, 40),
+    ok ? 1 : 0,
+  );
+  s.run(
+    'DELETE FROM calls WHERE page=? AND (at<? OR id<=(SELECT id FROM calls WHERE page=? ORDER BY id DESC LIMIT 1 OFFSET 1000))',
+    page,
+    Date.now() - 90 * 864e5,
+    page,
+  );
 };
 
 /* a website is "verified" only while the page still shows the very address that was proved */
@@ -176,6 +241,10 @@ export const mine = (u: User) => s.get<PageRow>('SELECT * FROM pages WHERE user=
 export const owns = (u: User) => (k: string) =>
   !!s.get('SELECT 1 FROM photos WHERE id=? AND user=?', k, u.id);
 
+/** How large a file of theirs is; 0 when it is not theirs. */
+export const sizes = (u: User) => (f: string) =>
+  s.get<{ size: number }>('SELECT size FROM files WHERE id=? AND user=?', f.slice(3, 35), u.id)?.size || 0;
+
 export const same = (d: Kept, live: string) => JSON.stringify(pub(d)) === live;
 
 export const fans = (k: string) => s.count('SELECT count(*) n FROM follows WHERE page=? AND blocked=0', k);
@@ -205,6 +274,7 @@ export const state = (u?: User | null) => {
       email: u.email || '',
       password: !!u.pass,
       seats: ses.count(u.id),
+      pro: !!s.get('SELECT 1 FROM perks WHERE user=?', u.id),
       linked: s.all('SELECT provider FROM identities WHERE user=?', u.id).map((x) => x.provider as string),
     },
     page:
@@ -229,16 +299,20 @@ export const state = (u?: User | null) => {
               ),
             ),
             late: s.count(
-              'SELECT count(*) n FROM messages WHERE page=? AND done=0 AND sent=0 AND at<?',
+              'SELECT count(*) n FROM messages WHERE page=? AND done=0 AND ((later=0 AND sent=0 AND at<?) OR (later>0 AND later<?))',
               p.id,
               Date.now() - 2 * 864e5,
+              Date.now(),
             ),
             poke: s.count(
-              'SELECT count(*) n FROM messages WHERE page=? AND done=0 AND sent>0 AND sent<? AND nudged<2',
+              'SELECT count(*) n FROM messages WHERE page=? AND done=0 AND later=0 AND sent>0 AND sent<? AND nudged<2',
               p.id,
               Date.now() - 2 * 864e5,
             ),
             bad: bads(d).map((x) => x[0]),
+            won: s.count("SELECT count(*) n FROM messages WHERE page=? AND (won>0 OR stage='won')", p.id),
+            /* which networks and places people came from is in the numbers; this is only whether assistants came at all */
+            bots: s.count('SELECT count(*) n FROM calls WHERE page=? AND at>?', p.id, Date.now() - 7 * 864e5),
           }
         : null,
     follows: s.count('SELECT count(*) n FROM follows WHERE who=?', u.id),
@@ -259,6 +333,16 @@ export const sweep = (u: User) => {
   for (const f of s.all('SELECT id FROM photos WHERE user=? AND created<?', u.id, Date.now() - 36e5)) {
     if (!use.has(f.id)) {
       s.run('DELETE FROM photos WHERE id=?', f.id);
+    }
+  }
+  const keep = new Set(
+    p
+      ? [...papers(JSON.parse(p.draft)), ...papers(p.live && JSON.parse(p.live))].map((x) => x.slice(3, 35))
+      : [],
+  );
+  for (const f of s.all('SELECT id FROM files WHERE user=? AND created<?', u.id, Date.now() - 36e5)) {
+    if (!keep.has(f.id)) {
+      s.run('DELETE FROM files WHERE id=?', f.id);
     }
   }
 };

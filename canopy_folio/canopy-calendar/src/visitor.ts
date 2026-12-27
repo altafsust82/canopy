@@ -1,12 +1,15 @@
 // What a visitor can do: look, book, ask for a place on the waiting list, change, cancel, and enter the video room.
 import { personOf } from './db.ts';
+import { canGive, giftOf, giftVisitor, plainCode } from './gifts.ts';
+import { HOLD } from './pay.ts';
 import { id, isMail, isPhone, moreOf, sha, soonish, type Core, type Known } from './core.ts';
 import { crewVisitor } from './crew.ts';
 import { pollVisitor } from './polls.ts';
 import * as room from './room.ts';
 import { text } from './rules.ts';
 import { addDays, isDate, local } from './time.ts';
-import { No, type Api, type More, type Owner, type Rules, type Visit } from './types.ts';
+import { isLang } from './words.ts';
+import { No, type Api, type Booking, type More, type Owner, type Rules, type Visit } from './types.ts';
 
 type Pass = { id: string; type: string; left: number; until: string };
 type Cut = {
@@ -77,6 +80,7 @@ export const visitor = (C: Core) => {
       with: w?.name || '',
       who: w?.slug || '',
       back: w?.back || '',
+      book: w?.book || '',
       tz: r.tz,
       past: b.start < Date.now(),
       on: r.on,
@@ -85,6 +89,9 @@ export const visitor = (C: Core) => {
       price: b.price,
       money: r.money,
       pass: !!b.pass,
+      gift: b.gsum,
+      ...{ total: b.total, card: b.settled ? 'paid' : b.pay && b.status === 'ok' ? 'open' : '' },
+      ...{ pay: b.settled || b.status !== 'ok' ? '' : b.pay, due: b.due },
       extras: m.extras,
       code: m.code || '',
       late: r.late,
@@ -169,7 +176,6 @@ export const visitor = (C: Core) => {
     return p;
   };
 
-  const plainCode = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
   /** A discount code, checked. null when there is no such code, then it may be a pass. */
   const cutOf = (cal: string, code: string, t: Visit, day: string, person: string): Cut | null => {
     const x = get<Cut>('SELECT * FROM cal_code WHERE cal=? AND code=?', cal, plainCode(code));
@@ -195,6 +201,7 @@ export const visitor = (C: Core) => {
   const cents = (n: number) => Math.round(n * 100) / 100;
 
   const api: Api = {
+    ...giftVisitor(C),
     ...pollVisitor(C),
     ...crewVisitor(C),
     'GET open'({ query }) {
@@ -220,6 +227,9 @@ export const visitor = (C: Core) => {
         wait: r.wait && !one,
         pass: C.count('SELECT count(*) n FROM cal_pass WHERE cal=? AND left>0', c.id) > 0,
         code: C.count('SELECT count(*) n FROM cal_code WHERE cal=? AND (most=0 OR used<most)', c.id) > 0,
+        gift: C.count("SELECT count(*) n FROM cal_gift WHERE cal=? AND left>0 AND state='on'", c.id) > 0,
+        gifts: canGive(C, c, r) && !one ? r.gifts.sums : [],
+        card: ((p) => (p ? (p.must && !r.ask ? 'must' : 'can') : ''))(C.pay.row(c.id)),
         once: !!one,
       };
     },
@@ -233,6 +243,8 @@ export const visitor = (C: Core) => {
         day = local(r.tz, Date.now()).date,
         x = code ? cutOf(c.id, code, t, day, personOf(text(body.reply, 120))) : null;
       if (x) return { kind: x.kind, sum: x.sum };
+      const g = giftOf(C, c.id, code, day);
+      if (g) return { kind: 'gift', sum: g.left };
       passOf(c.id, code, t, day, people(body.n, t));
       return { kind: 'pass', sum: 0 };
     },
@@ -294,7 +306,7 @@ export const visitor = (C: Core) => {
       };
     },
 
-    'POST book'({ body, ip, base }) {
+    async 'POST book'({ body, ip, base }) {
       if (body.site) return { key: '', start: 0 };
       const { w, c, r } = open(body.who),
         one = ticketOf(c.id, body.once),
@@ -317,7 +329,13 @@ export const visitor = (C: Core) => {
       const code = text(body.pass, 30);
       if (code) slow('p' + ip, 30, 60);
       C.near.delete(c.id);
+      const card = C.pay.row(c.id),
+        first = !!card?.must && !r.ask;
+      const onceRow =
+        one &&
+        Object.values(get<Record<string, string | number>>('SELECT * FROM cal_once WHERE id=?', one.id)!);
       let key = '';
+      const made: string[] = [];
       safe(() => {
         const now = Date.now();
         if (r.each) {
@@ -336,16 +354,21 @@ export const visitor = (C: Core) => {
         }
         const today = local(r.tz, now).date,
           cut = code ? cutOf(c.id, code, plain, today, personOf(reply)) : null,
-          pass = code && !cut ? passOf(c.id, code, plain, today, n * starts.length) : null,
+          gift = code && !cut ? giftOf(C, c.id, code, today) : null,
+          pass = code && !cut && !gift ? passOf(c.id, code, plain, today, n * starts.length) : null,
           series = starts.length > 1 ? id() : '';
         if (cut) more.code = `${cut.code}, ${cutWords(cut, r.money)}`;
         /* an amount is taken off once, from the first dates on */
         let off = cut?.kind === '-' ? cut.sum : 0;
+        let left = gift?.left ?? 0;
         for (const start of starts) {
           const whole = cents((pass ? 0 : type.price * n) + cost),
             less = cut?.kind === '%' ? cents((whole * cut.sum) / 100) : Math.min(off, whole);
           if (cut?.kind === '-') off = cents(off - less);
-          const spot = C.place(c, r, { type, staff: text(body.staff, 12), n }, start);
+          const used = Math.min(left, cents(whole - less));
+          left = cents(left - used);
+          const price = cents(whole - less - used),
+            spot = C.place(c, r, { type, staff: text(body.staff, 12), n }, start);
           if (!spot)
             throw new No(
               409,
@@ -354,19 +377,50 @@ export const visitor = (C: Core) => {
                 : 'That time was just taken. Please choose another.',
               'start',
             );
-          const made = C.write(c, {
-            ...{ start, end: start + type.mins * 6e4, type: type.id, kind: type.name, place: type.place },
-            ...{ name, reply, addr, note: text(body.note, 500), status: r.ask ? 'ask' : 'ok' },
-            ...{ staff: spot.staff, n, series, pass: pass?.id || '' },
-            ...{ price: cents(whole - less), code: cut?.id || '' },
-            more: more.answers.length || more.extras.length || more.code ? JSON.stringify(more) : '',
-          });
-          key ||= made.key;
+          if (used) more.gift = used;
+          else delete more.gift;
+          const x = C.write(
+            c,
+            {
+              ...{ start, end: start + type.mins * 6e4, type: type.id, kind: type.name, place: type.place },
+              ...{ name, reply, addr, note: text(body.note, 500), status: r.ask ? 'ask' : 'ok' },
+              ...{ staff: spot.staff, n, series, pass: pass?.id || '' },
+              ...{ price, code: cut?.id || '', gift: used ? gift!.id : '', gsum: used },
+              ...{ lang: isLang(body.lang) ? body.lang : '', due: first ? now + HOLD * 6e4 : 0 },
+              more:
+                more.answers.length || more.extras.length || more.code || used ? JSON.stringify(more) : '',
+            },
+            true,
+          );
+          key ||= x.key;
+          made.push(x.id);
         }
         if (pass) run('UPDATE cal_pass SET left=left-? WHERE id=?', n * starts.length, pass.id);
         if (cut) run('UPDATE cal_code SET used=used+1 WHERE id=?', cut.id);
+        if (gift) run('UPDATE cal_gift SET left=? WHERE id=?', left, gift.id);
         if (one) run('DELETE FROM cal_once WHERE id=?', one.id);
+        /* nothing to pay: a pass or a gift card covers it all */
+        if (first && !made.some((k) => get<Booking>('SELECT * FROM cal_bookings WHERE id=?', k)!.price > 0))
+          for (const k of made) {
+            run('UPDATE cal_bookings SET due=0 WHERE id=?', k);
+            C.fresh(k, true);
+          }
       });
+      const rows = made.map((k) => get<Booking>('SELECT * FROM cal_bookings WHERE id=?', k)!);
+      if (card && !r.ask && rows.some((b) => b.price > 0))
+        try {
+          await C.pay.bill(rows, r, base + '/cal/b/' + key);
+        } catch (e) {
+          /* paying first is a must here, so without a way to pay there is no booking. Otherwise they pay at the visit. */
+          if (first) {
+            safe(() => {
+              for (const b of rows) C.drop(b, 1);
+              for (const b of rows) run('DELETE FROM cal_bookings WHERE id=?', b.id);
+              if (onceRow) run('INSERT INTO cal_once VALUES(?,?,?,?,?,?,?)', ...onceRow);
+            });
+            throw e;
+          }
+        }
       return { key, ...seenBy(byKey(key), w, base) };
     },
 
@@ -394,8 +448,9 @@ export const visitor = (C: Core) => {
       return { ok: 1 };
     },
 
-    'GET booking'({ query, ip, base }) {
-      slow('k' + ip, 200, 10);
+    async 'GET booking'({ query, ip, base }) {
+      slow('k' + ip, 400, 10);
+      await C.pay.look(byKey(query.t, query.id));
       const b = byKey(query.t, query.id);
       return seenBy(b, whoOf(b.owner), base);
     },
@@ -411,7 +466,7 @@ export const visitor = (C: Core) => {
           body.all === true && b.series
             ? all<Known>('SELECT * FROM cal_bookings WHERE series=? AND cal=?', b.series, b.cal)
             : [b];
-        for (const x of l) if (!lateOf(x, r)) C.drop(x, 0);
+        for (const x of l) if (!lateOf(x, r)) C.drop(x, 0, true);
       });
       C.near.delete(b.cal);
       return seenBy(byKey(body.t, body.id), whoOf(b.owner), base);
@@ -433,10 +488,10 @@ export const visitor = (C: Core) => {
           spot = C.place(c, r, { type, staff: C.personIn(r, b.staff)?.id || '', n: b.n, not: b.id }, start);
         if (!spot) throw new No(409, 'That time was just taken. Please choose another.', 'start');
         run(
-          'UPDATE cal_bookings SET start=?,end=?,status=?,staff=?,seen=0,told=0,hinted=0 WHERE id=?',
+          'UPDATE cal_bookings SET start=?,end=?,status=?,staff=?,seen=0,told=0,hinted=0,nudged=0 WHERE id=?',
           ...[start, start + mins * 6e4, r.ask ? 'ask' : 'ok', spot.staff, b.id],
         );
-        C.tell(c.id, 'booking.moved', b.id);
+        C.moved(b.id, true);
       });
       C.near.delete(c.id);
       return seenBy(byKey(body.t, body.id), whoOf(b.owner), base);

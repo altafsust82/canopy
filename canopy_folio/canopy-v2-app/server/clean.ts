@@ -2,7 +2,7 @@
 import { IDS } from '../src/page/index.ts';
 import { network, profiles } from '../src/page/library.ts';
 import * as R from '../src/rules.ts';
-import type { Detail, Draft, OwnLink, Shown } from '../src/types.ts';
+import type { Bit, Block, Detail, Draft, OwnLink, Shown } from '../src/types.ts';
 
 /** A draft as it is kept. */
 export type Kept = Draft & {
@@ -22,9 +22,12 @@ export type Kept = Draft & {
   list: boolean;
 };
 /** What visitors, search engines and assistants may see. */
-export type Public = Shown &
+export type Public = Omit<Shown, 'extra'> &
   Pick<Kept, 'job' | 'look' | 'about' | 'name' | 'town' | 'photo' | 'ai' | 'shy' | 'list'> & {
     services: string[];
+    /** Left out when there is nothing, so pages from before stay the same. Locked parts and the code are for the server only: `kind()` takes them out before anybody sees the page. */
+    extra?: Block[];
+    pin?: string;
   };
 
 /** The photo page and the full styles. The others are older designs. */
@@ -62,6 +65,9 @@ export const str = (v: unknown, n: number): string =>
         n,
       )
     : '';
+/** 2027-01-31, and a day that exists. */
+const isDay = (v: string): boolean =>
+  /^20\d\d-\d\d-\d\d$/.test(v) && !!Date.parse(v) && new Date(v).toISOString().slice(0, 10) === v;
 const list = (v: unknown, n: number): string[] =>
   Array.isArray(v) ? [...new Set(v.map((x) => str(x, 40)).filter(Boolean))].slice(0, n) : [];
 const more = (v: unknown): OwnLink[] => {
@@ -74,8 +80,9 @@ const more = (v: unknown): OwnLink[] => {
     if (!n || !u || t.has(n) || R.risky(full)) {
       continue;
     }
+    const until = typeof m.until === 'string' && isDay(m.until) ? m.until : '';
     try {
-      o.push({ t: n, u: new URL(full).href });
+      o.push({ t: n, u: new URL(full).href, ...(until ? { until } : {}) });
       t.add(n);
     } catch {}
     if (o.length === 12) {
@@ -120,8 +127,56 @@ const info = (v: any): Record<string, Detail> => {
   }
   return o;
 };
+/* the parts somebody added: one of each kind, only the fields that kind has, and no row without the fields it needs */
+const parts = (v: unknown, sizeOf: (file: string) => number): Block[] => {
+  const o: Block[] = [];
+  for (const b of Array.isArray(v) ? v.slice(0, 20) : []) {
+    const k = R.KINDS.find((x) => x === b?.k);
+    if (!k || o.some((x) => x.k === k)) {
+      continue;
+    }
+    const s = R.BLOCKS[k];
+    const l: Bit[] = [];
+    for (const x of Array.isArray(b.l) ? b.l.slice(0, s.max * 2) : []) {
+      const r: Bit = {};
+      for (const [f, n] of Object.entries(s.f)) {
+        r[f] = s.tall?.includes(f) ? words(x?.[f], n) : str(x?.[f], n);
+      }
+      if ('b' in r) {
+        r.b = r.b ? '1' : '';
+      }
+      if (k === 'file') {
+        const n = R.FILE.test(r.f!) ? sizeOf(r.f!) : 0;
+        r.f = n ? r.f! : '';
+        r.n = String(n);
+      }
+      if (k === 'count') {
+        const t = Date.parse(r.at!);
+        r.at = t > 0 && t < 4e12 ? new Date(t).toISOString() : '';
+      }
+      if (k === 'say') {
+        r.r = /^[1-5]$/.test(r.r!) ? r.r! : '';
+      }
+      if (r.u) {
+        const u = /^https?:\/\//i.test(r.u) ? r.u : 'https://' + r.u;
+        r.u = !R.risky(u) && URL.canParse(u) ? cut(new URL(u).href, 400) : '';
+      }
+      if (s.need.every((f) => r[f]) && l.length < s.max) {
+        l.push(Object.fromEntries(Object.entries(r).filter((y) => y[1])));
+      }
+    }
+    if (l.length) {
+      o.push({ k, l, ...(b.lock === true ? { lock: true } : {}) });
+    }
+  }
+  return o;
+};
 /* only known fields, in known shapes and sizes, are ever stored */
-export const clean = (d: any, ownsPhoto: (id: string) => boolean): Kept | null => {
+export const clean = (
+  d: any,
+  ownsPhoto: (id: string) => boolean,
+  sizeOf: (file: string) => number = () => 0,
+): Kept | null => {
   if (!d || typeof d !== 'object' || Array.isArray(d)) {
     return null;
   }
@@ -189,6 +244,8 @@ export const clean = (d: any, ownsPhoto: (id: string) => boolean): Kept | null =
     round: one(R.ROUND, d.round),
     edge: one(R.EDGE, d.edge),
     room: one(R.ROOM, d.room),
+    extra: parts(d.extra, sizeOf),
+    pin: R.pinOk(str(d.pin, 20)) ? str(d.pin, 20) : '',
     photo,
     services: d.services === null || d.services === undefined ? null : list(d.services, 20),
     own: list(d.own, 8),
@@ -233,6 +290,8 @@ export const pub = (d: Kept): Public => {
     round: s.round,
     edge: s.edge,
     room: s.room,
+    ...(s.extra.length ? { extra: s.extra } : {}),
+    ...(s.extra.some((b) => b.lock) ? { pin: d.pin } : {}),
     ai: d.ai !== false,
     shy: d.shy === true,
     list: d.list,

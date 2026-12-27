@@ -37,8 +37,12 @@ export const make = (o: Partial<Parameters<typeof calendar>[0]> = {}) => {
   return { db, cal, call, own };
 };
 /** Ana's calendar, open every day from 9 to 17, with the visits and rules a test needs. */
-export const ana = async (types: Partial<Visit>[], rules: Partial<Rules> = {}) => {
-  const x = make();
+export const ana = async (
+  types: Partial<Visit>[],
+  rules: Partial<Rules> = {},
+  o: Partial<Parameters<typeof calendar>[0]> = {},
+) => {
+  const x = make(o);
   await x.own('POST', 'begin', { tz: 'UTC' });
   const hours = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, [['09:00', '17:00']]]));
   const save = async (more: object) => {

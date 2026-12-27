@@ -2,6 +2,7 @@
 import { address, read } from './away.ts';
 import { DAY, id, sha, soonish, type Core } from './core.ts';
 import { crewOf, crewOwner } from './crew.ts';
+import { forgetGiver, giftOwner, giftsOf, newCode } from './gifts.ts';
 import { Oops } from './get.ts';
 import { numbers } from './numbers.ts';
 import { sheet } from './sheet.ts';
@@ -21,16 +22,6 @@ type Waiting = {
   b: string;
   n: number;
   at: number;
-};
-/* letters and digits nobody mixes up when reading a code out loud */
-const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const passCode = () => {
-  let c = '';
-  while (c.length < 10) {
-    const b = parseInt(id(1), 16);
-    if (b < 248) c += LETTERS[b % 31];
-  }
-  return c;
 };
 
 export const ownerSide = (C: Core) => {
@@ -95,6 +86,10 @@ export const ownerSide = (C: Core) => {
         'SELECT id,code,kind,sum,type,until,most,used,once FROM cal_code WHERE cal=? ORDER BY at DESC LIMIT 100',
         c.id,
       ),
+      gifts: giftsOf(C, c),
+      reach: C.reach.shown(c.id),
+      sample: C.reach.sample(c),
+      pay: ((p) => (p ? { must: !!p.must, ok: p.ok, err: p.err } : null))(C.pay.row(c.id)),
       polls: pollsOf(C, c),
       crew: crewOf(C, c),
       hooks: all('SELECT id,url,secret,ok,err FROM cal_hook WHERE cal=? ORDER BY at', c.id),
@@ -119,6 +114,7 @@ export const ownerSide = (C: Core) => {
   const api: Api = {
     ...pollOwner(C, desk),
     ...crewOwner(C, desk),
+    ...giftOwner(C, desk),
     'GET desk': ({ owner }) => desk(owner),
     'POST begin'({ owner, body, name }) {
       if (!mine(owner))
@@ -171,13 +167,14 @@ export const ownerSide = (C: Core) => {
     },
 
     /* ---- bookings ---- */
-    'POST answer'({ owner, body }) {
+    async 'POST answer'({ owner, body, base }) {
       const c = mine(owner),
         b =
           c && typeof body.id === 'string'
             ? get<Booking>('SELECT * FROM cal_bookings WHERE id=? AND cal=?', body.id, c.id)
             : undefined;
-      if (c && b && b.status !== 'off')
+      if (c && b && b.status !== 'off') {
+        const yes: string[] = [];
         safe(() => {
           /* a request for several dates is answered as one, and so is "cancel all of them" */
           const l =
@@ -190,9 +187,17 @@ export const ownerSide = (C: Core) => {
           for (const x of l)
             if (body.yes) {
               run("UPDATE cal_bookings SET status='ok' WHERE id=?", x.id);
-              if (x.status === 'ask') C.tell(c.id, 'booking.confirmed', x.id);
+              if (x.status === 'ask') yes.push(x.id);
             } else C.drop(x, b.seen ? 1 : 0);
         });
+        const l = yes.map((k) => own(c, k)).filter((x) => x.price > 0 && !x.inv);
+        if (l.length && C.pay.row(c.id)) {
+          const key = C.vault.open('link', l[0]!.link);
+          /* when it fails they pay at the visit, and Settings shows why */
+          await C.pay.bill(l, rules(c), key && base + '/cal/b/' + key).catch(() => {});
+        }
+        for (const k of yes) C.agreed(k);
+      }
       if (c) C.near.delete(c.id);
       return desk(owner);
     },
@@ -262,10 +267,10 @@ export const ownerSide = (C: Core) => {
         const gone = C.lacks(c, r, type, start, end, staff, b.id);
         if (gone) throw new No(409, `${gone}: all in use at that time.`, 'start');
         run(
-          'UPDATE cal_bookings SET start=?,end=?,staff=?,told=0,hinted=0 WHERE id=?',
+          'UPDATE cal_bookings SET start=?,end=?,staff=?,told=0,hinted=0,nudged=0 WHERE id=?',
           ...[start, end, staff, b.id],
         );
-        if (b.kind) C.tell(c.id, 'booking.moved', b.id);
+        C.moved(b.id, false);
       });
       C.near.delete(c.id);
       return desk(owner);
@@ -380,6 +385,8 @@ export const ownerSide = (C: Core) => {
           );
           run('DELETE FROM cal_people WHERE cal=? AND person=?', c.id, p);
           run('DELETE FROM cal_wait WHERE cal=? AND person=?', c.id, p);
+          run("UPDATE cal_bookings SET link='' WHERE cal=? AND name='Removed'", c.id);
+          forgetGiver(C, c.id, p);
         });
       return { ok: 1 };
     },
@@ -427,7 +434,7 @@ export const ownerSide = (C: Core) => {
       slow('o' + owner, 100, 60);
       run(
         'INSERT INTO cal_pass VALUES(?,?,?,?,?,?,?,?,?)',
-        ...[id(), c.id, passCode(), name, type, total, total, until, Date.now()],
+        ...[id(), c.id, newCode(10), name, type, total, total, until, Date.now()],
       );
       return desk(owner);
     },
@@ -462,7 +469,8 @@ export const ownerSide = (C: Core) => {
         throw new No(400, 'A hundred codes is the most. Remove one first.');
       if (
         count('SELECT count(*) n FROM cal_code WHERE cal=? AND code=?', c.id, code) ||
-        count('SELECT count(*) n FROM cal_pass WHERE cal=? AND code=?', c.id, code)
+        count('SELECT count(*) n FROM cal_pass WHERE cal=? AND code=?', c.id, code) ||
+        count('SELECT count(*) n FROM cal_gift WHERE cal=? AND code=?', c.id, code)
       )
         throw new No(400, 'You already have this code.', 'code');
       run(
@@ -475,6 +483,35 @@ export const ownerSide = (C: Core) => {
     'POST uncode'({ owner, body }) {
       const c = must(owner);
       run('DELETE FROM cal_code WHERE id=? AND cal=?', text(body.id, 40), c.id);
+      return desk(owner);
+    },
+
+    /* ---- messages that leave by themselves ---- */
+    'POST reach'({ owner, body }) {
+      const c = must(owner);
+      slow('l' + owner, 60, 60);
+      C.reach.save(c.id, body);
+      return desk(owner);
+    },
+    async 'POST tryreach'({ owner, body }) {
+      const c = must(owner);
+      slow('m' + owner, 10, 60);
+      await C.reach.test(c, text(body.to, 120));
+      return desk(owner);
+    },
+
+    /* ---- paying by card, through Invoice Optic ---- */
+    async 'POST card'({ owner, body }) {
+      const c = must(owner);
+      slow('l' + owner, 60, 60);
+      await C.pay.connect(c.id, text(body.key, 100), body.must === true);
+      return desk(owner);
+    },
+    'POST uncard'({ owner }) {
+      const c = must(owner);
+      if (count('SELECT count(*) n FROM cal_bookings WHERE cal=? AND due>? AND settled=0', c.id, Date.now()))
+        throw new No(409, 'Somebody is paying right now. Try again in half an hour.');
+      run('DELETE FROM cal_pay WHERE cal=?', c.id);
       return desk(owner);
     },
 

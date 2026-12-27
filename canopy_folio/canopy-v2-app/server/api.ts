@@ -1,6 +1,7 @@
 /* What the app can ask for. Each address checks who is asking and what was sent. */
 import type { IncomingMessage as Req, OutgoingHttpHeaders as Heads } from 'node:http';
-import { amount, mailOk, TABLES } from '../src/rules.ts';
+import { timingSafeEqual } from 'node:crypto';
+import { amount, mailOk, samePin, TABLES } from '../src/rules.ts';
 import { lead, SOON } from '../src/leads.ts';
 import * as agent from './agent.ts';
 import { check, hash, id, weak } from './auth.ts';
@@ -9,7 +10,7 @@ import * as bring from './import.ts';
 import * as R from './render.ts';
 import type { LiveRow, User } from './store.ts';
 import { LIM, log } from './settings.ts';
-import { No, ip, lim, slow } from './web.ts';
+import { No, at, ip, lim, slow } from './web.ts';
 import {
   bads,
   bySlug,
@@ -18,8 +19,12 @@ import {
   codeFor,
   day,
   fans,
+  fit,
   forAgent,
+  booking,
   hit,
+  kind,
+  lend,
   may,
   mine,
   owns,
@@ -29,6 +34,7 @@ import {
   ses,
   setSlug,
   siteOf,
+  sizes,
   state,
   sureOf,
   sweep,
@@ -72,6 +78,59 @@ const SITES = {
 };
 const camefrom = (host: string): string =>
   Object.entries(SITES).find((x) => x[1].test(host.toLowerCase()))?.[0] || 'Other websites';
+
+/** Somebody read their Start Page from Buffer. The code turns into a free first year when they publish; each old page counts once. */
+const promise = (ref: string): string => {
+  s.run('DELETE FROM perks WHERE user IS NULL AND at<?', Date.now() - 90 * 864e5);
+  s.run('INSERT OR IGNORE INTO perks VALUES(?,?,NULL,?)', ref, id(), Date.now());
+  return s.get<{ code: string }>('SELECT code FROM perks WHERE ref=? AND user IS NULL', ref)?.code || '';
+};
+
+/** Who writes, and where to answer. Both are needed. */
+const from = (b: { name?: unknown; reply?: unknown }): [name: string, reply: string] => {
+  const name = str(b.name, 60);
+  const reply = str(b.reply, 120);
+  const digits = reply.replace(/\D/g, '').length;
+  if (!name) {
+    throw new No(400, 'Add your name.', 'name');
+  }
+  if (!mailOk(reply) && !(/^[+\d\s().-]+$/.test(reply) && digits > 6 && digits < 16)) {
+    throw new No(400, 'Add an email or phone number, so they can reply.', 'reply');
+  }
+  return [name, reply];
+};
+const keepMessage = (
+  page: string,
+  m: { name: string; reply: string; text: string; about: string; soon: string; via: string },
+): void => {
+  if (s.count('SELECT count(*) n FROM messages WHERE page=?', page) >= 2000) {
+    throw new No(429, 'This inbox is full.');
+  }
+  s.run(
+    'INSERT INTO messages(id,page,name,reply,body,about,at,soon,via) VALUES(?,?,?,?,?,?,?,?,?)',
+    id(),
+    page,
+    m.name,
+    m.reply,
+    m.text,
+    m.about,
+    Date.now(),
+    m.soon,
+    m.via,
+  );
+};
+/** Text with lines, as somebody typed it. */
+const lines = (v: unknown, n: number): string =>
+  typeof v === 'string'
+    ? v
+        .replace(/\r\n?/g, '\n')
+        .replace(/[^\P{Cc}\n]|\p{Cf}/gu, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+        .slice(0, n)
+        .toWellFormed()
+        .replace(/\ufffd$/, '')
+    : '';
 
 export const API: Record<string, Call> = {
   'GET /api/me': (q, b, u) => state(u),
@@ -152,7 +211,7 @@ export const API: Record<string, Call> = {
   'PUT /api/draft'(q, b, u) {
     need(u);
     slow('dr' + u.id, 600, 10);
-    const d = clean(b.draft, owns(u));
+    const d = clean(b.draft, owns(u), sizes(u));
     if (!d) {
       throw new No(400, 'That page could not be read.');
     }
@@ -182,6 +241,106 @@ export const API: Record<string, Call> = {
     s.run('INSERT INTO photos VALUES(?,?,?,?)', k, u.id, b, Date.now());
     return { photo: `/p/${k}.jpg` };
   },
+  /* a PDF or a sound for the page. What it really is decides, not what it is called. */
+  'POST /api/file'(q, b, u) {
+    need(u);
+    const pdf = b.length > 200 && b.subarray(0, 5).toString('latin1') === '%PDF-';
+    const m4a =
+      b.length > 200 &&
+      b.subarray(4, 8).toString('latin1') === 'ftyp' &&
+      /^(M4A|M4B|mp4|isom|dash)/.test(b.subarray(8, 12).toString('latin1'));
+    const mp3 =
+      b.length > 200 &&
+      (b.subarray(0, 3).toString('latin1') === 'ID3' || (b[0] === 255 && (b[1]! & 0xe6) === 0xe2));
+    const kind = pdf ? 'pdf' : m4a ? 'm4a' : mp3 ? 'mp3' : '';
+    if (!kind) {
+      throw new No(400, 'Choose a PDF, an MP3 or an M4A file.');
+    }
+    sweep(u);
+    const had = s.get<{ n: number; size: number }>(
+      'SELECT count(*) n,coalesce(sum(size),0) size FROM files WHERE user=?',
+      u.id,
+    )!;
+    if (had.n >= 14 || had.size + b.length > 8e7) {
+      throw new No(429, 'There is no more room for files now. Remove one, or try again in an hour.');
+    }
+    const k = id();
+    s.run('INSERT INTO files VALUES(?,?,?,?,?,?)', k, u.id, kind, b.length, b, Date.now());
+    return { file: `/f/${k}.${kind}`, size: b.length };
+  },
+  /* are the links still there? Only looks; nothing is kept. */
+  async 'POST /api/check'(q, b) {
+    slow('ck' + ip(q), 20, 10);
+    slow('ck', 400, 60);
+    const l: string[] = (Array.isArray(b.links) ? b.links : [])
+      .filter((x: unknown): x is string => typeof x === 'string' && /^https?:\/\//i.test(x) && x.length < 600)
+      .slice(0, 24);
+    const o: Record<string, string> = {};
+    const next = [...new Set(l)];
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        for (let x = next.shift(); x; x = next.shift()) {
+          o[x] = safe.bad(x) ? 'bad' : await bring.there(x);
+        }
+      }),
+    );
+    return { links: o };
+  },
+  /* the locked parts of a page, for somebody with the code. Few tries, so nobody can guess it. */
+  'POST /api/open'(q, b) {
+    slow('op' + ip(q), 12, 15);
+    const p = bySlug(b.name);
+    const l: Public | null = p?.live ? JSON.parse(p.live) : null;
+    if (!p || !l?.extra?.some((x) => x.lock)) {
+      throw new No(404, 'There is nothing locked here now.');
+    }
+    slow('oq' + p.id, 300, 60);
+    const x = Buffer.from(samePin(str(b.pin, 40)));
+    const y = Buffer.from(samePin(l.pin || ''));
+    if (!y.length || x.length !== y.length || !timingSafeEqual(x, y)) {
+      throw new No(401, 'That code is not right. Ask the owner for it.', 'pin');
+    }
+    lim.clear('op' + ip(q));
+    hit(p.id, 'tap', 'Private part opened');
+    const o = { base: at(), url: `${at()}/${p.slug}`, un: p.slug!, ...booking(p.user, p.slug!) };
+    const parts: Record<string, string> = {};
+    for (const z of l.extra) {
+      if (z.lock) {
+        const f = fit(z);
+        parts[z.k] = R.part(
+          kind<Public>(l),
+          o,
+          /* with the code, a file needs no name as well; its address works for one hour */
+          { ...f, lock: false, l: z.k === 'file' ? f.l.map((w) => ({ ...w, f: lend(w.f!), b: '' })) : f.l },
+        );
+      }
+    }
+    return { parts };
+  },
+  /* a file that asks for a name first. The name goes to the owner as a message. */
+  'POST /api/lend'(q, b) {
+    if (b.site) {
+      return { ok: 1 };
+    }
+    const p = bySlug(b.to);
+    const l: Public | null = p?.live ? JSON.parse(p.live) : null;
+    const f = l?.extra?.find((x) => x.k === 'file' && !x.lock)?.l.find((x) => x.f === b.file && x.b);
+    if (!p || !f) {
+      throw new No(404, 'This file is not here now.');
+    }
+    const [name, reply] = from(b);
+    slow('ms' + ip(q), 8, 60);
+    slow('mp' + p.id, 60, 60);
+    keepMessage(p.id, {
+      name,
+      reply,
+      text: 'Opened your file “' + f.t + '”.',
+      about: f.t!,
+      soon: '',
+      via: '',
+    });
+    return { file: lend(f.f!) };
+  },
   'POST /api/publish'(q, b, u) {
     need(u);
     slow('pub' + u.id, 60, 10);
@@ -203,6 +362,9 @@ export const API: Record<string, Call> = {
         `“${no[0]}” leads to an address on a list of harmful websites. Remove that link, then publish.`,
         'link',
       );
+    }
+    if ((d.extra || []).some((x) => x.lock) && !d.pin) {
+      throw new No(400, 'Choose a code for your private part, then publish.', 'pin');
     }
     if (d.mark && d.work.some((x) => !d.marked[x])) {
       throw new No(400, 'Your name is not on every picture yet. Try again in a moment.', 'mark');
@@ -231,6 +393,15 @@ export const API: Record<string, Call> = {
         [live.name, live.job, live.town, live.line, ...live.services].join(' ').toLowerCase(),
         p.id,
       );
+      /* they moved here from Buffer: the promise now belongs to this account */
+      if (typeof b.perk === 'string' && b.perk) {
+        s.run(
+          'UPDATE OR IGNORE perks SET user=?,at=? WHERE code=? AND user IS NULL',
+          u.id,
+          Date.now(),
+          b.perk.slice(0, 80),
+        );
+      }
     });
     return state(u);
   },
@@ -269,8 +440,7 @@ export const API: Record<string, Call> = {
     if (!p || !l || !l.msg) {
       throw new No(404, 'This page does not take messages now.');
     }
-    const name = str(b.name, 60);
-    const reply = str(b.reply, 120);
+    const [name, reply] = from(b);
     const text =
       typeof b.body === 'string'
         ? b.body
@@ -282,45 +452,32 @@ export const API: Record<string, Call> = {
             .toWellFormed()
             .replace(/\ufffd$/, '')
         : '';
-    const digits = reply.replace(/\D/g, '').length;
-    if (!name) {
-      throw new No(400, 'Add your name.', 'name');
-    }
-    if (!mailOk(reply) && !(/^[+\d\s().-]+$/.test(reply) && digits > 6 && digits < 16)) {
-      throw new No(400, 'Add an email or phone number, so they can reply.', 'reply');
-    }
     if (text.length < 2) {
       throw new No(400, 'Write your message.', 'body');
     }
     slow('ms' + ip(q), 8, 60);
     slow('mp' + p.id, 60, 60);
-    if (s.count('SELECT count(*) n FROM messages WHERE page=?', p.id) >= 2000) {
-      throw new No(429, 'This inbox is full.');
-    }
-    s.run(
-      'INSERT INTO messages VALUES(?,?,?,?,?,?,?,0,0,0,0,0,?,?)',
-      id(),
-      p.id,
+    keepMessage(p.id, {
       name,
       reply,
       text,
-      str(b.about, 60),
-      Date.now(),
-      SOON.includes(b.soon) ? b.soon : '',
-      typeof b.via === 'string' && b.via && q.headers['sec-gpc'] !== '1' && q.headers.dnt !== '1'
-        ? camefrom(b.via)
-        : '',
-    );
+      about: str(b.about, 60),
+      soon: SOON.includes(b.soon) ? b.soon : '',
+      via:
+        typeof b.via === 'string' && b.via && q.headers['sec-gpc'] !== '1' && q.headers.dnt !== '1'
+          ? camefrom(b.via)
+          : '',
+    });
     return { ok: 1 };
   },
   'GET /api/messages'(q, b, u) {
     need(u);
     const p = mine(u);
     if (!p) {
-      return { messages: [] };
+      return { messages: [], ready: [] };
     }
     const l = s.all(
-      'SELECT id,name,reply,body,about,at,read,done,won,sent,nudged,soon,via FROM messages WHERE page=? ORDER BY at DESC LIMIT 200',
+      'SELECT id,name,reply,body,about,at,read,done,won,sent,nudged,soon,via,note,later,stage FROM messages WHERE page=? ORDER BY at DESC LIMIT 500',
       p.id,
     );
     const d: Kept = JSON.parse(p.draft);
@@ -344,7 +501,81 @@ export const API: Record<string, Call> = {
       }
       wrote.add(k);
     }
-    return { messages: l };
+    return {
+      messages: l,
+      ready: s.all('SELECT id,name,body FROM ready WHERE page=? ORDER BY at', p.id),
+    };
+  },
+  /* what the owner keeps beside a message: a note, a day to come back to it, and how far it is */
+  'POST /api/messages/keep'(q, b, u) {
+    need(u);
+    slow('mk' + u.id, 600, 10);
+    const p = mine(u);
+    if (p && typeof b.id === 'string') {
+      if (b.note !== undefined) {
+        s.run('UPDATE messages SET note=? WHERE id=? AND page=?', lines(b.note, 1000), b.id, p.id);
+      }
+      if (b.later !== undefined) {
+        const t = Number.isFinite(b.later) ? Math.max(0, Math.min(Date.now() + 400 * 864e5, b.later)) : 0;
+        s.run('UPDATE messages SET later=?,done=0 WHERE id=? AND page=?', Math.round(t), b.id, p.id);
+      }
+      if (['', 'new', 'talk', 'quote', 'won'].includes(b.stage)) {
+        s.run(
+          "UPDATE messages SET stage=?,done=(?='won') WHERE id=? AND page=?",
+          b.stage,
+          b.stage,
+          b.id,
+          p.id,
+        );
+      }
+    }
+    const m =
+      p && typeof b.id === 'string'
+        ? s.get('SELECT note,later,stage,done FROM messages WHERE id=? AND page=?', b.id, p.id)
+        : null;
+    if (!m) {
+      throw new No(404, 'That message is not here now.');
+    }
+    return { ...state(u), now: m };
+  },
+  /* answers somebody uses again and again */
+  'POST /api/ready'(q, b, u) {
+    need(u);
+    slow('rd' + u.id, 60, 10);
+    const p = mine(u);
+    if (!p) {
+      throw new No(400, 'There is no page yet.');
+    }
+    if (typeof b.drop === 'string') {
+      s.run('DELETE FROM ready WHERE id=? AND page=?', b.drop, p.id);
+    } else {
+      const name = str(b.name, 40);
+      const body = lines(b.body, 1000);
+      if (!name) {
+        throw new No(400, 'Give this answer a short name.', 'name');
+      }
+      if (!body) {
+        throw new No(400, 'Write the answer.', 'body');
+      }
+      const old = typeof b.id === 'string' && s.get('SELECT 1 FROM ready WHERE id=? AND page=?', b.id, p.id);
+      if (old) {
+        s.run('UPDATE ready SET name=?,body=? WHERE id=? AND page=?', name, body, b.id, p.id);
+      } else {
+        if (s.count('SELECT count(*) n FROM ready WHERE page=?', p.id) >= 20) {
+          throw new No(400, 'Twenty ready answers is the most. Remove one first.');
+        }
+        s.run('INSERT INTO ready VALUES(?,?,?,?,?)', id(), p.id, name, body, Date.now());
+      }
+    }
+    return { ready: s.all('SELECT id,name,body FROM ready WHERE page=? ORDER BY at', p.id) };
+  },
+  /* what assistants did on this page */
+  'GET /api/calls'(q, b, u) {
+    need(u);
+    const p = mine(u);
+    return {
+      calls: p ? s.all('SELECT at,who,tool,ok FROM calls WHERE page=? ORDER BY id DESC LIMIT 60', p.id) : [],
+    };
   },
   'POST /api/messages/read'(q, b, u) {
     need(u);
@@ -368,10 +599,10 @@ export const API: Record<string, Call> = {
     const p = mine(u);
     if (p && typeof b.id === 'string') {
       if (b.on === false) {
-        s.run('UPDATE messages SET sent=0,nudged=0 WHERE id=? AND page=?', b.id, p.id);
+        s.run("UPDATE messages SET sent=0,nudged=0,stage='' WHERE id=? AND page=?", b.id, p.id);
       } else {
         s.run(
-          'UPDATE messages SET nudged=nudged+(sent>0),sent=?,done=0 WHERE id=? AND page=?',
+          "UPDATE messages SET nudged=nudged+(sent>0),sent=?,done=0,later=0,stage=CASE WHEN stage IN ('','new') THEN 'talk' ELSE stage END WHERE id=? AND page=?",
           Date.now(),
           b.id,
           p.id,
@@ -381,7 +612,7 @@ export const API: Record<string, Call> = {
     const m =
       p &&
       typeof b.id === 'string' &&
-      s.get('SELECT sent,nudged,done FROM messages WHERE id=? AND page=?', b.id, p.id);
+      s.get('SELECT sent,nudged,done,later,stage FROM messages WHERE id=? AND page=?', b.id, p.id);
     return { ...state(u), now: m || null };
   },
   /* what this conversation brought in. Only the owner sees it. */
@@ -405,6 +636,7 @@ export const API: Record<string, Call> = {
     slow('im' + ip(q), 12, 60);
     slow('im', 200, 60);
     let r: bring.Found;
+    let came = '';
     try {
       /* the free websites Google closed in 2024 */
       const old = typeof b.google === 'string' ? str(b.google, 200) : '';
@@ -433,19 +665,35 @@ export const API: Record<string, Call> = {
         if (u.length < 4) {
           throw new No(400, 'Paste a link first.', 'url');
         }
-        if (/(^|[/.])tap\.bio(\/|$)/i.test(u)) {
-          throw new No(
-            400,
-            'Tap Bio has closed and its old pages are empty, so nobody can read them. If you still have your links in a note, message or saved page, use “Paste your links” below.',
-            'paste',
-          );
-        }
-        const g = await bring.get(/^https?:\/\//i.test(u) ? u : 'https://' + u);
+        const tap = /(^|[/.])tap\.bio(\/|$)/i.test(u);
+        const full = /^https?:\/\//i.test(u) ? u : 'https://' + u;
+        /* Tap Bio has closed: only a kept copy can still have something in it, and most have nothing */
+        const none = new No(
+          400,
+          'Tap Bio has closed, and the kept copy of this page is empty. Choose pictures of your cards here instead, and add your links.',
+          'tap',
+        );
+        const g = await bring
+          .get(
+            tap && !/^https?:\/\/web\.archive\.org\//i.test(full)
+              ? 'https://web.archive.org/web/2024id_/' + full
+              : full,
+          )
+          .catch((e) => {
+            throw tap ? none : e;
+          });
         if (!/html/.test(g.type)) {
           throw new No(400, 'That link is not a web page.', 'url');
         }
         const h = g.body.toString('utf8');
         r = bring.googleSite(h, R.help) || bring.read(h, g.url, R.help);
+        if (tap && !r.more.length && !Object.keys(r.nets).some((k) => k !== 'web')) {
+          throw none;
+        }
+        if (tap) {
+          r.feel = 'tap';
+        }
+        came = bring.fromBuffer(full) && bring.fromBuffer(g.url);
       }
     } catch (e) {
       if (e instanceof No) {
@@ -471,12 +719,13 @@ export const API: Record<string, Call> = {
     if (safe.bad(r.nets.web || '')) {
       delete r.nets.web;
     }
+    const perk = came ? promise(came) : '';
     const pic = await bring.photo(r.pic);
     delete r.pic;
     if (r.pics) {
       r.pics = (await Promise.all(r.pics.map((x) => bring.photo(x)))).filter(Boolean).slice(0, 6);
     }
-    return { ...r, photo: pic, left: all - r.more.length };
+    return { ...r, photo: pic, left: all - r.more.length, ...(perk ? { perk } : {}) };
   },
   /* prove a website: a code on the page, or a TXT record */
   async 'POST /api/prove'(q, b, u) {
@@ -558,7 +807,17 @@ export const API: Record<string, Call> = {
     const from = day(Date.now() - (n - 1) * 864e5);
     const t0 = Date.parse(from);
     if (!p) {
-      return { days: n, views: 0, taps: 0, touch: 0, paid: { n: 0, sum: 0 }, top: [], from: [], each: [] };
+      return {
+        days: n,
+        views: 0,
+        taps: 0,
+        touch: 0,
+        paid: { n: 0, sum: 0 },
+        top: [],
+        from: [],
+        each: [],
+        bots: 0,
+      };
     }
     const sum = (k: string) =>
       s.count('SELECT coalesce(sum(n),0) n FROM hits WHERE page=? AND kind=? AND day>=?', p.id, k, from);
@@ -574,6 +833,15 @@ export const API: Record<string, Call> = {
       s
         .all<{ day: string; n: number }>(
           "SELECT day,n FROM hits WHERE page=? AND kind='view' AND day>=?",
+          p.id,
+          from,
+        )
+        .map((x) => [x.day, x.n] as const),
+    );
+    const ai = new Map(
+      s
+        .all<{ day: string; n: number }>(
+          "SELECT day,n FROM hits WHERE page=? AND kind='from' AND label='AI assistants' AND day>=?",
           p.id,
           from,
         )
@@ -603,8 +871,9 @@ export const API: Record<string, Call> = {
       from: list('from').slice(0, 6),
       each: Array.from({ length: n }, (_, i) => {
         const d = day(t0 + i * 864e5);
-        return [d, e.get(d) || 0];
+        return [d, e.get(d) || 0, ai.get(d) || 0];
       }),
+      bots: [...ai.values()].reduce((a, x) => a + x, 0),
     };
   },
   'POST /api/report'(q, b) {

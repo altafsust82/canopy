@@ -36,6 +36,10 @@ export type Message = {
   nudged: number;
   soon: string;
   via: string;
+  /** What the owner wrote for themselves, when it should come back, and how far it is. */
+  note: string;
+  later: number;
+  stage: string;
 };
 type Value = string | number | bigint | null | Uint8Array;
 export type Store = ReturnType<typeof open>;
@@ -93,6 +97,24 @@ export const open = (dir: string) => {
     ALTER TABLE messages ADD COLUMN soon TEXT NOT NULL DEFAULT '';
     ALTER TABLE messages ADD COLUMN via TEXT NOT NULL DEFAULT '';
     PRAGMA user_version=6;COMMIT;`);
+  }
+  /* 7: promises to people who moved here, such as a free first year. One for each old page and each account. */
+  if (version() < 7) {
+    db.exec(`BEGIN;
+    CREATE TABLE perks(ref TEXT PRIMARY KEY,code TEXT NOT NULL UNIQUE,user TEXT UNIQUE REFERENCES users(id) ON DELETE CASCADE,at INTEGER NOT NULL) WITHOUT ROWID;
+    PRAGMA user_version=7;COMMIT;`);
+  }
+  /* 8: notes, "later" and stages for messages, answers that are ready, files on a page, and what assistants did */
+  if (version() < 8) {
+    db.exec(`BEGIN;
+    ALTER TABLE messages ADD COLUMN note TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN later INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE messages ADD COLUMN stage TEXT NOT NULL DEFAULT '';
+    CREATE TABLE ready(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE TABLE files(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL,size INTEGER NOT NULL,bytes BLOB NOT NULL,created INTEGER NOT NULL);
+    CREATE TABLE calls(id INTEGER PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,at INTEGER NOT NULL,who TEXT NOT NULL,tool TEXT NOT NULL,ok INTEGER NOT NULL);
+    CREATE INDEX r_page ON ready(page,at);CREATE INDEX f_user ON files(user);CREATE INDEX c_page ON calls(page,at);
+    PRAGMA user_version=8;COMMIT;`);
   }
   const c = new Map<string, StatementSync>();
   const q = (s: string) => {

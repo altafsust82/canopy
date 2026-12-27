@@ -1,4 +1,7 @@
 /* Small helpers both sides use. */
+import { heard, lang, t } from './say.ts';
+
+export { lang };
 export const E = (s: unknown): string => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const svg = (d: string): string =>
   `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -37,11 +40,17 @@ export const icon = {
   date: svg(
     'M5.5 6h13A1.5 1.5 0 0 1 20 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6zM4 10.5h16M8.5 3.5v4M15.5 3.5v4',
   ),
+  gift: svg(
+    'M4.500 11h15v9h-15zM3.500 7.500h17V11h-17zM12 7.500V20M12 7.500c-1.500-4-6-4.500-6-2s3.500 2 6 2zM12 7.500c1.500-4 6-4.500 6-2s-3.500 2-6 2z',
+  ),
+  card: svg(
+    'M4.500 5.500h15A1.500 1.500 0 0 1 21 7v10a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17V7a1.500 1.500 0 0 1 1.500-1.500zM3 10h18M6.500 15h3',
+  ),
+  bell: svg('M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4'),
   link: svg(
     'M10 13.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1',
   ),
 };
-export const lang = navigator.language || 'en';
 
 /** Making one of these is slow, so each is made once. */
 const made = new Map<string, Intl.DateTimeFormat>();
@@ -104,13 +113,13 @@ export const ask = async <T>(
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
-    throw new Fault('The calendar cannot be reached. Check your connection.', 0);
+    throw new Fault(t('The calendar cannot be reached. Check your connection.'), 0);
   }
   try {
     o = (await r.json()) as typeof o;
   } catch {
     /* no answer in words: the status says enough */
   }
-  if (!r.ok) throw new Fault(o.error || 'Something went wrong. Try again.', r.status, o.at);
+  if (!r.ok) throw new Fault(heard(o.error || 'Something went wrong. Try again.'), r.status, o.at);
   return o as T;
 };

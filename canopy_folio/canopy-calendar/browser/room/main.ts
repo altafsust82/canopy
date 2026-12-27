@@ -1,5 +1,6 @@
 /* A video room for two people. Picture and sound go straight between the two browsers. */
 import { E, ask as asked, Fault, lang } from '../shared/html.ts';
+import { speak, t as word } from '../shared/say.ts';
 
 type Info = {
   role: 'host' | 'guest';
@@ -25,7 +26,7 @@ const ask = async <T>(m: 'GET' | 'POST', p: string, b?: object): Promise<T> => {
   try {
     return await asked<T>(m, p, b);
   } catch (e) {
-    if (e instanceof Fault && !e.code) e.message = 'The connection dropped. Check your internet.';
+    if (e instanceof Fault && !e.code) e.message = word('The connection dropped. Check your internet.');
     throw e;
   }
 };
@@ -62,7 +63,7 @@ const PET =
   flower = (box: string) =>
     `<svg viewBox="${box}" aria-hidden="true"><g transform="translate(200 288)"><path transform="rotate(-41)" d="${PET}" fill="#ff5c8a"/><path d="${PET}" fill="#e0246a"/><path transform="rotate(41)" d="${PET}" fill="#ffb26b"/></g></svg>`;
 const send = (m: Note) => ask('POST', 'room', { r, h, id, do: 'pass', m }).catch(() => {}),
-  first = (n = '') => n.trim().split(/\s+/)[0] || 'them',
+  first = (n = '') => n.trim().split(/\s+/)[0] || word('them'),
   ini = (n = '') => E((n.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase()),
   z = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang, o);
 const at = (t: number): string => {
@@ -71,9 +72,9 @@ const at = (t: number): string => {
     same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
   return (
     (same(d, n)
-      ? 'Today'
+      ? word('Today')
       : same(d, new Date(+n + 864e5))
-        ? 'Tomorrow'
+        ? word('Tomorrow')
         : z({ weekday: 'long', day: 'numeric', month: 'long' }).format(d)) +
     ', ' +
     z({ hour: 'numeric', minute: '2-digit' }).format(d)
@@ -100,7 +101,7 @@ const video = (e: HTMLVideoElement | null, s: MediaStream | null) => {
   at1 = () => (mic ? me?.getAudioTracks()[0] || null : null);
 /* before the call */
 const lobby = (title: string, sub: string, o: { pre?: boolean; go?: boolean; html?: string } = {}) => {
-  root.innerHTML = `<main class="lob"><div class="flo">${flower('0 -10 400 400')}<div class="eye">${o.pre ? '<video autoplay muted playsinline hidden></video>' : ''}<b>${ini(I?.you)}</b></div></div><h1 tabindex="-1">${title}</h1><p>${sub}</p>${o.go ? `<p class="err" role="alert"></p><button class="big" data-a="join">${ic(CAM)}Join</button><button class="txt" data-a="look">Check my camera first</button>` : o.html || ''}</main>`;
+  root.innerHTML = `<main class="lob"><div class="flo">${flower('0 -10 400 400')}<div class="eye">${o.pre ? '<video autoplay muted playsinline hidden></video>' : ''}<b>${ini(I?.you)}</b></div></div><h1 tabindex="-1">${title}</h1><p>${sub}</p>${o.go ? `<p class="err" role="alert"></p><button class="big" data-a="join">${ic(CAM)}${word('Join')}</button><button class="txt" data-a="look">${word('Check my camera first')}</button>` : o.html || ''}</main>`;
   show();
 };
 const show = () => {
@@ -117,40 +118,46 @@ const show = () => {
 const start = () => {
   clearTimeout(tick);
   if (!I) return;
-  if (I.status === 'off') return lobby('This visit was cancelled', 'There is nothing to join.', back());
+  if (I.status === 'off')
+    return lobby(word('This visit was cancelled'), word('There is nothing to join.'), back());
   if (I.status === 'ask')
-    return lobby('Not confirmed yet', `${E(first(I.with))} still has to say yes to this time.`, back());
-  if (I.over) return lobby('This visit is over', `It was ${E(at(I.start).toLowerCase())}.`, back());
+    return lobby(
+      word('Not confirmed yet'),
+      word('{who} still has to say yes to this time.', { who: E(first(I.with)) }),
+      back(),
+    );
+  if (I.over) return lobby(word('This visit is over'), E(at(I.start)), back());
   if (!I.open) {
     lobby(
-      'You are early',
-      `${E(at(I.start))}. This room opens 15 minutes before. Keep this page open and it lets you in.`,
+      word('You are early'),
+      `${E(at(I.start))}. ${word('This room opens 15 minutes before. Keep this page open and it lets you in.')}`,
       back(),
     );
     tick = setTimeout(load, Math.min(6e4, Math.max(3e3, I.start - 9e5 - Date.now() + 800)));
     return;
   }
   lobby(
-    I.there ? `${E(first(I.with))} is waiting` : 'Ready when you are',
-    `${E(I.kind)} with ${E(I.with)}<br>${E(at(I.start))}`,
+    I.there ? word('{who} is waiting', { who: E(first(I.with)) }) : word('Ready when you are'),
+    `${word('{what} with {who}', { what: E(I.kind), who: E(I.with) })}<br>${E(at(I.start))}`,
     { go: true, pre: true },
   );
 };
-const back = () => ({ html: I?.back ? `<a class="txt" href="${E(I.back)}">Back to ${E(I.with)}</a>` : '' });
+const back = () => ({
+  html: I?.back ? `<a class="txt" href="${E(I.back)}">${word('Back to {who}', { who: E(I.with) })}</a>` : '',
+});
 const load = async () => {
   try {
     I = await ask<Info>('GET', 'room?' + new URLSearchParams({ r, h }));
-    document.title = I.kind + ' with ' + I.with;
+    document.title = word('{what} with {who}', { what: I.kind, who: I.with });
     start();
   } catch (e) {
-    lobby('This room is not here', E((e as Error).message));
+    lobby(word('This room is not here'), E((e as Error).message));
   }
 };
 /** Asks for the camera and microphone. Returns what went wrong, in words. */
 const media = async (): Promise<string> => {
   if (me) return '';
-  if (!navigator.mediaDevices)
-    return 'Browsers allow a camera only on a safe https address, or on the computer Canopy runs on.';
+  if (!navigator.mediaDevices) return word('A camera only works on a safe https address.');
   for (const c of [
     {
       audio: { echoCancellation: true, noiseSuppression: true },
@@ -168,11 +175,13 @@ const media = async (): Promise<string> => {
       if ((e as Error).name === 'NotAllowedError' && c.video && c.audio) continue;
     }
   cam = mic = false;
-  return 'Your browser is not letting us use the camera or microphone. Allow it beside the web address, then try again.';
+  return word(
+    'Your browser is not letting us use the camera or microphone. Allow it beside the web address, then try again.',
+  );
 };
 /* in the call */
 const call = () => {
-  root.innerHTML = `<main class="call"><video class="far" autoplay playsinline></video><div class="veil"><div>${flower('0 0 400 300')}</div><h2 tabindex="-1"></h2><p></p></div><header class="bar"><b>${E(I!.with)}</b><span></span></header><p class="tell" role="status"></p><div class="near"><video autoplay muted playsinline></video><i aria-hidden="true">${ini(I!.you)}</i></div><nav class="dock" aria-label="Call"><button data-a="mic"></button><button data-a="cam"></button>${navigator.mediaDevices && 'getDisplayMedia' in navigator.mediaDevices && matchMedia('(hover:hover)').matches ? '<button data-a="scr"></button>' : ''}<button class="out" data-a="out"><i>${ic(OUT)}</i>Leave</button></nav></main>`;
+  root.innerHTML = `<main class="call"><video class="far" autoplay playsinline></video><div class="veil"><div>${flower('0 0 400 300')}</div><h2 tabindex="-1"></h2><p></p></div><header class="bar"><b>${E(I!.with)}</b><span></span></header><p class="tell" role="status"></p><div class="near"><video autoplay muted playsinline></video><i aria-hidden="true">${ini(I!.you)}</i></div><nav class="dock" aria-label="${word('Call')}"><button data-a="mic"></button><button data-a="cam"></button>${navigator.mediaDevices && 'getDisplayMedia' in navigator.mediaDevices && matchMedia('(hover:hover)').matches ? '<button data-a="scr"></button>' : ''}<button class="out" data-a="out"><i>${ic(OUT)}</i>${word('Leave')}</button></nav></main>`;
   paint();
   has('.veil h2').focus();
 };
@@ -187,12 +196,12 @@ const paint = () => {
   v.hidden = pic;
   h2.textContent = live
     ? them.cam === false
-      ? `${who} has the camera off`
-      : 'Connecting…'
+      ? word('{who} has the camera off', { who })
+      : word('Connecting…')
     : pc
-      ? 'Connecting…'
-      : `Waiting for ${who}`;
-  has('.veil p').textContent = live || pc ? '' : 'They join from the link in their booking.';
+      ? word('Connecting…')
+      : word('Waiting for {who}', { who });
+  has('.veil p').textContent = live || pc ? '' : word('They join from the link in their booking.');
   far1.classList.toggle('fit', !!them.scr);
   video(far1, far);
   const n = has('.near'),
@@ -208,10 +217,10 @@ const paint = () => {
     e.setAttribute('aria-pressed', String(off));
     e.innerHTML = `<i>${ic(shape)}</i>${text}`;
   };
-  b('mic', !mic, mic ? MIC : MIC + NO, mic ? 'Mute' : 'Unmute');
-  b('cam', !cam, cam ? CAM : CAM + NO, cam ? 'Camera' : 'Turn on');
-  b('scr', !!screen, SCR, screen ? 'Stop' : 'Share');
-  has('.tell').textContent = live && them.mic === false ? `${who} is muted` : '';
+  b('mic', !mic, mic ? MIC : MIC + NO, mic ? word('Mute') : word('Unmute'));
+  b('cam', !cam, cam ? CAM : CAM + NO, cam ? word('Camera') : word('Turn on'));
+  b('scr', !!screen, SCR, screen ? word('Stop') : word('Share'));
+  has('.tell').textContent = live && them.mic === false ? word('{who} is muted', { who }) : '';
   if (live && !t0) t0 = Date.now();
 };
 setInterval(() => {
@@ -254,8 +263,9 @@ const make = (n: number): RTCPeerConnection => {
       if (I?.role === 'host' && redo++ < 5) void offer();
       else if (redo > 4 && $('.tell')) {
         paint();
-        has('.tell').textContent =
-          'Your two networks did not let you connect. Try mobile data or another Wi-Fi.';
+        has('.tell').textContent = word(
+          'Your two networks did not let you connect. Try mobile data or another Wi-Fi.',
+        );
         return;
       }
     }
@@ -305,7 +315,7 @@ const listen = async () => {
       if (o.gone) {
         const k = await ask<{ there?: boolean }>('POST', 'room', { r, h, id, do: 'join' }).catch(() => null);
         if (!k) {
-          end('This visit is over', 'The room has closed.');
+          end(word('This visit is over'), word('The room has closed.'));
           return;
         }
         if (k.there && I?.role === 'host') void offer();
@@ -313,7 +323,7 @@ const listen = async () => {
       }
       for (const x of o.l || []) {
         if (x.moved) {
-          end('Open somewhere else', 'You joined this room on another screen.');
+          end(word('Open somewhere else'), word('You joined this room on another screen.'));
           return;
         }
         if (x.hi) {
@@ -323,7 +333,7 @@ const listen = async () => {
           t0 = 0;
           has('.bar span').textContent = '';
           paint();
-          has('.veil h2').textContent = `${first(I?.with)} left`;
+          has('.veil h2').textContent = word('{who} left', { who: first(I?.with) });
         } else if (x.m) await got(x.m);
       }
     } catch (e) {
@@ -342,7 +352,9 @@ const quit = () => {
   },
   end = (t: string, s: string) => {
     quit();
-    lobby(t, s, { html: '<button class="big" data-a="again">Join again</button>' + back().html });
+    lobby(t, s, {
+      html: '<button class="big" data-a="again">' + word('Join again') + '</button>' + back().html,
+    });
     has('h1').focus();
   };
 const A: Record<string, (b: HTMLButtonElement) => unknown> = {
@@ -360,7 +372,7 @@ const A: Record<string, (b: HTMLButtonElement) => unknown> = {
     if (x && !b.dataset.sure) {
       b.disabled = false;
       b.dataset.sure = '1';
-      b.textContent = 'Join without camera';
+      b.textContent = word('Join without camera');
       has('.err').textContent = x;
       return;
     }
@@ -380,7 +392,7 @@ const A: Record<string, (b: HTMLButtonElement) => unknown> = {
   },
   mic() {
     if (!me?.getAudioTracks().length) {
-      has('.tell').textContent = 'No microphone is allowed for this page.';
+      has('.tell').textContent = word('No microphone is allowed for this page.');
       return;
     }
     mic = !mic;
@@ -390,7 +402,7 @@ const A: Record<string, (b: HTMLButtonElement) => unknown> = {
   },
   cam() {
     if (!me?.getVideoTracks().length) {
-      has('.tell').textContent = 'No camera is allowed for this page.';
+      has('.tell').textContent = word('No camera is allowed for this page.');
       return;
     }
     cam = !cam;
@@ -421,7 +433,7 @@ const A: Record<string, (b: HTMLButtonElement) => unknown> = {
   },
   out() {
     ask('POST', 'room', { r, h, id, do: 'leave' }).catch(() => {});
-    end('You left the call', 'You can go back in while the room is open.');
+    end(word('You left the call'), word('You can go back in while the room is open.'));
   },
   again() {
     void load();
@@ -441,4 +453,4 @@ addEventListener('pagehide', () => {
 addEventListener('pageshow', (e) => {
   if (e.persisted) location.reload();
 });
-void load();
+void speak().then(load);

@@ -6,6 +6,7 @@ interface Landed {
   first?: boolean;
   link?: number;
   moved?: boolean;
+  pro?: boolean;
   more?: boolean;
 }
 
@@ -75,7 +76,9 @@ export const owner = (fb: HTMLElement, o: { changed?: boolean }) => {
     ico('M5 12.500l4.500 4.500L19 7.500') +
     'Done</button></div>' +
     (v.moved
-      ? '<p class="lvm">One last step: open your Start Page in Buffer. If its moving tool lets you set a new address, paste this link. Then change it in your profiles too.</p>'
+      ? '<p class="lvm">One last step: open your Start Page in Buffer. If its moving tool lets you set a new address, paste this link. Then change it in your profiles too.' +
+        (v.pro ? ' Your free first year of Canopy Pro is saved.' : '') +
+        '</p>'
       : v.more
         ? '<a class="lvm" href="/?edit=about">Next: add a line about you</a>'
         : '');

@@ -1,0 +1,216 @@
+/* Screen: messages. A list with piles, one message with everything about it, and a board. */
+import { mailOk } from '../../rules.ts';
+import type { Message, Stage, Step } from '../types.ts';
+import { esc, ini, norm } from '../dom.ts';
+import { money, waNo } from '../forms/fields.ts';
+import { BACK, I, seg, since, svg } from '../icons.ts';
+import { S, tint } from '../state.ts';
+import { nudge } from '../tools.ts';
+
+const DAY = 864e5;
+const CLOCK = 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4.300l2.700 1.700';
+const FIND = 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4 4';
+/* how promising a message looks, always with the reason beside it */
+const HEAT: Record<string, [word: string, mark: string]> = {
+  hot: [
+    'Hot',
+    svg(
+      'M12 21c-3.900 0-6.500-2.600-6.500-6.100 0-3.700 2.900-5 3.600-8.900 2.300 1 3.300 2.800 3.400 4.700.9-.6 1.400-1.600 1.500-2.700 2.500 1.700 4.500 4 4.500 7 0 3.500-2.600 6-6.500 6z',
+      16,
+      2,
+    ),
+  ],
+  warm: [
+    'Warm',
+    svg(
+      'M12 8a4 4 0 100 8 4 4 0 000-8zM12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1 1M17.400 17.400l1 1M18.400 5.600l-1 1M6.600 17.400l-1 1',
+      16,
+      2,
+    ),
+  ],
+  cool: ['Can wait', svg(CLOCK, 16, 2)],
+};
+const RANK = { hot: 0, warm: 1, cool: 2 };
+
+export type Pile = 'ask' | 'wait' | 'later' | 'done';
+const PILES: [Pile, string][] = [
+  ['ask', 'To answer'],
+  ['wait', 'Waiting'],
+  ['later', 'Later'],
+  ['done', 'Finished'],
+];
+/** They went quiet: answered over two days ago, and not reminded twice yet. */
+const quiet = (m: Message): boolean => !m.done && m.sent > 0 && Date.now() - m.sent > 2 * DAY && m.nudged < 2;
+/** Its day to come back has arrived. */
+const back = (m: Message): boolean => !m.done && m.later > 0 && m.later <= Date.now();
+export const pile = (m: Message): Pile =>
+  m.done ? 'done' : m.later > Date.now() ? 'later' : back(m) || !m.sent || quiet(m) ? 'ask' : 'wait';
+export const stage = (m: Message): Exclude<Stage, ''> => m.stage || (m.won ? 'won' : m.sent ? 'talk' : 'new');
+export const STAGES: [Exclude<Stage, ''>, string][] = [
+  ['new', 'New'],
+  ['talk', 'Talking'],
+  ['quote', 'Quoted'],
+  ['won', 'Won'],
+];
+
+const days = (x: number): string => {
+  const d = Math.floor((Date.now() - x) / DAY);
+  return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago';
+};
+const when = (t: number): string =>
+  new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+/** The one thing to know about it, in a few words. */
+const status = (m: Message): [words: string, late?: 1] =>
+  back(m)
+    ? ['Back today, as you asked', 1]
+    : m.done
+      ? [m.won ? 'Won, ' + money(m.won) : stage(m) === 'won' ? 'Won' : 'Finished']
+      : m.later > Date.now()
+        ? ['Comes back ' + when(m.later)]
+        : quiet(m)
+          ? ['No answer since ' + days(m.sent), 1]
+          : m.sent
+            ? [(m.nudged ? 'You followed up ' : 'You answered ') + days(m.sent)]
+            : Date.now() - m.at > 2 * DAY
+              ? [`Waiting ${Math.floor((Date.now() - m.at) / DAY)} days`, 1]
+              : [since(m.at)];
+
+const face = (m: Message): string => `<i class="av t${tint(m.name)}" aria-hidden="true">${ini(m.name)}</i>`;
+const tag = (m: Message): string => {
+  const [word, mark] = HEAT[m.heat!] || [];
+  return word ? `<em class="hx ${m.heat}">${mark}${word}</em>` : '';
+};
+
+/** The messages in the pile that is open, or everything that matches what is searched. */
+const chosen = (): Message[] => {
+  const q = norm(S.mq);
+  const l = q
+    ? S.msgs!.filter((m) =>
+        q
+          .split(' ')
+          .every((w) => norm([m.name, m.reply, m.body, m.about, m.via, m.note].join(' ')).includes(w)),
+      )
+    : S.msgs!.filter((m) => pile(m) === S.mf);
+  return S.hot && (q || S.mf === 'ask')
+    ? [...l].sort((a, b) => (RANK[a.heat!] ?? 3) - (RANK[b.heat!] ?? 3) || b.at - a.at)
+    : l;
+};
+const NONE: Record<Pile, string> = {
+  ask: 'Nothing to answer. Well done.',
+  wait: 'You are not waiting for anybody.',
+  later: 'Nothing put away for later.',
+  done: 'Nothing finished yet.',
+};
+/** The rows, on their own, so typing in the search does not draw the whole screen again. */
+export const rows = (): string => {
+  const l = chosen();
+  return l.length
+    ? l
+        .map((m, i) => {
+          const [s, late] = status(m);
+          return `<button class="mr${m.read ? '' : ' new'}" data-mo="${esc(m.id)}"${S.mo === m.id ? ' aria-current="true"' : ''} style="--n:${Math.min(i, 8)}">${face(m)}<span><span class="mn"><b>${esc(m.name)}</b>${tag(m)}</span><small class="bd1">${esc(m.body.replace(/\s+/g, ' ').slice(0, 90))}</small><small class="${late ? 'lt' : ''}">${esc(s)}${m.note ? ', with a note' : ''}</small></span></button>`;
+        })
+        .join('')
+    : `<p class="hint nun">${S.mq.trim() ? 'No message has those words.' : NONE[S.mf]}</p>`;
+};
+
+const readyBox = (m: Message): string =>
+  `<div class="rdy" role="group" aria-label="Your ready answers">${S.ready
+    .map((r) =>
+      S.rx
+        ? `<button class="gone" data-rd="x:${esc(r.id)}" aria-label="Remove ${esc(r.name)}">${esc(r.name)}${svg(I.x, 16, 2.6)}</button>`
+        : `<button data-rd="${esc(r.id)}">${esc(r.name)}</button>`,
+    )
+    .join('')}${
+    S.rn === null
+      ? `<button class="q" data-a="rnew">${svg(I.plus, 16, 2.6)}${S.ready.length ? 'Save this one' : 'Keep an answer to use again'}</button>${S.ready.length ? `<button class="q" data-a="rcut" aria-pressed="${S.rx}">${S.rx ? 'Done' : 'Remove'}</button>` : ''}`
+      : ''
+  }</div>${
+    S.rn === null
+      ? ''
+      : `<div class="rnm"><label class="nf"><span>A short name for this answer</span><input id="rn" maxlength="40" value="${esc(S.rn)}" placeholder="My prices"></label><button class="btn w" data-rd="save:${esc(m.id)}">Save</button><p class="err" id="rnx" role="alert"></p><p class="hint">{name} becomes the name of the person you write to.</p></div>`
+  }`;
+
+const LATER: [string, number][] = [
+  ['Tomorrow', 1],
+  ['Next week', 7],
+  ['In a month', 30],
+];
+/** One message, with everything somebody may want to do about it. */
+const detail = (m: Message): string => {
+  const id = esc(m.id);
+  const mail = mailOk(m.reply);
+  const t = esc(m.reply.replace(/[^+\d]/g, ''));
+  const wa = mail ? '' : waNo(m.reply);
+  const g = stage(m);
+  const again = quiet(m);
+  const send = (
+    mail ? [['mail', 'Send by email']] : [['sms', 'Text'], ...(wa ? [['wa', 'WhatsApp']] : [])]
+  ).concat([['copy', 'Copy']]);
+  const info = [m.about && 'About ' + m.about, m.via && 'came from ' + m.via].filter(Boolean).join(', ');
+  return `<article class="md" aria-labelledby="mdh"><header>${face(m)}<div><h2 id="mdh" tabindex="-1">${esc(m.name)}</h2><small>${esc(info || since(m.at))}</small></div><button class="ico" data-del="${id}" aria-label="Delete message from ${esc(m.name)}">${svg(I.bin, 21, 1.9)}</button></header><p class="bb">${esc(m.body)}<small>${since(m.at)}</small></p>${
+    m.heat ? `<p class="why2">${tag(m)}${esc((m.why || []).join('. '))}</p>` : ''
+  }<h3>${again ? 'No answer yet? Send a friendly reminder' : m.sent ? 'Write again' : 'Your answer'}</h3>${readyBox(m)}<textarea class="ans" data-nt="${id}" rows="4" maxlength="1500" aria-label="Your answer to ${esc(m.name)}" placeholder="Hi ${esc(m.name.trim().split(/\s+/)[0])}, …">${esc(m.txt ?? (again ? nudge(m) : ''))}</textarea><p class="err" id="ntx" role="alert"></p><div class="snd">${send
+    .map(([k, n], j) => `<button class="rb${j ? ' w' : ''}" data-nd="${k}:${id}">${n}</button>`)
+    .join(
+      '',
+    )}${mail ? '' : `<a class="rb w" href="tel:${t}">Call</a>`}</div><p class="hint">It goes from your own ${mail ? 'email' : 'phone'}. ${esc(m.reply)}</p>${
+    m.sent || m.done
+      ? ''
+      : `<button class="txt okd" data-sn="${id}" aria-pressed="false">${svg(I.ok, 17, 3)}I answered another way</button>`
+  }<label class="nt2"><span>Note, only you see this</span><textarea data-no="${id}" rows="2" maxlength="1000" placeholder="What to remember about them">${esc(m.note)}</textarea></label><h3>How far is it?</h3><div class="seg stg" role="group" aria-label="How far is it?">${STAGES.map(([k, n]) => `<button data-sg="${k}:${id}" aria-pressed="${g === k}">${n}</button>`).join('')}</div>${
+    g === 'won'
+      ? `<label class="nf wn"><span>What did it bring in? Only you see this</span><input data-won="${id}" inputmode="decimal" maxlength="14" placeholder="0" value="${m.won ? esc(money(m.won)) : ''}"></label>`
+      : ''
+  }${
+    m.done
+      ? ''
+      : m.later > Date.now()
+        ? `<p class="ltr">${svg(CLOCK, 19, 2)}<span>Comes back ${esc(when(m.later))}</span><button data-lt="0:${id}">Bring it back</button></p>`
+        : `<h3>Not now? Bring it back</h3><div class="chips lts1">${LATER.map(([n, d]) => `<button data-lt="${d}:${id}"><span>${n}</span></button>`).join('')}</div>`
+  }<button class="btn w fnb" data-ok1="${id}">${m.done ? 'Open it again' : 'Finish'}</button></article>`;
+};
+
+const board = (): string =>
+  `<div class="brd">${STAGES.map(([k, n]) => {
+    const l = S.msgs!.filter((m) => stage(m) === k && (k === 'won' || !m.done));
+    const sum = l.reduce((a, m) => a + (m.won || 0), 0);
+    return `<section data-col="${k}" aria-label="${n}"><h2>${n}<small>${l.length}</small>${sum ? `<em>${money(sum)}</em>` : ''}</h2><div>${l
+      .slice(0, 60)
+      .map(
+        (m) =>
+          `<button class="bc" draggable="true" data-mo="${esc(m.id)}"${S.mo === m.id ? ' aria-current="true"' : ''}>${face(m)}<b>${esc(m.name)}</b><small class="bd1">${esc(m.body.replace(/\s+/g, ' ').slice(0, 70))}</small><span>${tag(m)}${m.via ? `<em class="hx">${esc(m.via)}</em>` : ''}</span></button>`,
+      )
+      .join('')}</div></section>`;
+  }).join('')}</div>`;
+
+export const inboxViews = {
+  inbox() {
+    const l = S.msgs;
+    const open = l?.find((m) => m.id === S.mo);
+    const head = `<header class="bar">${BACK}${
+      l?.length
+        ? `<div class="bdt">${seg(
+            'Show as',
+            [
+              [0, 'List'],
+              [1, 'Board'],
+            ],
+            S.mb ? 1 : 0,
+            'bd',
+          )}</div>`
+        : '<span></span>'
+    }</header>`;
+    if (!l)
+      return `${head}<main class="pub acc ibx"><h1 tabindex="-1">Messages</h1><p class="sub2">Opening your inbox…</p></main>`;
+    if (!l.length)
+      return `${head}<main class="pub acc ibx"><h1 tabindex="-1">Messages</h1><div class="none"><i>${svg(I.chat, 34, 1.7)}</i><b>No messages yet</b><p>${S.page?.live ? 'Share your page so people can write to you.' : 'Publish your page so people can write to you.'}</p><button class="btn" data-a="${S.page?.live ? 'code' : 'resume'}">${S.page?.live ? 'Show my QR code' : 'Open my page'}</button></div></main>`;
+    const n = (p: Pile) => l.filter((m) => pile(m) === p).length;
+    const heat = l.filter((m) => m.heat && pile(m) === 'ask').length > 1;
+    return `${head}<main class="pub ibx full${open ? ' open' : ''}${S.mb ? ' board' : ''}"><section class="ml"><h1 tabindex="-1">Messages</h1><label class="srch">${svg(FIND, 21, 2)}<input id="mq" type="search" maxlength="60" autocomplete="off" placeholder="Search" aria-label="Search your messages" value="${esc(S.mq)}"></label>${
+      S.mb
+        ? board()
+        : `<div class="pls1" role="group" aria-label="Which messages">${PILES.map(([k, t]) => `<button data-fl="${k}" aria-pressed="${S.mf === k && !S.mq.trim()}">${t}<b>${n(k) || ''}</b></button>`).join('')}</div>${heat && S.mf === 'ask' ? `<button class="best" data-hot="${S.hot ? 0 : 1}" aria-pressed="${S.hot}">${svg(S.hot ? I.ok : 'M8 5v14M4.500 15.500L8 19l3.500-3.500M14 7h6M14 12h4M14 17h2', 18, 2.2)}Best chances first</button>` : ''}<div id="mls">${rows()}</div>`
+    }</section>${open ? detail(open) : `<div class="md nul" aria-hidden="true">${svg(I.chat, 40, 1.4)}<p>Choose a message</p></div>`}</main>`;
+  },
+} satisfies Partial<Record<Step, () => string>>;

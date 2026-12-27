@@ -1,0 +1,220 @@
+/* What would help a page most: the check before publishing, and one next step at home. */
+import { over, pinOk } from '../rules.ts';
+import type { BlockKind } from '../types.ts';
+import { api } from './api.ts';
+import { $, esc } from './dom.ts';
+import { I, svg } from './icons.ts';
+import { host1, link, linked } from './nets.ts';
+import { looks, shown } from './page.ts';
+import { S, WEB } from './state.ts';
+
+/* ---- the check before publishing ---- */
+
+type Check = { how: 'fix' | 'add'; t: string; s: string; go: string; word: string };
+
+/** Every address of their own on the page: its words, and where to change it. */
+const addresses = (): { t: string; u: string; go: string }[] => [
+  ...(S.links.web ? [{ t: 'Your website', u: link('web'), go: 'social' }] : []),
+  ...S.more_.filter((m) => !over(m.until)).map((m, i) => ({ t: m.t, u: m.u, go: 'link:' + i })),
+  ...S.extra.flatMap((b) =>
+    b.l
+      .filter((x) => x.u)
+      .map((x) => ({
+        t: x.t || 'Your video',
+        u: /^https?:/i.test(x.u!) ? x.u! : 'https://' + x.u,
+        go: 'part:' + b.k,
+      })),
+  ),
+];
+const way = (): boolean => {
+  const o = shown();
+  return o.facts.some((f) => f[0] !== 'Hours') || o.wa || !!linked().length || S.msg;
+};
+const priced = (): boolean =>
+  S.extra.some((b) => b.k === 'price' || b.k === 'pack') || S.on.some((t) => S.info[t]?.p);
+
+const checks = (): { bad: Check[]; good: string[] } => {
+  const bad: Check[] = [];
+  const good: string[] = [];
+  const see = (ok: boolean, words: string, no: Check) => (ok ? good.push(words) : bad.push(no));
+  const l = addresses();
+  const add = (t: string, s: string, go: string): Check => ({ how: 'add', t, s, go, word: 'Add' });
+  const gone = l.filter((x) => ['gone', 'bad'].includes(S.chk[x.u] || ''));
+  for (const x of gone)
+    bad.push({
+      how: 'fix',
+      t: `“${x.t}” does not open`,
+      s: S.chk[x.u] === 'bad' ? 'It is on a list of harmful websites' : host1(x.u) + ' says the page is gone',
+      go: x.go,
+      word: 'Fix',
+    });
+  if (S.extra.some((b) => b.lock) && !pinOk(S.pin))
+    bad.push({
+      how: 'fix',
+      t: 'Your private part has no code',
+      s: 'Nobody could open it',
+      go: 'part:' + S.extra.find((b) => b.lock)!.k,
+      word: 'Fix',
+    });
+  see(way(), 'a way to reach you', {
+    ...add('No way to reach you', 'Add a link, a number, or let people write to you', 'social'),
+    how: 'fix',
+  });
+  see(!!S.photo, 'photo', add('No photo or logo', 'People trust a face or a sign they know', 'about'));
+  see(
+    !!S.on.length,
+    'services',
+    add('Nothing you offer yet', 'Say what people can come to you for', 'offer'),
+  );
+  see(
+    !!S.line.trim(),
+    'a line about you',
+    add('No line about your work', 'It also shows when somebody shares your link', 'about'),
+  );
+  const ok = l.filter((x) => S.chk[x.u] === 'ok').length;
+  if (ok) good.push(ok === 1 ? '1 link that opens' : ok + ' links that open');
+  return { bad, good };
+};
+
+/** The list on the publish screen. */
+export const checkList = (): string => {
+  const { bad, good } = checks();
+  const l = addresses();
+  const wait = WEB && l.some((x) => !S.chk[x.u]);
+  const unsure = l.filter((x) => S.chk[x.u] === 'unsure');
+  const row = (c: Check) =>
+    `<li class="${c.how}"><i>${svg(c.how === 'fix' ? 'M12 7v6M12 16.800h.01' : I.plus, 18, 2.8)}</i><span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></span><button data-fx="${esc(c.go)}">${c.word}</button></li>`;
+  return `<ul class="chk" aria-label="Check before you publish">${bad.slice(0, 4).map(row).join('')}${
+    good.length
+      ? `<li class="ok"><i>${svg(I.ok, 18, 3)}</i><span><b>${bad.length ? 'The rest is ready' : 'Everything is ready'}</b><small>${esc(good.join(', ').replace(/^./, (c) => c.toUpperCase()))}${wait ? '. Looking at your links…' : ''}</small></span></li>`
+      : ''
+  }</ul>${
+    unsure.length
+      ? `<p class="hint">${unsure.length === 1 ? `Canopy could not look at “${esc(unsure[0]!.t)}”. Many websites do not let programs in, so tap it yourself once.` : `Canopy could not look at ${unsure.length} of your links. Many websites do not let programs in, so tap them yourself once.`}</p>`
+      : ''
+  }`;
+};
+
+/** Asks the server whether the links still open. A link that was looked at is not looked at again. */
+export const lookLinks = async () => {
+  if (!WEB) return;
+  const l = [...new Set(addresses().map((x) => x.u))].filter((u) => u && !S.chk[u]).slice(0, 24);
+  if (!l.length) return;
+  let o: Record<string, string> = {};
+  try {
+    o = (await api('POST', '/api/check', { links: l })).links;
+  } catch {
+    /* without an answer nothing is said about them */
+  }
+  for (const u of l) S.chk[u] = o[u] || 'unsure';
+  const e = $<HTMLElement>('#chk');
+  if (e) e.innerHTML = checkList();
+};
+
+/* ---- one next step at home ---- */
+
+const KEY = 'canopy-later';
+const REST = 14 * 864e5;
+const later = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+};
+export const notNow = (k: string) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...later(), [k]: Date.now() }));
+  } catch {}
+};
+type Next = { k: string; t: string; s: string; b: string; go: string; on: boolean };
+const has = (k: BlockKind): boolean => S.extra.some((b) => b.k === k);
+const TIMED =
+  /(therap|doctor|dentist|physio|coach|tutor|teacher|hair|barber|nail|beaut|massage|tattoo|yoga|train|photograph|lawyer|consult|account|clean|vet|groom|music)/i;
+
+export const nextStep = (): Next | null => {
+  const p = S.page;
+  if (!p?.live || p.changed || p.bad?.length) return null;
+  const off = later();
+  const all: Next[] = [
+    {
+      k: 'photo',
+      t: 'Add your photo or logo',
+      s: 'So people know they found the right page.',
+      b: 'Add it',
+      go: 'about',
+      on: !S.photo,
+    },
+    {
+      k: 'offer',
+      t: 'Say what you offer',
+      s: 'Tap what you do. It takes a moment.',
+      b: 'Choose services',
+      go: 'offer',
+      on: !S.on.length,
+    },
+    {
+      k: 'price',
+      t: 'Add your prices',
+      s: 'So people know before they write. “From 40” is enough.',
+      b: 'Add prices',
+      go: 'part:price',
+      on: !priced(),
+    },
+    {
+      k: 'cal',
+      t: 'Let people book a time',
+      s: 'You choose the hours. They pick one that is free.',
+      b: 'Open the calendar',
+      go: 'cal',
+      on: !!p.cal && !p.cal.on && TIMED.test(S.job),
+    },
+    {
+      k: 'line',
+      t: 'Add a line about your work',
+      s: 'It is the first thing people read when you share your link.',
+      b: 'Write it',
+      go: 'about',
+      on: !S.line.trim(),
+    },
+    {
+      k: 'ask',
+      t: 'Answer the usual questions',
+      s: 'Then people do not have to write to ask.',
+      b: 'Add questions',
+      go: 'part:ask',
+      on: !has('ask'),
+    },
+    {
+      k: 'work',
+      t: 'Show your work',
+      s: 'Up to six photos.',
+      b: 'Add photos',
+      go: 'about',
+      on: !S.work.length && looks()[S.look] !== 'cards',
+    },
+    {
+      k: 'say',
+      t: 'Add what people say about you',
+      s: 'One real sentence from somebody you helped.',
+      b: 'Add a review',
+      go: 'part:say',
+      on: !has('say') && p.won > 0,
+    },
+    {
+      k: 'code',
+      t: 'Put your code where people are',
+      s: 'On the door, the van or the counter.',
+      b: 'Show my QR code',
+      go: 'code',
+      on: !(p.week || []).some(Boolean),
+    },
+  ];
+  return all.find((x) => x.on && Date.now() - (off[x.k] || 0) > REST) || null;
+};
+export const nextCard = (): string => {
+  const n = nextStep();
+  return n
+    ? `<section class="nx" aria-label="Next best step"><svg viewBox="0 0 120 110" aria-hidden="true"><g transform="translate(60 104)"><path transform="rotate(-38) scale(.36)" fill="#ff5c8a" d="M-7 -52C-33.6 -106 -56 -150 -56 -206A56 56 0 0 1 56 -206C56 -150 33.600 -106 7 -52A8 8 0 0 1 -7 -52Z"/><path transform="rotate(38) scale(.36)" fill="#ffb26b" d="M-7 -52C-33.6 -106 -56 -150 -56 -206A56 56 0 0 1 56 -206C56 -150 33.600 -106 7 -52A8 8 0 0 1 -7 -52Z"/><path transform="scale(.36)" fill="#fff" d="M-7 -52C-33.6 -106 -56 -150 -56 -206A56 56 0 0 1 56 -206C56 -150 33.600 -106 7 -52A8 8 0 0 1 -7 -52Z"/></g></svg><small>Next best step</small><h2>${esc(n.t)}</h2><p>${esc(n.s)}</p><div><button class="btn w" data-fx="${n.go}">${esc(n.b)}</button><button class="txt" data-nn="${n.k}">Not now</button></div></section>`
+    : '';
+};

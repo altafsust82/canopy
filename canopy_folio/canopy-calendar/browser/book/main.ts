@@ -1,16 +1,30 @@
 /* Canopy Calendar, the visitor's side: choose a visit, a day and a time, then change or cancel it from a private link. */
 import { E, Fault, ask } from '../shared/html.ts';
 import { checkCode, checkDates, drawForm, drawQueue, drawWaiting } from './form.ts';
-import { S, dayOf, find, inside, moving, root, say, top, url, type Info, type Ticket } from './state.ts';
+import { languages, said, speak, t } from '../shared/say.ts';
+import { buy, drawGive, giftPage, redrawFace } from './gift.ts';
+import {
+  S,
+  title,
+  dayOf,
+  find,
+  inside,
+  moving,
+  root,
+  say,
+  top,
+  url,
+  type Info,
+  type Ticket,
+} from './state.ts';
 import { poll } from './poll.ts';
 import { drawTicket } from './ticket.ts';
 import { drawTypes } from './types.ts';
 import { drawWhen, load } from './when.ts';
 
 const choose = async (i: number): Promise<void> => {
-  const t = S.info!.types[i]!;
   Object.assign(S, {
-    type: t,
+    type: S.info!.types[i]!,
     day: '',
     time: 0,
     staff: '',
@@ -53,7 +67,7 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
     const dates = S.dates.filter((d) => d.free).map((d) => d.start),
       o = await ask<Ticket & { key: string }>('POST', 'book', {
         ...S.form,
-        who: S.who,
+        ...{ who: S.who, lang: said },
         type: S.type!.id,
         start: dates[0] ?? S.time,
         ...(dates.length > 1 ? { starts: dates } : {}),
@@ -63,7 +77,7 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
     if (!o.key) return;
     S.key = o.key;
     if (!inside) history.replaceState(null, '', '/cal/b/' + o.key);
-    document.title = 'Your booking';
+    title(() => t('Your booking'));
     show(o, true);
   } catch (e) {
     const x = e as Fault;
@@ -87,8 +101,8 @@ const cancel = async (b: HTMLButtonElement, all: boolean): Promise<void> => {
   if (
     !confirm(
       all
-        ? 'Cancel all the dates that are still ahead?'
-        : 'Cancel this booking? The time goes back to other people.',
+        ? t('Cancel all the dates that are still ahead?')
+        : t('Cancel this booking? The time goes back to other people.'),
     )
   )
     return;
@@ -124,6 +138,31 @@ const act: Record<string, (b: HTMLButtonElement) => unknown> = {
     await drawWhen(false, '[data-day][aria-pressed=true]');
   },
   when: () => drawWhen(false).then(top),
+  give() {
+    drawGive();
+    top();
+  },
+  ungive() {
+    if (S.type) void drawWhen(false).then(top);
+    else {
+      drawTypes();
+      top();
+    }
+  },
+  buy,
+  print: () => print(),
+  async share(b) {
+    const page = location.origin + '/cal/gift/' + S.giftKey;
+    try {
+      if (navigator.share) await navigator.share({ url: page });
+      else {
+        await navigator.clipboard.writeText(page);
+        b.textContent = t('Copied');
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') say(t('Copy the address from the top of your browser.'));
+    }
+  },
   send,
   queue() {
     drawQueue();
@@ -149,9 +188,9 @@ const act: Record<string, (b: HTMLButtonElement) => unknown> = {
   async copy(b) {
     try {
       await navigator.clipboard.writeText(b.dataset.u || '');
-      (b.querySelector('span') || b).textContent = 'Copied';
+      (b.querySelector('span') || b).textContent = t('Copied');
     } catch {
-      say('Copy the address from the top of your browser.');
+      say(t('Copy the address from the top of your browser.'));
     }
   },
   async move() {
@@ -186,7 +225,6 @@ const tapDay = async (d: string) => {
     });
 };
 const booking = root && !root.dataset.poll ? root : null;
-if (root?.dataset.poll) poll();
 booking?.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button'),
     d = b?.dataset;
@@ -232,6 +270,7 @@ const keep = (e: Event) => {
   } else {
     S.form[t.name] = t.value;
     if (t.name === 'pass' && e.type === 'change') void checkCode();
+    if (t.name === 'sum' || t.name === 'to') redrawFace();
   }
   say('');
 };
@@ -239,7 +278,7 @@ booking?.addEventListener('input', keep);
 booking?.addEventListener('change', keep);
 booking?.addEventListener('submit', (e) => {
   e.preventDefault();
-  find('[data-a="send"],[data-a="wait"]')?.click();
+  find('[data-a="send"],[data-a="wait"],[data-a="buy"]')?.click();
 });
 
 const fromPage = (): Info | null => {
@@ -267,22 +306,42 @@ const prepared = async (at: number, h: URLSearchParams) => {
 };
 const start = async () => {
   try {
-    if (S.key) return drawTicket(await ask<Ticket>('GET', 'booking?t=' + S.key));
+    if (root.dataset.gift) return await giftPage(root.dataset.gift);
+    if (S.key) {
+      title(() => t('Your booking'));
+      return drawTicket(await ask<Ticket>('GET', 'booking?t=' + S.key));
+    }
     const q = new URLSearchParams({ who: S.who });
     for (const k of ['v', 'o']) if (url.get(k)) q.set(k, url.get(k)!);
     S.info = fromPage() || (await ask<Info>('GET', 'open?' + q));
+    {
+      const who = S.info.name;
+      if (!inside) title(() => t('Book with {who}', { who }));
+    }
     const w = url.get('type'),
       v = url.get('v'),
       l = S.info.types,
-      i = l.length === 1 ? 0 : v ? l.findIndex((t) => t.id === v) : w ? l.findIndex((t) => t.name === w) : -1,
+      i = l.length === 1 ? 0 : v ? l.findIndex((x) => x.id === v) : w ? l.findIndex((x) => x.name === w) : -1,
       h = new URLSearchParams(location.hash.slice(1)),
-      at = Number(h.get('at'));
+      at = Number(h.get('at')),
+      code = (h.get('code') || '').slice(0, 24);
+    if (code) {
+      S.form.pass = code;
+      history.replaceState(null, '', location.pathname + location.search);
+    }
     if (i < 0) return drawTypes();
     await choose(i);
     if (at) await prepared(at, h);
   } catch (e) {
     root.className = '';
-    root.innerHTML = `<h1 tabindex="-1">${(e as Fault).code === 404 ? 'No bookings right now' : 'Something went wrong'}</h1><p>${E((e as Error).message)}</p>`;
+    root.innerHTML = `<h1 tabindex="-1">${(e as Fault).code === 404 ? t('No bookings right now') : t('Something went wrong')}</h1><p>${E((e as Error).message)}</p>`;
   }
 };
-if (booking) void start();
+if (root)
+  void speak().then(() => {
+    languages(() => {
+      if (S.name) document.title = S.name();
+      return S.draw();
+    });
+    return booking ? start() : poll();
+  });
