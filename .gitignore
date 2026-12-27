@@ -5,6 +5,7 @@
 !/canopy_folio/
 /canopy_folio/*
 !/canopy_folio/canopy-v2-app/
+!/canopy_folio/canopy-calendar/
 !/canopy_folio/brand/
 !/canopy_folio/Start-Canopy.cmd
 !/canopy_folio/Start-Canopy-Phone.cmd

@@ -36,6 +36,10 @@ While the Google app is in "testing", only people you add as test users can sign
 - Publishing also saves a picture that WhatsApp, iMessage and others show with the link. They can only fetch it once the site is online.
 - No alerts go out for new messages or unpublished drafts yet: that needs an email sender.
 
+## Booking
+
+Booking comes from Canopy Calendar, a product of its own in `../canopy-calendar`. Owners turn it on under Calendar on their home screen; their booking page is `/name/book`. Its data is in the same `canopy.db`, in tables that start with `cal_`. Remove the folder and Canopy runs without booking.
+
 ## Forgotten password
 
 There is no email sender yet, so nobody can reset a password by themselves. You can do it on this computer:

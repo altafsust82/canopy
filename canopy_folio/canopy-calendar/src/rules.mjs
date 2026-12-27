@@ -1,0 +1,13 @@
+// Opening hours, kinds of visit and limits: the defaults, and the only shapes that are ever stored.
+import {zone,isDate,mins,addDays} from './time.mjs';import {randomBytes} from 'node:crypto';
+export const PLACES=['here','yours','phone','online'];
+export const start=(o={})=>({on:false,ask:false,tz:zone(o.tz)?o.tz:'UTC',hours:{0:[],1:[['09:00','17:00']],2:[['09:00','17:00']],3:[['09:00','17:00']],4:[['09:00','17:00']],5:[['09:00','17:00']],6:[]},types:(o.types?.length?o.types:[{name:'Appointment'}]).slice(0,8).map(t=>({id:key(),name:text(t.name,60)||'Appointment',mins:t.mins||60,place:PLACES.includes(t.place)?t.place:'here'})),where:'',notice:12,ahead:60,gap:0,off:[]});
+const key=()=>randomBytes(6).toString('hex');
+export const text=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().slice(0,n):'';
+const num=(v,a,b,d)=>Number.isInteger(v)&&v>=a&&v<=b?v:d;
+/* returns {rules} or {error} with a sentence for a person */
+export const clean=(d,old)=>{if(!d||typeof d!=='object')return{error:'Those settings could not be read.'};const hours={};
+  for(let i=0;i<7;i++){const l=Array.isArray(d.hours?.[i])?d.hours[i].slice(0,4):[],r=[];for(const x of l){const a=mins(x?.[0]),b=mins(x?.[1]==='00:00'?'24:00':x?.[1]);if(a<0||b<0)return{error:'Fill in both times.',day:i};if(b<=a)return{error:'The end time must be after the start time.',day:i};r.push([a,b])}r.sort((a,b)=>a[0]-b[0]);for(let k=1;k<r.length;k++)if(r[k][0]<r[k-1][1])return{error:'Two times on the same day overlap.',day:i};const f=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');hours[i]=r.map(x=>x.map(f))}
+  const types=(Array.isArray(d.types)?d.types:[]).slice(0,12).map(t=>({id:/^[0-9a-f]{12}$/.test(t?.id)?t.id:key(),name:text(t?.name,60),mins:num(t?.mins,5,720,0),place:PLACES.includes(t?.place)?t.place:'here'}));if(types.some(t=>!t.name))return{error:'Give every visit a name.'};if(types.some(t=>!t.mins))return{error:'A visit can last from 5 minutes to 12 hours.'};if(!types.length)return{error:'Add at least one kind of visit.'};
+  const off=(Array.isArray(d.off)?d.off:[]).slice(0,60).filter(o=>isDate(o?.from)&&isDate(o?.to)).map(o=>o.from<=o.to?{from:o.from,to:o.to}:{from:o.to,to:o.from}).filter(o=>o.to>=addDays(new Date().toISOString().slice(0,10),-2)).sort((a,b)=>a.from<b.from?-1:1);
+  return{rules:{on:d.on===true,ask:d.ask===true,tz:zone(d.tz)?d.tz:old.tz,hours,types:types.filter((t,i)=>types.findIndex(x=>x.id===t.id)===i),where:text(d.where,160),notice:num(d.notice,0,336,old.notice),ahead:num(d.ahead,1,365,old.ahead),gap:num(d.gap,0,240,old.gap),off}}};

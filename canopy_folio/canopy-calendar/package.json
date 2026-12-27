@@ -1,0 +1,10 @@
+{
+  "name": "canopy-calendar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Online booking: opening hours, free times, bookings, calendar files. Runs alone or inside another app.",
+  "main": "src/calendar.mjs",
+  "scripts": { "start": "node server.mjs", "test": "node test/run.mjs" },
+  "engines": { "node": ">=24" }
+}
