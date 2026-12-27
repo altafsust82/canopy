@@ -9,8 +9,12 @@ A page for your work in seconds: say what you do, add where people can find you,
 - Knows 240 jobs and shows a finished page for each.
 - One box for social links, website, email, phone and city. Private details stay private.
 - Publishing with accounts, an @name, and a page that is also readable as data for AI assistants.
+- Brings a page over from Linktree, Carrd and similar sites.
+- Own links in any order, one highlighted, with a choice of colours and lettering.
+- Visitor counts without tracking.
+- AI assistants can read a page and prepare a message or booking. A person always confirms.
+- Everything can be downloaded in one ZIP.
 - Messages from visitors, work photos, following, a QR code and a link preview picture.
-
 - Booking: visitors pick a free time. This is [Canopy Calendar](canopy_folio/canopy-calendar/), which also runs on its own.
 
 ## Run it

@@ -19,6 +19,7 @@ While the Google app is in "testing", only people you add as test users can sign
 
 - `storage/canopy.db`: people, pages, photos, messages and follows. Back this folder up and never share it.
 - `server/server.mjs`: addresses and rules. `auth.mjs`: passwords and sessions. `oidc.mjs`: Google and Microsoft. `render.mjs`: draws published pages. `store.mjs`: the database.
+- `import.mjs`: reads a page someone brings over. `agent.mjs`: what AI assistants may do. `export.mjs`: the download of everything. `pages.mjs`: the pages at `/switch`, `/privacy` and `/new`.
 - `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first.
 - `rules.js`: what a page may show. The app and the server share it.
 
@@ -27,6 +28,8 @@ While the Google app is in "testing", only people you add as test users can sign
 - `/name` (or `/@name`): a published page. `/name.json`: the same page as data. The @name and the link are the same word.
 - `/directory` and `/directory.json?q=plumber+leeds`: people who chose to be listed.
 - `/sitemap.xml`, `/robots.txt`, `/llms.txt`
+- `/name/mcp`: the page's address for AI assistants (MCP). `/name/llms.txt` and `/name/canopy.json`: the same page as plain text and as a list of what an assistant can do.
+- `/switch`: how to bring a page over. `/privacy`: what is kept. `/new`: what changed.
 
 ## Messages, following and codes
 
@@ -35,6 +38,22 @@ While the Google app is in "testing", only people you add as test users can sign
 - Each page has a QR code in four colours. A code holds the address it was made on, so make a new one after moving to a real domain.
 - Publishing also saves a picture that WhatsApp, iMessage and others show with the link. They can only fetch it once the site is online.
 - No alerts go out for new messages or unpublished drafts yet: that needs an email sender.
+
+## Bringing a page over
+
+People paste the address of their Linktree, Carrd, Bento, Buffer or own page. Canopy reads its public name, photo, line and links, and the person ticks what to keep. The server only opens public web addresses, checks every redirect, and stops at a size and time limit. Some sites refuse to be read; the person then adds links by hand. `CANOPY_IMPORT_TEST` lets the tests read one local address: never set it on a real server.
+
+## Visitors
+
+Counts of visits, taps and where people came from, per day. No cookies, no addresses and nothing about who visited are stored. Browsers that ask not to be counted are not counted, and nor are owners on their own page.
+
+## AI assistants
+
+An assistant can read a published page, see free times, and prepare a message or booking. It cannot send or book: the visitor opens the prepared link and confirms. Owners can switch this off, or ask AI companies not to train on their page, under AI assistants on the home screen.
+
+## Reports
+
+"Report this page" at the foot of each page saves to the `reports` table. There is no screen for reading them yet, and no alert.
 
 ## Booking
 
@@ -50,7 +69,7 @@ There is no email sender yet, so nobody can reset a password by themselves. You 
 
 - A host, a domain and HTTPS. Set `CANOPY_URL`, `HOST=0.0.0.0` and, behind a proxy, `CANOPY_PROXY=1`.
 - An email sender, to check addresses, reset passwords, announce new messages and remind people of unpublished drafts.
-- A privacy page, terms, and a way to report a bad page.
+- Terms, a legal check of the privacy page, and someone who reads the reports.
 - Regular backups of `storage/`.
 
 ## Try it on a phone
