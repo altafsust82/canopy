@@ -33,7 +33,7 @@ const stamp=t=>t.replace(/((?:src|href|data-designs)=")(\/?)((?:build\/)?[\w-]+\
 /* a picture has one address. A browser that can read the smaller format gets that one. */
 const asset=(q,r,p,v)=>{const pic=p.endsWith('.webp'),c=pic&&/image\/avif/.test(q.headers.accept||'')&&load(p.slice(0,-4)+'avif')||load(p);if(!c)return false;const vary=pic?{vary:'Accept'}:{};const tag=`"${c.tag}"`,keep=v===c.tag?'public, max-age=31536000, immutable':/\.(webp|woff2)$/.test(p)?'public, max-age=2592000':'no-cache';
   if(q.headers['if-none-match']===tag){r.writeHead(304,{...HEAD,...vary,etag:tag,'cache-control':keep});r.end()}else send(q,r,200,c.type,c.b,{...vary,etag:tag,...(c.z?{z:c.z,br:c.br}:{}),'cache-control':keep});return true};
-for(const f of['app.js','app.css','page.js','drawn.js','worlds.js','styles.js','build/shared.js','public.css','public.js','build/data.js','build/profiles.js','build/designs.js','build/fonts.css','build/page.css'])load('/'+f);
+for(const f of['app.js','app.css','page.js','worlds.js','styles.js','build/shared.js','public.css','public.js','build/data.js','build/profiles.js','build/designs.js','build/fonts.css','build/page.css'])load('/'+f);
 /* the app starts with the answer to "who is here" already inside, so nobody waits for a second trip */
 const start=(q,r)=>{const u=ses.who(q);return send(q,r,200,TYPE['.html'],load('/index.html').b.toString().replace('<div id="app">',`<script type="application/json" id="who">${JSON.stringify({...state(u),calv:calV?.()}).replace(/</g,'\\u003c')}</script><div id="app">`),{'cache-control':'no-store'})};
 /* limits count one home or phone as one visitor: an IPv6 line owns a whole block of addresses, so only its first half is used */

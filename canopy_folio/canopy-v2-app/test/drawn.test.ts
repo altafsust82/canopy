@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { css, DARK, draw, IDS, V } from '../src/drawn/index.ts';
+import type { Helpers, Page, Row } from '../src/drawn/types.ts';
+
+const E = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const row = (cls: string) => (o: Row) => `<p class="${cls}">${o.i ?? ''}${E(o.t)}</p>`;
+const bare: Page = {
+  E,
+  T: (url, html, cls = '') => `<a class="${cls}" href="${E(url)}">${html}</a>`,
+  I: { GO: '', UP: '' },
+  me: { live: true },
+  n: 'Ines',
+  kind: 'person',
+  p: { c: 'Ask me' },
+  face: '',
+  work: [],
+  star: [],
+  sv: [],
+  acc: [],
+  ask: null,
+  brief: true,
+  jb: '',
+  un: '',
+  pl: '',
+  ln: '',
+  dl: '',
+  icons: '',
+  tag: 'h1',
+  lines: (text) => ({ l: [text], s: 40 }),
+  px: (s) => `font-size:${s}px`,
+  real: true,
+  opt: {},
+};
+const helpers = (c: Page): Helpers => ({
+  img: (src, cls) => `<div class="${cls}"><img src="${E(src)}"></div>`,
+  nm: () => `<h1>${E(c.n)}</h1>`,
+  row,
+  serv: row,
+  saved: () => '',
+  gal: (photos) => photos.map((s) => `<img src="${E(s)}">`).join(''),
+  acts: '',
+  bd: '',
+  ex: '',
+  book: null,
+});
+const page = (id: (typeof IDS)[number], over: Partial<Page> = {}) => {
+  const c = { ...bare, ...over };
+  return draw(id, c, helpers(c));
+};
+/* every tag that opens also closes */
+const balanced = (html: string) => {
+  const open: string[] = [];
+  for (const [, end, name, self] of html.matchAll(/<(\/?)([a-z][a-z0-9]*)(?:"[^"]*"|[^">])*?(\/?)>/gi)) {
+    if (self || name === 'img') continue;
+    if (!end) open.push(name!);
+    else if (open.pop() !== name) return false;
+  }
+  return !open.length;
+};
+const services: Row[] = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'].map((t) => ({
+  t,
+  u: '#message',
+}));
+const photos = ['/p/1.jpg', '/p/2.jpg', '/p/3.jpg'];
+
+for (const id of IDS) {
+  test(`${id}: complete with only a name, and with everything`, () => {
+    for (const over of [{}, { work: photos }, { face: '/p/me.jpg' }, { n: '李小龙' }, { n: '🌿' }]) {
+      for (let many = 0; many <= services.length; many++) {
+        const sv = services.slice(0, many);
+        const html = page(id, { ...over, sv, brief: !many });
+        assert.ok(html.toLowerCase().includes((over.n ?? 'Ines').toLowerCase()), 'the name is there');
+        assert.ok(!/undefined|NaN|\[object/.test(html), 'nothing is missing');
+        assert.ok(balanced(html), 'every tag is closed');
+        for (const o of sv) assert.equal(html.split(`${o.t}</p>`).length, 2, `${o.t} is there once`);
+        for (const src of over.work ?? []) assert.ok(html.includes(src), src);
+      }
+    }
+  });
+
+  test(`${id}: a name cannot add code to the page`, () => {
+    const html = page(id, { n: '<img src=x onerror=alert(1)>', face: '"><script>', work: ['"><script>'] });
+    assert.ok(!/<script|<img src=x/i.test(html));
+  });
+
+  test(`${id}: has colours for light and dark, and its own rules`, () => {
+    const hex = () => '#123456';
+    for (const tone of ['', 'teal']) {
+      const both = V[id]({ hex }, { h: 1 }, { tone });
+      assert.equal(both.length, 2);
+      for (const one of both)
+        assert.ok(one.every((x) => typeof x === 'string' && x && !x.includes('undefined')));
+    }
+    assert.ok(id in DARK);
+    assert.ok(css(id, 'BASE').startsWith('BASE') && !css(id, '').includes('undefined'));
+  });
+}

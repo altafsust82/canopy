@@ -5,7 +5,7 @@ const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'),P=f=>pat
 const order=[...Array.from({length:24},(_,i)=>`d${i+1}.js`),'icons.js','links.js','social.js','fv.js','near.js','front.js','kit.js','run.js'];
 const kit=R('kit.js').split('\n'),at=s=>{const i=kit.findIndex(l=>l.startsWith(s));if(i<0)throw Error('kit.js has no '+s);return i},soc=R('icons.js').split('\n').find(l=>l.startsWith('const SOC='));
 /* The older designs that are still offered. The other sources stay in profiles/, so any of them can come back by adding its name here.
-   Ten that were drawn again are full styles in drawn.js. PER: what a kind of work gets when its own designs are not on the list. */
+   Ten that were drawn again are full styles in src/drawn/. PER: what a kind of work gets when its own designs are not on the list. */
 const KEEP=['two-tabs','small-site','ledger-lines','painted-sign','cut-steel','pipe-run','panel-grid','block-bento','home-screen','pop-up-book','film-strip','terminal','black-varnish','veg-crate'];
 const PER=[['cut-steel','pipe-run','panel-grid'],['veg-crate','painted-sign','small-site'],['painted-sign','small-site','block-bento'],['ledger-lines','small-site','home-screen'],['block-bento','film-strip','home-screen'],['pop-up-book','ledger-lines','small-site'],['two-tabs','ledger-lines','small-site'],['film-strip','block-bento','terminal'],['film-strip','block-bento','black-varnish'],['veg-crate','painted-sign','black-varnish'],['painted-sign','block-bento','veg-crate'],['pop-up-book','block-bento','film-strip'],['black-varnish','film-strip','block-bento']];
 const parses=t=>{try{new Function(t);return true}catch{return false}},found=new Set();

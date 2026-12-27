@@ -23,7 +23,7 @@ While the Google app is in "testing", only people you add as test users can sign
 - `server/server.mjs`: addresses and rules. `auth.mjs`: passwords and sessions. `oidc.mjs`: Google and Microsoft. `render.mjs`: draws published pages. `store.mjs`: the database.
 - `import.mjs`: reads a page someone brings over. `agent.mjs`: what AI assistants may do. `export.mjs`: the download of everything. `unsafe.mjs`: the list of harmful websites. `pages.mjs`: the pages at `/switch`, `/privacy` and `/new`.
 - `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first. `worlds.js` draws Linen, Menu, Cubist and Clinic, and holds light and dark, corners, spacing, badges, projects and timelines for all of them.
-- `drawn.js` draws ten more full styles, such as Leafy gate, String lights and Coffee counter. With the photo page, the seven styles above and 14 older looks, that makes 32. It also draws the two swipe styles, `cards` (Full bleed) and `deck`, so 34 in all.
+- `src/drawn/` draws ten more full styles, such as Leafy gate, String lights and Coffee counter. With the photo page, the seven styles above and 14 older looks, that makes 32. It also draws the two swipe styles, `cards` (Full bleed) and `deck`, so 34 in all.
 - `rules.js`: what a page may show. The app and the server share it.
 
 ## Addresses
