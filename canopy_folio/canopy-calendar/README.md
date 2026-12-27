@@ -1,6 +1,6 @@
 # Canopy Calendar
 
-Online booking in one small folder. It runs on its own, or inside another product. It needs Node 24 or newer and nothing else.
+Online booking in one small folder. It runs on its own, or inside another product. It needs Node 24 or newer and nothing else. It is written in TypeScript, which Node reads directly.
 
 ## On its own
 
@@ -14,7 +14,7 @@ Settings: `PORT`, `HOST`, `CALENDAR_URL` (the public address, with https) and `C
 ## Inside another product
 
 ```js
-import { calendar } from './canopy-calendar/src/calendar.mjs';
+import { calendar } from './canopy-calendar/src/calendar.ts';
 
 const cal = calendar({
   db,                       // a node:sqlite database. All tables start with cal_
@@ -24,22 +24,42 @@ const cal = calendar({
 // give it every request under /cal/ and /api/cal/
 const out = await cal.handle({ method, path, query, body, owner, ip, base });
 
-cal.page(person);   // the booking page, to serve at any address you like
+cal.page(person, query);  // the booking page, to serve at any address you like
 cal.about(owner);   // { on, types, next, news } for menus and badges
 cal.remove(owner);  // delete everything about somebody
 ```
 
-`owner` is your own id for the signed-in person, or undefined. **Your product must check the sign-in and that requests come from your own site** (the `Origin` header) before calling `handle`; `server.mjs` shows how.
+`owner` is your own id for the signed-in person, or undefined. **Your product must check the sign-in and that requests come from your own site** (the `Origin` header) before calling `handle`; `server.ts` shows how.
 
-The owner's screens: load `/cal/web/calendar.css` and `/cal/web/desk.js`, then `CanopyDesk(element, { types, changed })`. Colours are the `--cc-` values in `calendar.css`.
+Pass the address’s query on to `page`: `v` opens a hidden visit, `o` is a one-time link, `embed` is for showing the page inside another website. When a reply says `frame: true`, allow framing for that reply only.
 
-Canopy uses it exactly this way, in `canopy-v2-app/server/server.mjs`. Without this folder Canopy still runs, only without booking.
+The owner's screens: load `/cal/web/calendar.css` and `/cal/web/desk.js`, then `CanopyDesk(element, { types, link, changed })`. Colours are the `--cc-` values in `calendar.css`.
 
-## What is where
+Canopy uses it exactly this way, in `canopy-v2-app/server/calendar.ts`. Without this folder Canopy still runs, only without booking.
 
-- `src/slots.mjs` : works out the free times. No storage, no clock of its own, easy to test.
-- `src/time.mjs` : time zones and clock changes. `src/rules.mjs` : hours, visits and limits. `src/ics.mjs` : calendar files. `src/away.mjs` and `src/get.mjs` : reading other calendars. `src/room.mjs` : the video room.
-- `src/calendar.mjs` : bookings and addresses. `web/` : what people see. `test/run.mjs` : `node test/run.mjs` and `node test/links.mjs`
+## What it does
+
+- **Visits**: length, price, description, own gap, video or place, hidden visits with their own link, extras, your own questions, who gives it.
+- **Classes**: several people per time, with the places left shown.
+- **Repeats**: every 1, 2 or 4 weeks, up to 12 times. The visitor checks the dates first.
+- **Rules**: hours, days off, other hours on one date, notice, how far ahead, most per day or week, most per visitor, start step, a policy to accept, a thank-you text and link.
+- **Team**: everyone has their own hours and days off. “Anyone” gives the booking to the free person with the least to do.
+- **Full?** People join a waiting list, and see the first free time.
+- **Passes** with a code, and links that work for one booking.
+- **Desk**: week view, add, move, block time, came or missed, a reminder text to send from your own phone, clients with notes and history, numbers, a spreadsheet.
+
+## Working on it
+
+    npm install
+    npm run check     types, tests and build together
+    npm run build     after a change in browser/
+
+The built files in `web/` are kept in the repository, so running it needs no install.
+
+- `src/slots.ts` : works out the free times. No storage, no clock of its own, easy to test.
+- `src/calendar.ts` : the one door in. `visitor.ts` and `owner.ts` answer the two sides. `core.ts` and `db.ts` : what is shared and stored.
+- `src/time.ts` : time zones and clock changes. `rules.ts` : hours, visits and limits. `numbers.ts` : the numbers. `ics.ts` : calendar files. `away.ts` and `get.ts` : reading other calendars. `room.ts` : the video room.
+- `browser/` : what people see. `test/` : the tests.
 
 ## Other calendars
 
@@ -58,5 +78,6 @@ Each video booking gets a private room, open from 15 minutes before. Picture and
 
 ## Not there yet
 
-- Emails: confirmations, reminders and "somebody booked" need an email sender.
-- Group classes (more than one person per time), payments, several staff.
+- Automatic emails or texts: confirmations, reminders and "somebody booked" need a sender. Until then the desk writes the reminder and you send it from your own phone.
+- Card payments, deposits and coupons. Prices and passes are shown and counted, not charged.
+- Own sign-ins for staff, rooms and equipment, meeting polls, webhooks, other languages.

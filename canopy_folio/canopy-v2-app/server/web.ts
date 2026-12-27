@@ -49,6 +49,16 @@ export const HEAD: Heads = {
     : {}),
 };
 
+/* the booking page alone may be shown inside other websites, when it is asked for that way */
+export const FRAMED = {
+  'x-frame-options': null,
+  'cross-origin-resource-policy': 'cross-origin',
+  'content-security-policy': String(HEAD['content-security-policy']).replace(
+    "frame-ancestors 'self'",
+    'frame-ancestors *',
+  ),
+};
+
 export const TYPE = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -94,15 +104,17 @@ export const send = (
       e = 'gzip';
     }
   }
-  r.writeHead(code, {
+  const all = {
     ...HEAD,
     'content-type': type,
     'cache-control': 'no-cache',
     ...(e ? { 'content-encoding': e } : {}),
     vary: 'Accept-Encoding',
     'content-length': out.length,
-    ...(x as Heads),
-  });
+    ...x,
+  };
+  /* null takes one of the usual headers away */
+  r.writeHead(code, Object.fromEntries(Object.entries(all).filter((y) => y[1] != null)) as Heads);
   r.end(q.method === 'HEAD' ? undefined : out);
 };
 

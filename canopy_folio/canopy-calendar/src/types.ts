@@ -1,0 +1,183 @@
+/* The shapes everything here shares. */
+
+/** A stretch of a day, "09:00" to "17:00". A day can end at "24:00". */
+export type Span = [from: string, to: string];
+/** Opening hours for each weekday, 0 is Sunday. */
+export type Week = Record<string, Span[]>;
+export type Off = { from: string; to: string };
+export type Place = 'here' | 'yours' | 'phone' | 'online';
+
+/** Something the owner wants to know before a visit. */
+export type Question = {
+  id: string;
+  ask: string;
+  kind: 'text' | 'choice' | 'tick';
+  must: boolean;
+  options: string[];
+};
+/** Something added to a visit: more minutes, more money, or both. */
+export type Extra = { id: string; name: string; mins: number; price: number };
+
+export type Visit = {
+  id: string;
+  name: string;
+  mins: number;
+  place: Place;
+  about: string;
+  /** Shown, never charged. 0 shows nothing. */
+  price: number;
+  /** How many people fit in one time. 1 is a normal visit, more is a class. */
+  seats: number;
+  /** Free minutes around this visit. null uses the gap of the whole calendar. */
+  gap: number | null;
+  hidden: boolean;
+  repeat: boolean;
+  asks: Question[];
+  extras: Extra[];
+  /** Who does this visit. Empty means everybody. */
+  staff: string[];
+};
+
+/** Somebody in the team. No hours of their own means the hours of the calendar. */
+export type Person = { id: string; name: string; hours: Week | null; off: Off[] };
+
+export type Rules = {
+  on: boolean;
+  ask: boolean;
+  tz: string;
+  hours: Week;
+  types: Visit[];
+  where: string;
+  video: boolean;
+  /** Hours before a visit that booking stops. */
+  notice: number;
+  /** Days ahead that can be booked. */
+  ahead: number;
+  gap: number;
+  off: Off[];
+  /** Other hours on one date. */
+  special: { date: string; spans: Span[] }[];
+  /** Most visits in a day and in a week, for each person in the team. 0 is no limit. */
+  dayMax: number;
+  weekMax: number;
+  /** Minutes between start times. 0 chooses by the length of the visit. */
+  every: number;
+  /** Most visits one visitor can have ahead of them. 0 is no limit. */
+  each: number;
+  /** Hours before a visit that a visitor can no longer change it. */
+  late: number;
+  policy: string;
+  thanks: string;
+  link: string;
+  wait: boolean;
+  money: string;
+  staff: Person[];
+};
+
+/** Something in the calendar that takes time. */
+export type Taken = {
+  start: number;
+  end: number;
+  staff?: string;
+  type?: string;
+  n?: number;
+  gap?: number;
+};
+
+/** One row of cal_bookings. A block has no kind. */
+export type Booking = {
+  id: string;
+  cal: string;
+  secret: string;
+  start: number;
+  end: number;
+  type: string;
+  kind: string;
+  place: Place;
+  name: string;
+  reply: string;
+  addr: string;
+  note: string;
+  status: 'ok' | 'ask' | 'off';
+  at: number;
+  seen: number;
+  paid: number;
+  room: string;
+  staff: string;
+  n: number;
+  price: number;
+  more: string;
+  series: string;
+  mark: '' | 'came' | 'missed';
+  pass: string;
+  person: string;
+  told: number;
+};
+/** What a visitor told or added, kept as text so it stays true when the questions change. */
+export type More = { answers: [string, string][]; extras: string[] };
+
+export type CalendarRow = {
+  id: string;
+  owner: string;
+  name: string;
+  rules: string;
+  feed: string;
+  created: number;
+};
+
+/** Whose calendar it is, told by the product this runs in. */
+export type Owner = {
+  owner?: string;
+  slug: string;
+  name: string;
+  about?: string;
+  photo?: string;
+  colour?: string;
+  glow?: [string, string];
+  home?: string;
+  like?: string;
+  back?: string;
+};
+export type Ice = { urls: string; username?: string; credential?: string };
+
+export type Request = {
+  method: string;
+  path: string;
+  query?: Record<string, string | undefined>;
+  body?: unknown;
+  owner?: string;
+  ip?: string;
+  base?: string;
+  name?: string;
+};
+export type Reply = {
+  status: number;
+  json?: unknown;
+  type?: string;
+  text?: string;
+  file?: Buffer;
+  head?: Record<string, string>;
+  /** This page may be shown inside other websites. */
+  frame?: boolean;
+};
+/** What each address of the API receives. */
+export type Ask = {
+  query: Record<string, string | undefined>;
+  body: Record<string, unknown>;
+  owner: string;
+  ip: string;
+  name: string;
+  base: string;
+};
+export type Api = Record<string, (a: Ask) => unknown>;
+
+/** A refusal with a sentence for the person. "at" names the field it is about. */
+export class No extends Error {
+  status: number;
+  at: string | number | undefined;
+  constructor(status: number, say: string, at?: string | number) {
+    super(say);
+    this.status = status;
+    this.at = at;
+  }
+}

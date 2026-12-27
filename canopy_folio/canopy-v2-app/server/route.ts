@@ -23,6 +23,7 @@ import {
   at,
   body,
   code,
+  FRAMED,
   go,
   ip,
   json,
@@ -274,17 +275,27 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       [
         'bookings.csv',
         csv(
-          ['Start', 'End', 'Visit', 'Where', 'Name', 'Contact', 'Address', 'Note', 'Status', 'Brought in'],
+          [
+            ...['Start', 'End', 'Visit', 'Extras', 'With', 'People', 'Where', 'Name', 'Contact', 'Address'],
+            ...['Answers', 'Note', 'Your note', 'Status', 'Came', 'Price', 'Brought in'],
+          ],
           (cal?.list(w.id) || []).map((b) => [
             when(b.start),
             when(b.end),
             b.kind || 'Blocked',
+            b.extras,
+            b.staff,
+            b.kind ? b.people : '',
             b.place,
             b.name,
             b.reply,
             b.addr,
+            b.answers,
             b.note,
+            b.client,
             { ok: 'Confirmed', ask: 'Waiting for your answer', off: 'Cancelled' }[b.status],
+            { came: 'Yes', missed: 'No', '': '' }[b.came],
+            b.price || '',
             b.paid || '',
           ]),
         ),
@@ -306,7 +317,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         throw new No(415, 'Send JSON.');
       }
       try {
-        b = JSON.parse((await body(q, 4e4)).toString());
+        b = JSON.parse((await body(q, p === '/api/cal/rules' ? 2e5 : 4e4)).toString());
       } catch (e) {
         throw e instanceof No ? e : new No(400, 'That could not be read.');
       }
@@ -580,7 +591,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       return go(r, '/' + slug);
     }
     const l: Public = JSON.parse(x.live);
-    const o = cal.page({
+    const of = {
       slug,
       name: l.name,
       about: R.at(l),
@@ -590,8 +601,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       home: '/',
       like: '/?like=' + slug,
       back: '/' + slug,
-    });
-    return send(q, r, o.status, o.type!, o.text!, o.head);
+    };
+    const o = cal.page(of, Object.fromEntries(u.searchParams));
+    return send(q, r, o.status, o.type!, o.text!, { ...o.head, ...(o.frame ? FRAMED : {}) });
   }
   const g = p.match(/^\/(@?[\w-]{3,40})(\.json)?\/?$/);
   if (g) {

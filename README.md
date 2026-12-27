@@ -18,7 +18,7 @@ A page for your work in seconds: say what you do, add where people can find you,
 - Messages from visitors, work photos, following, a QR code and a link preview picture.
 - 34 page looks, two of them made of cards people swipe through, each with light, dark and automatic.
 - Other calendars block busy times, and video bookings get a private room.
-- Booking: visitors pick a free time. This is [Canopy Calendar](canopy_folio/canopy-calendar/), which also runs on its own.
+- Booking: visitors pick a free time, with classes, repeat visits, extras, a team and a waiting list. This is [Canopy Calendar](canopy_folio/canopy-calendar/), which also runs on its own.
 
 ## Run it
 

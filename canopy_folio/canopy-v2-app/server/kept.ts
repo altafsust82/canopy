@@ -115,7 +115,10 @@ export const forAgent = (x: LiveRow): agent.Known => {
     url,
     json: R.json(l, { base: at(), url, at: x.live_at, un: x.slug, sure: sureOf(x.user, l), ...k }),
     book: v ? url + '/book' : '',
-    types: v?.types || [],
+    types: (v?.types || []).map((t) => ({
+      ...{ id: t.id, name: t.name, mins: t.mins, about: t.about },
+      price: t.price ? t.price + ' ' + v!.money : '',
+    })),
     tz: v?.tz || '',
     times: v?.times,
   };

@@ -37,6 +37,7 @@ export const desk = async () => {
       types: S.on,
       link: S.page!.url + '/book',
       cash: money,
+      money: Rules.moneyOf(S.page!.draft.cc || S.cc),
       amount: Rules.amount,
       changed: () =>
         api('GET', '/api/me')

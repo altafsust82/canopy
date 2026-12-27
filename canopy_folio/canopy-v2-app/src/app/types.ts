@@ -305,6 +305,8 @@ export type Desk = (
     types: string[];
     link: string;
     cash: (n: number) => string;
+    /** The money new prices start in, "GBP". */
+    money: string;
     amount: (typed: unknown) => number;
     changed: () => void;
   },

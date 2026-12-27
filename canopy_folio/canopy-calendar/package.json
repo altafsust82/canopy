@@ -1,10 +1,23 @@
 {
   "name": "canopy-calendar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Online booking: opening hours, free times, bookings, calendar files. Runs alone or inside another app.",
-  "main": "src/calendar.mjs",
-  "scripts": { "start": "node server.mjs", "test": "node test/run.mjs" },
-  "engines": { "node": ">=24" }
+  "description": "Online booking: opening hours, free times, bookings, team, classes and calendar files. Runs alone or inside another app.",
+  "main": "src/calendar.ts",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "vite build --mode book && vite build --mode desk && vite build --mode room",
+    "types": "tsc",
+    "format": "prettier --write src browser test server.ts",
+    "test": "node --test test/*.test.ts",
+    "check": "npm run types && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
 }

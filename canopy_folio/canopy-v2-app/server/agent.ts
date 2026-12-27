@@ -7,7 +7,7 @@ type Answer = {
   structuredContent?: object;
   isError?: boolean;
 };
-type Visit = { id: string; name: string; mins: number };
+type Visit = { id: string; name: string; mins: number; about: string; price: string };
 /** One page, as an assistant may know it. */
 export type Known = {
   url: string;
@@ -196,7 +196,10 @@ export const call = async (p: Known, name: string, a: any = {}): Promise<Answer 
         ? {
             booking: p.book,
             time_zone: p.tz,
-            visits: p.types.map((t) => ({ name: t.name, minutes: t.mins })),
+            visits: p.types.map((t) => ({
+              ...{ name: t.name, minutes: t.mins, about: t.about || undefined },
+              price: t.price || undefined,
+            })),
           }
         : null,
     };
@@ -224,6 +227,7 @@ export const call = async (p: Known, name: string, a: any = {}): Promise<Answer 
     return TEXT({
       visit: t.name,
       minutes: t.mins,
+      price: t.price || undefined,
       time_zone: p.tz,
       free: l.times.slice(0, 60).map((x) => ({ start: new Date(x).toISOString(), local: f.format(x) })),
       more: l.times.length > 60 || undefined,

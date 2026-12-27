@@ -1,0 +1,114 @@
+/* What can be booked: a short form while starting, and a full page for each visit later. */
+import type { Visit } from '../../src/types.ts';
+import { E, icon } from '../shared/html.ts';
+import { PLACE, area, len, line, newId, opts, pick, toggle, withOwn, type Desk } from './state.ts';
+
+const LEN = [15, 20, 30, 45, 60, 90, 120, 180, 240];
+const lengths = (m: number) =>
+  withOwn(
+    LEN.map((x) => [x, len(x)]),
+    m,
+    len,
+  );
+export const newVisit = (place: Visit['place']): Visit => ({
+  ...{ id: newId(), name: '', mins: 60, place, about: '', price: 0, seats: 1, gap: null },
+  ...{ hidden: false, repeat: false, asks: [], extras: [], staff: [] },
+});
+
+/** Where people come to, or how they meet. Asked only when a visit needs it. */
+const meet = (K: Desk): string => {
+  const { R } = K.S,
+    here = R.types.some((t) => t.place === 'here'),
+    online = R.types.some((t) => t.place === 'online'),
+    own = online && !R.video;
+  return `${online ? toggle('video', 'Make a video room for online visits', 'Each booking gets its own private link. Nothing to install.', R.video, 'data-draw') : ''}${here || own ? `${line('where', here ? (own ? 'Your address, or the meeting link' : 'Your address') : 'Your own meeting link', R.where, 'maxlength="160"')}<p class="cd-h">Only shown after somebody books.</p>` : ''}`;
+};
+
+export const kinds = (K: Desk): string => {
+  const { R } = K.S;
+  return `<div class="cd-ks">${R.types
+    .map(
+      (t, i) =>
+        `<div class="cd-k"><label><span>Name</span><input data-r="types.${i}.name" maxlength="60" value="${E(t.name)}"></label>${R.types.length > 1 ? `<button data-cut="types.${i}" aria-label="Remove ${E(t.name)}">${icon.x}</button>` : ''}<label><span>Takes</span><select data-r="types.${i}.mins" data-as="n">${opts(lengths(t.mins), t.mins)}</select></label><label><span>Where</span><select data-r="types.${i}.place" data-draw>${opts(Object.entries(PLACE), t.place)}</select></label></div>`,
+    )
+    .join(
+      '',
+    )}</div>${R.types.length < 12 ? `<button class="cd-add" data-a="kind">${icon.plus}Add another visit</button>` : ''}${meet(K)}`;
+};
+
+export const visitList = (K: Desk): string => {
+  const { R } = K.S;
+  return `<h2 tabindex="-1">What people can book</h2><div class="cd-rows">${R.types
+    .map((t, i) => {
+      const facts = [
+        len(t.mins),
+        PLACE[t.place].toLowerCase(),
+        t.price ? K.price(t.price) : '',
+        t.seats > 1 ? `up to ${t.seats} people` : '',
+        t.hidden ? 'hidden' : '',
+      ].filter(Boolean);
+      return `<button data-sub="visit:${i}"><span><b>${E(t.name) || 'No name yet'}</b><small>${E(facts.join(', '))}</small></span>${icon.next}</button>`;
+    })
+    .join(
+      '',
+    )}</div>${R.types.length < 12 ? `<button class="cd-add" data-a="kind">${icon.plus}Add another visit</button>` : ''}${meet(K)}`;
+};
+
+const GAPS: [number, string][] = [
+  [0, 'None'],
+  [5, '5 minutes'],
+  [10, '10 minutes'],
+  [15, '15 minutes'],
+  [30, '30 minutes'],
+  [60, '1 hour'],
+];
+const ASKS: [string, string][] = [
+  ['text', 'They write an answer'],
+  ['choice', 'They choose one'],
+  ['tick', 'They tick a box'],
+];
+
+export const visitPage = (K: Desk, i: number): string => {
+  const { R } = K.S,
+    t = R.types[i];
+  if (!t) return visitList(K);
+  const p = `types.${i}.`,
+    more =
+      t.gap !== null ||
+      t.hidden ||
+      t.repeat ||
+      t.staff.length > 0 ||
+      t.asks.length > 0 ||
+      t.extras.length > 0;
+  const extras = `<h2>Extras people can add</h2>${t.extras
+    .map(
+      (x, k) =>
+        `<div class="cd-k cd-x3"><label><span>Name</span><input data-r="${p}extras.${k}.name" maxlength="60" value="${E(x.name)}" placeholder="Wash and dry"></label><button data-cut="${p}extras.${k}" aria-label="Remove ${E(x.name || 'this extra')}">${icon.x}</button><label><span>Extra minutes</span><input data-r="${p}extras.${k}.mins" data-as="n" inputmode="numeric" maxlength="3" value="${x.mins || ''}" placeholder="0"></label><label><span>Extra price</span><input data-r="${p}extras.${k}.price" data-as="m" inputmode="decimal" maxlength="10" value="${x.price || ''}" placeholder="0"></label></div>`,
+    )
+    .join(
+      '',
+    )}${t.extras.length < 10 ? `<button class="cd-add" data-new="${p}extras">${icon.plus}Add an extra</button>` : ''}`;
+  const asks = `<h2>Questions before the visit</h2>${t.asks
+    .map(
+      (q, k) =>
+        `<div class="cd-k cd-x3"><label><span>Question</span><input data-r="${p}asks.${k}.ask" maxlength="160" value="${E(q.ask)}" placeholder="Any allergies?"></label><button data-cut="${p}asks.${k}" aria-label="Remove this question">${icon.x}</button><label class="cd-all"><span>How do they answer?</span><select data-r="${p}asks.${k}.kind" data-draw>${opts(ASKS, q.kind)}</select></label>${q.kind === 'choice' ? `<label class="cd-all"><span>Choices, with a comma between them</span><input data-r="${p}asks.${k}.options" data-as="l" maxlength="700" value="${E(q.options.join(', '))}" placeholder="Morning, Afternoon"></label>` : ''}<div class="cd-all">${toggle(`${p}asks.${k}.must`, q.kind === 'tick' ? 'They have to tick it' : 'They have to answer', '', q.must)}</div></div>`,
+    )
+    .join(
+      '',
+    )}${t.asks.length < 8 ? `<button class="cd-add" data-new="${p}asks">${icon.plus}Add a question</button>` : ''}`;
+  const team = R.staff.length
+    ? `<h2>Who does this visit?</h2><div class="cd-ticks">${R.staff.map((s) => `<label><input type="checkbox" data-has="${p}staff" value="${s.id}"${!t.staff.length || t.staff.includes(s.id) ? ' checked' : ''}><span>${E(s.name)}</span></label>`).join('')}</div>`
+    : '';
+  return `<h2 tabindex="-1">${E(t.name) || 'New visit'}</h2>
+  ${line(p + 'name', 'Name', t.name, 'maxlength="60"')}${area(p + 'about', 'What is it? (optional)', t.about, 240)}
+  <div class="cd-2">${pick(p + 'mins', 'Takes', lengths(t.mins), t.mins, 'data-as="n"')}${pick(p + 'place', 'Where', Object.entries(PLACE), t.place, 'data-draw')}</div>
+  <div class="cd-2">${line(p + 'price', 'Price, if you want to show it', t.price ? String(t.price) : '', 'data-as="m" inputmode="decimal" maxlength="10" placeholder="0"')}${line(p + 'seats', 'People at the same time', String(t.seats), 'data-as="n" data-low="1" inputmode="numeric" maxlength="3"')}</div>
+  <p class="cd-h">${t.seats > 1 ? `Up to ${t.seats} people can take the same time, like a class.` : 'More than 1 makes it a class.'} Prices are shown, not charged.</p>
+  <details class="cd-opt"${more ? ' open' : ''}><summary>More options</summary>
+  ${pick(p + 'gap', 'Free time around it', [['', 'The same as my other visits'], ...withOwn(GAPS, t.gap ?? 0, (h) => h + ' minutes')], t.gap ?? '', 'data-as="n0"')}
+  ${toggle(p + 'repeat', 'People can repeat it', 'Every week, or every 2 or 4 weeks, up to 12 times.', t.repeat)}
+  ${toggle(p + 'hidden', 'Hide it from my booking page', 'Only people with the link can book it.', t.hidden, 'data-draw')}
+  ${t.hidden ? `<div class="cd-feed"><code>${E(K.link)}?v=${t.id}</code><button data-a="copy">Copy</button></div>` : ''}
+  ${team}${extras}${asks}</details>
+  ${R.types.length > 1 ? `<button class="cd-add" data-cut="types.${i}" data-back="visits" data-sure="Remove this visit? Bookings people already made stay.">${icon.x}Remove this visit</button>` : ''}`;
+};

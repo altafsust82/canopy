@@ -27,6 +27,15 @@ export type Booking = {
   note: string;
   status: 'ok' | 'ask' | 'off';
   paid: number;
+  people: number;
+  /** What was shown as the price when it was booked. */
+  price: number;
+  came: '' | 'came' | 'missed';
+  staff: string;
+  /** The owner's own note about this person. */
+  client: string;
+  extras: string;
+  answers: string;
 };
 export type Ice = { urls: string; username?: string; credential?: string };
 type Reply = {
@@ -36,6 +45,8 @@ type Reply = {
   text?: string;
   file?: Buffer;
   head?: Record<string, string>;
+  /** This answer may be shown inside other websites. */
+  frame?: boolean;
 };
 
 export type Calendar = {
@@ -43,14 +54,16 @@ export type Calendar = {
   soon(owner: string): string;
   visits(owner: string): {
     tz: string;
-    types: { id: string; name: string; mins: number }[];
+    money: string;
+    types: { id: string; name: string; mins: number; about: string; price: number }[];
     times(type: string, from: string, days: number): { times: number[]; first?: number };
   } | null;
   list(owner: string): Booking[];
   count(owner: string, since: number): number;
   paid(owner: string, since: number): { n: number; sum: number };
   remove(owner: string): void;
-  page(of: Owner): Reply;
+  /** query: v shows a hidden visit, o is a link for one booking, embed is for inside another website. */
+  page(of: Owner, query?: Record<string, string>): Reply;
   handle(q: {
     method: string;
     path: string;
@@ -74,7 +87,7 @@ type Module = {
 
 /** The calendar product, or null when its folder is not here. */
 export const findCalendar = async (): Promise<Module | null> => {
-  const where: string = '../../canopy-calendar/src/calendar.mjs';
+  const where: string = '../../canopy-calendar/src/calendar.ts';
   try {
     return await import(where);
   } catch (e) {

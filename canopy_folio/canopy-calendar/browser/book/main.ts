@@ -1,0 +1,281 @@
+/* Canopy Calendar, the visitor's side: choose a visit, a day and a time, then change or cancel it from a private link. */
+import { E, Fault, ask } from '../shared/html.ts';
+import { checkDates, drawForm, drawQueue, drawWaiting } from './form.ts';
+import { S, dayOf, find, inside, moving, root, say, top, url, type Info, type Ticket } from './state.ts';
+import { drawTicket } from './ticket.ts';
+import { drawTypes } from './types.ts';
+import { drawWhen, load } from './when.ts';
+
+const choose = async (i: number): Promise<void> => {
+  const t = S.info!.types[i]!;
+  Object.assign(S, {
+    type: t,
+    day: '',
+    time: 0,
+    staff: '',
+    n: 1,
+    extras: [],
+    weeks: 0,
+    dates: [],
+    answers: {},
+  });
+  S.month = dayOf(Date.now()).slice(0, 7);
+  await drawWhen(true);
+  top();
+};
+const shift = (n: number) => {
+  const [y = 0, m = 1] = S.month.split('-').map(Number);
+  S.month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+  S.day = '';
+  void drawWhen(false, n > 0 ? '[data-a="next"]' : '[data-a="prev"]:not(:disabled),[data-a="next"]');
+};
+/* another person, another number of people or an extra changes what is free */
+const changed = (focus: string) => {
+  S.time = 0;
+  void drawWhen(true, focus);
+};
+const show = (b: Ticket, fresh = false) => {
+  drawTicket(b, fresh);
+  top();
+};
+
+const send = async (b: HTMLButtonElement): Promise<void> => {
+  b.disabled = true;
+  say('');
+  try {
+    if (moving()) {
+      const o = await ask<Ticket>('POST', 'move', { t: S.key, id: S.one, start: S.time });
+      S.months.clear();
+      return show(o, true);
+    }
+    const dates = S.dates.filter((d) => d.free).map((d) => d.start),
+      o = await ask<Ticket & { key: string }>('POST', 'book', {
+        ...S.form,
+        who: S.who,
+        type: S.type!.id,
+        start: dates[0] ?? S.time,
+        ...(dates.length > 1 ? { starts: dates } : {}),
+        ...(S.info!.once ? { once: url.get('o') } : {}),
+        ...{ staff: S.staff, n: S.n, extras: S.extras, answers: S.answers, agree: S.agree },
+      });
+    if (!o.key) return;
+    S.key = o.key;
+    if (!inside) history.replaceState(null, '', '/cal/b/' + o.key);
+    document.title = 'Your booking';
+    show(o, true);
+  } catch (e) {
+    const x = e as Fault;
+    if (x.at !== 'start') return say(x.message, x.at);
+    S.months.clear();
+    S.time = 0;
+    S.dates = [];
+    S.weeks = 0;
+    await drawWhen(true);
+    const n = document.createElement('p');
+    n.className = 'cc-err';
+    n.setAttribute('role', 'alert');
+    n.textContent = x.message;
+    find('h1')?.after(n);
+    top();
+  } finally {
+    b.disabled = false;
+  }
+};
+const cancel = async (b: HTMLButtonElement, all: boolean): Promise<void> => {
+  if (
+    !confirm(
+      all
+        ? 'Cancel all the dates that are still ahead?'
+        : 'Cancel this booking? The time goes back to other people.',
+    )
+  )
+    return;
+  b.disabled = true;
+  try {
+    show(await ask<Ticket>('POST', 'cancel', { t: S.key, id: S.one, all }));
+  } catch (e) {
+    b.disabled = false;
+    say((e as Error).message);
+  }
+};
+
+const act: Record<string, (b: HTMLButtonElement) => unknown> = {
+  types() {
+    drawTypes();
+    top();
+  },
+  prev: () => shift(-1),
+  next: () => shift(1),
+  wide() {
+    S.wide = !S.wide;
+    return drawWhen(false, '[data-a=wide]');
+  },
+  again() {
+    S.months.clear();
+    return drawWhen(true);
+  },
+  async first() {
+    const x = await load(S.month);
+    if (!x.first) return;
+    S.month = dayOf(x.first).slice(0, 7);
+    S.day = '';
+    await drawWhen(false, '[data-day][aria-pressed=true]');
+  },
+  when: () => drawWhen(false).then(top),
+  send,
+  queue() {
+    drawQueue();
+    top();
+  },
+  async wait(b) {
+    b.disabled = true;
+    try {
+      const v = (n: string) => find<HTMLInputElement>(`[name="${n}"]`)?.value || '';
+      await ask('POST', 'queue', {
+        ...S.form,
+        who: S.who,
+        type: S.type!.id,
+        ...{ a: v('a'), b: v('b'), staff: S.staff, n: S.n },
+      });
+      drawWaiting();
+      top();
+    } catch (e) {
+      b.disabled = false;
+      say((e as Fault).message, (e as Fault).at);
+    }
+  },
+  async copy(b) {
+    try {
+      await navigator.clipboard.writeText(b.dataset.u || '');
+      (b.querySelector('span') || b).textContent = 'Copied';
+    } catch {
+      say('Copy the address from the top of your browser.');
+    }
+  },
+  async move() {
+    const b = S.was!;
+    try {
+      S.info = await ask<Info>('GET', 'open?who=' + encodeURIComponent(b.who));
+      S.who = b.who;
+      S.type = {
+        ...{ id: b.type, name: b.kind, mins: b.mins, place: b.place, about: '', price: 0, seats: 1 },
+        ...{ repeat: false, asks: [], extras: [], staff: [] },
+      };
+      Object.assign(S, { staff: '', n: 1, extras: [], weeks: 0, dates: [], day: '', time: 0 });
+      S.months.clear();
+      S.month = dayOf(b.start).slice(0, 7);
+      await drawWhen(true);
+      top();
+    } catch (e) {
+      say((e as Error).message);
+    }
+  },
+  cancel: (b) => cancel(b, false),
+  cancelall: (b) => cancel(b, true),
+};
+
+const tapDay = async (d: string) => {
+  S.day = d;
+  await drawWhen(false, `[data-day="${d}"]`);
+  if (innerWidth < 840 && S.wide)
+    find('.cc-day')?.scrollIntoView({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth',
+    });
+};
+root?.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest('button'),
+    d = b?.dataset;
+  if (!b || !d || b.disabled) return;
+  if (d.type) void choose(+d.type);
+  else if (d.day) void tapDay(d.day);
+  else if (d.time) {
+    S.time = +d.time;
+    S.weeks = 0;
+    S.dates = [];
+    drawForm();
+    top();
+  } else if (d.staff !== undefined) {
+    S.staff = d.staff;
+    changed(`[data-staff="${d.staff}"]`);
+  } else if (d.n) {
+    S.n += +d.n;
+    changed(`[data-n="${d.n}"]:not(:disabled),[data-n]:not(:disabled)`);
+  } else if (d.extra) {
+    S.extras = S.extras.includes(d.extra) ? S.extras.filter((x) => x !== d.extra) : [...S.extras, d.extra];
+    changed(`[data-extra="${d.extra}"]`);
+  } else if (d.one) {
+    S.one = d.one;
+    ask<Ticket>('GET', `booking?t=${S.key}&id=${d.one}`).then(
+      (o) => {
+        drawTicket(o);
+        find(`[data-one="${d.one}"]`)?.focus({ preventScroll: true });
+      },
+      (x: Error) => say(x.message),
+    );
+  } else if (d.a) void act[d.a]?.(b);
+});
+const keep = (e: Event) => {
+  const t = e.target as HTMLInputElement;
+  if (!t.name) return;
+  if (t.name === 'agree') S.agree = t.checked;
+  else if (t.name.startsWith('q-')) S.answers[t.name.slice(2)] = t.type === 'checkbox' ? t.checked : t.value;
+  else if (t.name === 'weeks' || t.name === 'times') {
+    if (e.type !== 'change') return;
+    S[t.name] = +t.value;
+    void checkDates(t.name);
+    return;
+  } else S.form[t.name] = t.value;
+  say('');
+};
+root?.addEventListener('input', keep);
+root?.addEventListener('change', keep);
+root?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  find('[data-a="send"],[data-a="wait"]')?.click();
+});
+
+const fromPage = (): Info | null => {
+  try {
+    return JSON.parse(document.getElementById('cc-info')!.textContent!) as Info;
+  } catch {
+    return null;
+  }
+};
+/* a time an assistant prepared: the person still taps Book it */
+const prepared = async (at: number, h: URLSearchParams) => {
+  history.replaceState(null, '', location.pathname + location.search);
+  S.month = dayOf(at).slice(0, 7);
+  S.day = dayOf(at);
+  const x = await load(S.month);
+  if ((x.days[S.day] || []).includes(at)) {
+    S.time = at;
+    S.form = { name: (h.get('name') || '').slice(0, 60), reply: (h.get('reply') || '').slice(0, 120) };
+    drawForm();
+  } else {
+    S.months.clear();
+    await drawWhen(true);
+  }
+  top();
+};
+const start = async () => {
+  try {
+    if (S.key) return drawTicket(await ask<Ticket>('GET', 'booking?t=' + S.key));
+    const q = new URLSearchParams({ who: S.who });
+    for (const k of ['v', 'o']) if (url.get(k)) q.set(k, url.get(k)!);
+    S.info = fromPage() || (await ask<Info>('GET', 'open?' + q));
+    const w = url.get('type'),
+      v = url.get('v'),
+      l = S.info.types,
+      i = l.length === 1 ? 0 : v ? l.findIndex((t) => t.id === v) : w ? l.findIndex((t) => t.name === w) : -1,
+      h = new URLSearchParams(location.hash.slice(1)),
+      at = Number(h.get('at'));
+    if (i < 0) return drawTypes();
+    await choose(i);
+    if (at) await prepared(at, h);
+  } catch (e) {
+    root.className = '';
+    root.innerHTML = `<h1 tabindex="-1">${(e as Fault).code === 404 ? 'No bookings right now' : 'Something went wrong'}</h1><p>${E((e as Error).message)}</p>`;
+  }
+};
+if (root) void start();

@@ -1,0 +1,610 @@
+/* Canopy Calendar, the owner's side. CanopyDesk(element, {types, link, changed}) draws bookings, clients, numbers, hours and settings. */
+import { E, addDays } from '../shared/html.ts';
+import { bookings } from './bookings.ts';
+import { clientsTab, rows } from './clients.ts';
+import { bars, hoursTab } from './hours.ts';
+import { numbersTab } from './numbers.ts';
+import { settings } from './settings.ts';
+import { added, adding, blocking, card, client, group, shifting, waitStart, type Start } from './sheets.ts';
+import {
+  desk,
+  mm,
+  newId,
+  type Client,
+  type Data,
+  type Numbers,
+  type Options,
+  type Tab,
+  type Visit,
+} from './state.ts';
+import { kinds, newVisit } from './visits.ts';
+
+const TABS: [Tab, string][] = [
+  ['list', 'Bookings'],
+  ['people', 'Clients'],
+  ['numbers', 'Numbers'],
+  ['hours', 'Hours'],
+  ['set', 'Settings'],
+];
+type Any = Record<string, unknown>;
+
+const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
+  const K = desk(root, opt),
+    { S, find, api, note, took, push, save, fault } = K,
+    focus = (s: string) => find(s)?.focus({ preventScroll: true });
+
+  /* ---- drawing ---- */
+  const VIEW: Record<Tab, () => string> = {
+    list: () => bookings(K),
+    people: () => clientsTab(K),
+    numbers: () => numbersTab(K),
+    hours: () => hoursTab(K),
+    set: () => settings(K),
+  };
+  const setup = () =>
+    `<h1 tabindex="-1">Let people book you</h1><p class="cd-p">They pick a free time on your page. You never get two bookings at once.</p><h2>When do you work?</h2>${bars(K)}<h2>What can they book?</h2>${kinds(K)}<p class="cd-h">Prices, classes, a team and more are under Settings later.</p><p class="cd-st" role="status"></p><button class="cd-btn" data-a="on">Turn on booking</button>`;
+  const dialog = '<dialog class="cd-dlg" aria-labelledby="cd-dn"></dialog>';
+  const draw = (keep = false) => {
+    const y = root.scrollTop,
+      page = scrollY;
+    if (!S.R.on) {
+      root.innerHTML = `<div class="cd cd-first">${setup()}</div>`;
+      if (keep) root.scrollTop = y;
+      return;
+    }
+    root.innerHTML = `<div class="cd cd-in-${S.tab}"><header class="cd-hd"><div class="cd-top"><h1 tabindex="-1">Calendar</h1><p class="cd-st" role="status"></p></div><div class="cd-tabs cd-main5" role="group" aria-label="Calendar">${TABS.map(([k, t]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div></header><div class="cd-body">${VIEW[S.tab]()}</div>${dialog}</div>`;
+    if (keep) {
+      root.scrollTop = y;
+      scrollTo(scrollX, page);
+    } else root.scrollTop = 0;
+    const strip = find('.cd-main5'),
+      on = strip?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (strip && on) strip.scrollLeft = on.offsetLeft - 60;
+    if (S.err) note(S.err, true);
+  };
+  const people = async (): Promise<Client[]> => {
+    S.clients ??= (await api<{ people: Client[] }>('GET', 'people')).people;
+    return S.clients;
+  };
+  /* two tabs ask for what they show only when they are opened */
+  const fill = async () => {
+    const tab = S.tab;
+    if (tab === 'people' && !S.clients) await people();
+    else if (tab === 'numbers' && S.numbers?.days !== S.days)
+      S.numbers = await api<Numbers>('GET', 'numbers?days=' + S.days);
+    else return;
+    if (S.tab === tab) draw(true);
+  };
+  const sheet = (html: string) => {
+    const g = find<HTMLDialogElement>('.cd-dlg');
+    if (!g) return;
+    g.innerHTML = html;
+    if (!g.open) g.showModal();
+    g.scrollTop = 0;
+    focus('#cd-dn');
+  };
+  const close = () => find<HTMLDialogElement>('.cd-dlg')?.close();
+  /** Sends a change, then shows what became of it. */
+  const act = async (path: string, body: object): Promise<Data> => {
+    const o = await api('POST', path, body);
+    took(o);
+    draw(true);
+    void fill().catch(fault);
+    opt.changed?.(o);
+    return o;
+  };
+  const known = new Map<string, Visit>(),
+    booking = (id: string): Visit | undefined =>
+      [...S.D.next, ...S.D.past].find((x) => x.id === id) || known.get(id);
+
+  const openClient = async (person: string) => {
+    const c = (await people()).find((x) => x.person === person);
+    if (!c) return;
+    sheet(client(K, c, null));
+    const o = await api<{ bookings: Visit[] }>('GET', 'person?p=' + encodeURIComponent(person));
+    for (const b of o.bookings) known.set(b.id, b);
+    if (find(`.cd-dlg[open] [data-note="${CSS.escape(person)}"]`)) sheet(client(K, c, o.bookings));
+  };
+
+  /* ---- settings: a path like "types.0.price" leads to the place ---- */
+  const place = (path: string): [Any, string] => {
+    const p = path.split('.'),
+      last = p.pop()!;
+    return [p.reduce<Any>((o, k) => o[k] as Any, S.R as unknown as Any), last];
+  };
+  const money = (v: string) =>
+    Math.max(0, opt.amount ? opt.amount(v) || 0 : parseFloat(v.replace(',', '.')) || 0);
+  const valueOf = (t: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): unknown => {
+    if (t instanceof HTMLInputElement && t.type === 'checkbox') return t.checked;
+    const v = t.value,
+      low = Number(t.dataset.low || 0);
+    if (t.dataset.as === 'n0') return v === '' ? null : +v;
+    if (t.dataset.as === 'n') return Math.max(low, Math.round(parseFloat(v)) || 0);
+    if (t.dataset.as === 'm') return money(v);
+    if (t.dataset.as === 'l')
+      return v
+        .split(/[,\n]/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+    return v;
+  };
+  const cut = async (b: HTMLButtonElement) => {
+    if (b.dataset.sure && !confirm(b.dataset.sure)) return;
+    const [l, i] = place(b.dataset.cut!),
+      list = l as unknown as unknown[],
+      had = list[+i];
+    list.splice(+i, 1);
+    if (b.dataset.back) {
+      await push();
+      if (S.err) {
+        list.splice(+i, 0, had);
+        return;
+      }
+      S.sub = b.dataset.back;
+    } else save();
+    draw(true);
+  };
+  const addNew = (path: string) => {
+    const [o, k] = place(path),
+      l = o[k] as object[];
+    l.push(
+      k === 'asks'
+        ? { id: newId(), ask: '', kind: 'text', must: false, options: [] }
+        : { id: newId(), name: '', mins: 0, price: 0 },
+    );
+    draw(true);
+    focus(`[data-r="${path}.${l.length - 1}.${k === 'asks' ? 'ask' : 'name'}"]`);
+  };
+
+  /* ---- buttons with a name ---- */
+  const go = (sub: string) => {
+    S.sub = sub;
+    S.edit = -1;
+    draw();
+    scrollTo(0, 0);
+    find('.cd h2')?.focus({ preventScroll: true });
+  };
+  const copy = async (b: HTMLButtonElement) => {
+    await navigator.clipboard.writeText(b.parentElement?.querySelector('code')?.textContent || '');
+    b.textContent = 'Copied';
+  };
+  const DO: Record<string, (b: HTMLButtonElement) => unknown> = {
+    async share(b) {
+      try {
+        if (navigator.share) await navigator.share({ url: K.link });
+        else {
+          await navigator.clipboard.writeText(K.link);
+          b.textContent = 'Link copied';
+        }
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') note(K.link);
+      }
+    },
+    add: () => sheet(adding(K)),
+    block: () => sheet(blocking(K)),
+    addcal() {
+      S.linking = true;
+      S.how ||= 'Google';
+      draw(true);
+      focus('[data-f="link"] input');
+    },
+    kind() {
+      S.R.types.push(newVisit(S.R.types.at(-1)?.place || 'here'));
+      const i = S.R.types.length - 1;
+      if (S.R.on) go('visit:' + i);
+      else draw(true);
+      focus(`[data-r="types.${i}.name"]`);
+    },
+    person() {
+      S.R.staff.push({ id: newId(), name: '', hours: null, off: [] });
+      go('person:' + (S.R.staff.length - 1));
+      focus(`[data-r="staff.${S.R.staff.length - 1}.name"]`);
+    },
+    async on(b) {
+      S.R.on = true;
+      b.disabled = true;
+      await push();
+      if (S.err) {
+        S.R.on = false;
+        b.disabled = false;
+        return;
+      }
+      S.tab = 'list';
+      draw();
+      focus('h1');
+    },
+    copy,
+    async feed() {
+      if (confirm('Make a new address? The old one stops working.')) await act('feed', {});
+    },
+  };
+  /* a break splits the longest stretch: an hour in the middle */
+  const addBreak = (i: string) => {
+    const l = K.week()[i]!,
+      k = l.reduce((a, r, n) => (mm(r[1]) - mm(r[0]) > mm(l[a]![1]) - mm(l[a]![0]) ? n : a), 0),
+      [a, b] = l[k]!,
+      half = Math.floor((mm(a) + mm(b)) / 2 / 60) * 60,
+      t = (n: number) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+    if (mm(b) - mm(a) < 180) return note('This stretch is too short for a break.', true);
+    l.splice(k, 1, [a, t(half)], [t(half + 60), b]);
+    save();
+    draw(true);
+    focus(`[data-h="${i},${k},1"]`);
+  };
+
+  /* ---- what a tap can do, by the first data- name that fits ---- */
+  const TAP: Record<string, (v: string, b: HTMLButtonElement) => unknown> = {
+    b(v) {
+      const b = booking(v);
+      if (b) sheet(card(K, b));
+    },
+    g(v) {
+      const b = booking(v);
+      if (b) sheet(group(K, b));
+    },
+    dd(v) {
+      S.day = v;
+      draw(true);
+      focus(`[data-dd="${v}"]`);
+    },
+    wk(v) {
+      S.week = Math.max(0, S.week + +v);
+      S.day = addDays(K.ymd(Date.now()), S.week * 7);
+      draw(true);
+      focus(`[data-wk="${v}"]`);
+    },
+    only(v) {
+      S.only = v;
+      draw(true);
+      focus(`[data-only="${v}"]`);
+    },
+    tab(v) {
+      S.tab = v as Tab;
+      S.edit = -1;
+      S.sub = '';
+      S.find = '';
+      draw();
+      focus(`[data-tab="${v}"]`);
+      return fill();
+    },
+    sub(v) {
+      delete S.D.made;
+      S.linking = false;
+      go(v);
+    },
+    ed(v) {
+      S.edit = S.edit === +v ? -1 : +v;
+      draw(true);
+      focus(`[data-ed="${v}"]`);
+    },
+    same(v) {
+      const w = K.week(),
+        l = w[v]!;
+      for (const i in w) if (w[i]!.length) w[i] = l.map((r) => [...r]);
+      save();
+      draw(true);
+    },
+    more: (v) => addBreak(v),
+    less(v) {
+      const [i, k] = v.split(',');
+      K.week()[i!]!.splice(+k!, 1);
+      save();
+      draw(true);
+    },
+    cut: (_, b) => cut(b),
+    new: (v) => addNew(v),
+    how(v) {
+      const had = find<HTMLInputElement>('[data-f="link"] input')?.value || '';
+      S.how = v;
+      draw(true);
+      const i = find<HTMLInputElement>('[data-f="link"] input');
+      if (i) i.value = had;
+      focus(`[data-how="${v}"]`);
+    },
+    async lx(v) {
+      if (confirm('Remove this calendar? Times that are busy there can then be booked.'))
+        await act('unlink', { id: v });
+    },
+    yes: (v) => act('answer', { id: v, yes: true }),
+    async no(v, b) {
+      const all = !!b.dataset.every;
+      if (
+        confirm(
+          booking(v)?.kind
+            ? `Cancel ${all ? 'these visits' : 'this visit'}? Please let them know. They are not told automatically.`
+            : 'Remove this block?',
+        )
+      )
+        await act('answer', { id: v, yes: false, all });
+    },
+    async mark(v) {
+      const [id = '', m = ''] = v.split(','),
+        b = booking(id);
+      await act('mark', { id, mark: b?.mark === m ? '' : m });
+      const now = [...S.D.next, ...S.D.past].find((x) => x.id === id);
+      if (now) sheet(card(K, now));
+    },
+    shift(v) {
+      const b = booking(v);
+      if (b) sheet(shifting(K, b));
+    },
+    addto(v) {
+      const b = booking(v);
+      if (b)
+        sheet(
+          adding(K, {
+            ...{ type: b.type, day: K.ymd(b.start), staff: b.staff },
+            time: new Date(b.start + K.offset(b.start)).toISOString().slice(11, 16),
+          }),
+        );
+    },
+    fromwait(v) {
+      const w = S.D.wait.find((x) => x.id === v);
+      if (w) sheet(adding(K, waitStart(K, w)));
+    },
+    unwait: (v) => act('unwait', { id: v }),
+    client: (v) => openClient(v),
+    async again(v) {
+      const c = (await people()).find((x) => x.person === v),
+        s: Start = c ? { name: c.name, reply: c.reply } : {};
+      sheet(adding(K, s));
+    },
+    async forget(v) {
+      if (
+        !confirm(
+          'Forget this client? Their name, contact, notes and answers are deleted. The visits stay as numbers.',
+        )
+      )
+        return;
+      await api('POST', 'forget', { p: v });
+      close();
+      took(await api('GET', 'desk'));
+      draw(true);
+      await fill();
+    },
+    async days(v) {
+      S.days = +v;
+      S.numbers = null;
+      draw(true);
+      focus(`[data-days="${v}"]`);
+      await fill();
+    },
+    async unpass(v) {
+      if (confirm('Remove this pass? Its code stops working.')) await act('unpass', { id: v });
+    },
+    async unonce(v) {
+      if (confirm('Stop this link?')) await act('unonce', { id: v });
+    },
+    a: (v, b) => DO[v]?.(b),
+  };
+  root.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    if (t.classList.contains('cd-dlg')) return close();
+    const told = t.closest<HTMLElement>('[data-told]')?.dataset.told;
+    if (told) {
+      /* the message opens on their phone; here it is only remembered */
+      const b = booking(told);
+      if (b) b.told = Date.now();
+      void api('POST', 'told', { id: told }).catch(fault);
+      return;
+    }
+    const b = t.closest('button');
+    if (!b || b.disabled || (b.type === 'submit' && b.form)) return;
+    const k = Object.keys(b.dataset).find((x) => TAP[x]);
+    if (!k) return;
+    void (async () => TAP[k]!(b.dataset[k]!, b))().catch((x: Error) => {
+      const q = find('.cd-dlg[open] .cd-err');
+      if (q) q.textContent = x.message;
+      else fault(x);
+    });
+  });
+
+  /* ---- fields ---- */
+  type Field = HTMLInputElement; // a select or a longer text works the same way here
+  const setTime = (t: Field) => {
+    const [i = '', k = 0, p] = t.dataset.h!.split(','),
+      r = K.week()[i]?.[+k];
+    if (!t.value || !r) return;
+    if (p === '1') r[1] = t.value === '00:00' ? '24:00' : t.value;
+    else r[0] = t.value;
+    save();
+    /* only the bar is drawn again, so the next field keeps its place */
+    const n = document.createElement('div'),
+      w = find(`[data-ed="${i}"]`);
+    n.innerHTML = bars(K);
+    if (w && mm(r[1]) > mm(r[0])) w.innerHTML = n.querySelector(`[data-ed="${i}"]`)!.innerHTML;
+  };
+  root.addEventListener('change', (e) => {
+    const t = e.target as Field,
+      d = t.dataset;
+    if (d.paid) {
+      const n = money(t.value);
+      t.value = n ? String(n) : '';
+      api('POST', 'paid', { id: d.paid, sum: n }).then((o) => {
+        took(o);
+        opt.changed?.(o);
+      }, fault);
+    } else if (d.note) {
+      const c = S.clients?.find((x) => x.person === d.note);
+      if (c) c.note = t.value;
+      api('POST', 'person', { p: d.note, note: t.value }).catch(fault);
+    } else if (d.on) {
+      K.week()[d.on] = t.checked ? [['09:00', '17:00']] : [];
+      S.edit = t.checked ? +d.on : -1;
+      save();
+      draw(true);
+      focus(`[data-on="${d.on}"]`);
+    } else if (d.h) setTime(t);
+    else if (d.own !== undefined) {
+      const p = S.R.staff[+d.r!.split('.')[1]!]!;
+      p.hours = t.checked ? structuredClone(S.R.hours) : null;
+      save();
+      draw(true);
+    } else if (d.has) {
+      /* everybody ticked is kept as "everybody", so somebody new belongs too */
+      const [o, k] = place(d.has),
+        on = [...root.querySelectorAll<HTMLInputElement>(`[data-has="${d.has}"]`)]
+          .filter((x) => x.checked)
+          .map((x) => x.value);
+      if (!on.length) {
+        t.checked = true;
+        return note('Somebody has to do it.', true);
+      }
+      o[k] = on.length === S.R.staff.length ? [] : on;
+      save();
+    } else if (d.r) {
+      const [o, k] = place(d.r);
+      o[k] = valueOf(t);
+      if (d.as === 'm') t.value = o[k] ? String(o[k]) : '';
+      save();
+      if (d.draw === 'all') void push().then(() => draw());
+      else if (d.draw !== undefined || k === 'seats') draw(true);
+    } else if (t.name === 'type' && t.form?.dataset.f === 'add') {
+      const m = find<HTMLInputElement>('[data-f="add"] [name="mins"]'),
+        v = S.R.types.find((x) => x.id === t.value);
+      if (m && v) m.value = String(v.mins);
+    }
+  });
+  root.addEventListener('input', (e) => {
+    const t = e.target as Field,
+      d = t.dataset;
+    if (d.find !== undefined) {
+      S.find = t.value;
+      find('#cd-people')!.innerHTML = rows(K);
+    } else if (
+      d.r &&
+      !d.as &&
+      (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'checkbox'))
+    ) {
+      const [o, k] = place(d.r);
+      o[k] = t.value;
+      /* half a name or half an address is not saved yet */
+      if (k !== 'link' && (k !== 'name' || t.value.trim())) save();
+    }
+  });
+  /* the amount may be typed and the sheet closed in one go: draw a moment later */
+  root.addEventListener(
+    'close',
+    (e) => {
+      const g = e.target as Element;
+      if (g.classList.contains('cd-dlg') && g.querySelector('[data-paid],[data-told]'))
+        setTimeout(() => draw(true), 150);
+    },
+    true,
+  );
+
+  /* ---- forms ---- */
+  const SEND: Record<string, (v: (n: string) => string, f: HTMLFormElement) => Promise<unknown>> = {
+    async off(v, f) {
+      if (!v('f')) throw new Error('Choose the first day.');
+      const [o, k] = place(f.dataset.path!);
+      (o[k] as object[]).push({ from: v('f'), to: v('t') || v('f') });
+      await push();
+      if (S.D.rules && !S.err) S.R = S.D.rules;
+      draw(true);
+    },
+    async special(v) {
+      if (!v('d') || !v('a') || !v('b')) throw new Error('Fill in the date and both times.');
+      const s = S.R.special.find((x) => x.date === v('d')),
+        r: [string, string] = [v('a'), v('b') === '00:00' ? '24:00' : v('b')];
+      if (mm(r[1]) <= mm(r[0])) throw new Error('The end time must be after the start time.');
+      /* the same date again adds a second stretch, for a break in between */
+      if (s && s.spans.some((x) => mm(x[0]) < mm(r[1]) && mm(r[0]) < mm(x[1]))) s.spans = [r];
+      else if (s) s.spans.push(r);
+      else S.R.special.push({ date: v('d'), spans: [r] });
+      await push();
+      if (S.D.rules && !S.err) S.R = S.D.rules;
+      draw(true);
+    },
+    async link(v) {
+      if (!v('u').trim()) throw new Error('Paste the address first.');
+      const o = await api('POST', 'link', { url: v('u'), staff: v('staff') });
+      took(o);
+      S.linking = false;
+      draw(true);
+      note('Calendar added');
+      opt.changed?.(o);
+    },
+    async block(v) {
+      if (!v('d') || !v('a') || !v('b')) throw new Error('Fill in the day and both times.');
+      const end = v('b') === '00:00' ? K.moment(addDays(v('d'), 1), '00:00') : K.moment(v('d'), v('b'));
+      S.day = v('d');
+      await act('block', { start: K.moment(v('d'), v('a')), end, note: v('n'), staff: v('staff') });
+    },
+    async add(v, f) {
+      if (!v('d') || !v('a')) throw new Error('Choose a day and a time.');
+      const weeks = +v('weeks'),
+        o = await api('POST', 'add', {
+          ...{ type: v('type'), start: K.moment(v('d'), v('a')), name: v('name'), reply: v('reply') },
+          ...{ staff: v('staff'), mins: +v('mins'), n: +v('n'), addr: v('addr'), note: v('note') },
+          ...(weeks ? { weeks, times: +v('times') } : {}),
+          ...(f.dataset.wait ? { wait: f.dataset.wait } : {}),
+        });
+      took(o);
+      S.tab = 'list';
+      S.day = v('d');
+      S.week = Math.max(0, Math.floor((Date.parse(S.day) - Date.parse(K.ymd(Date.now()))) / 6048e5));
+      draw(true);
+      if (o.made) sheet(added(o.made));
+      opt.changed?.(o);
+    },
+    async shift(v, f) {
+      if (!v('d') || !v('a')) throw new Error('Choose a day and a time.');
+      await act('shift', { id: f.dataset.id, start: K.moment(v('d'), v('a')), staff: v('staff') });
+      note('Moved');
+    },
+    async pass(v) {
+      await act('pass', { name: v('name'), total: +v('total'), until: v('until'), type: v('type') });
+    },
+    async once(v) {
+      await act('once', { type: v('type'), days: +v('days'), note: v('note') });
+      find('.cd-feed')?.scrollIntoView({ block: 'center' });
+    },
+  };
+  root.addEventListener('submit', (e) => {
+    const f = e.target as HTMLFormElement;
+    if (f.method === 'dialog') return;
+    e.preventDefault();
+    const b = f.querySelector<HTMLButtonElement>('button.cd-btn'),
+      x = f.querySelector('.cd-err'),
+      work = SEND[f.dataset.f || ''];
+    if (!b || !work || b.disabled) return;
+    b.disabled = true;
+    if (x) x.textContent = '';
+    work((n) => (f.elements.namedItem(n) as Field | null)?.value || '', f)
+      .catch((q: Error) => {
+        if (x) x.textContent = q.message;
+        else fault(q);
+      })
+      .finally(() => {
+        b.disabled = false;
+      });
+  });
+
+  /* this desk may live inside another app: its events stay here */
+  for (const n of ['click', 'change', 'input', 'submit', 'keydown', 'focusin', 'focusout'])
+    root.addEventListener(n, (e) => e.stopPropagation());
+  root.classList.add('cd-root');
+  root.innerHTML = '<p class="cd-p">Opening your calendar…</p>';
+  void (async () => {
+    try {
+      let o = await api('GET', 'desk');
+      if (!o.ready)
+        o = await api('POST', 'begin', {
+          tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          types: opt.types || [],
+          money: opt.money,
+        });
+      took(o);
+      draw();
+      find('h1')?.focus({ preventScroll: true });
+      if ([...o.next, ...o.past].some((b) => !b.seen) || o.wait.length) {
+        await api('POST', 'seen', {});
+        opt.changed?.(o);
+      }
+    } catch (e) {
+      root.innerHTML = `<p class="cd-p">${E((e as Error).message)}</p>`;
+    }
+  })();
+};
+Object.assign(globalThis, { CanopyDesk });

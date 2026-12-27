@@ -1,0 +1,86 @@
+// The tables. All start with cal_, so they can live inside another product's file.
+import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
+
+const TABLES = `
+  CREATE TABLE IF NOT EXISTS cal_calendars(id TEXT PRIMARY KEY,owner TEXT NOT NULL UNIQUE,name TEXT NOT NULL,rules TEXT NOT NULL,feed TEXT NOT NULL UNIQUE,created INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS cal_bookings(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,secret TEXT NOT NULL UNIQUE,start INTEGER NOT NULL,end INTEGER NOT NULL,type TEXT NOT NULL,kind TEXT NOT NULL,place TEXT NOT NULL,name TEXT NOT NULL,reply TEXT NOT NULL,addr TEXT NOT NULL DEFAULT '',note TEXT NOT NULL DEFAULT '',status TEXT NOT NULL,at INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX IF NOT EXISTS cal_b ON cal_bookings(cal,start);
+  CREATE TABLE IF NOT EXISTS cal_links(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,name TEXT NOT NULL,url TEXT NOT NULL,tried INTEGER NOT NULL DEFAULT 0,ok INTEGER NOT NULL DEFAULT 0,err TEXT NOT NULL DEFAULT '');
+  CREATE TABLE IF NOT EXISTS cal_away(link TEXT NOT NULL REFERENCES cal_links(id) ON DELETE CASCADE,start INTEGER NOT NULL,end INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS cal_a ON cal_away(link,end);
+  CREATE TABLE IF NOT EXISTS cal_people(cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,person TEXT NOT NULL,note TEXT NOT NULL,PRIMARY KEY(cal,person));
+  CREATE TABLE IF NOT EXISTS cal_wait(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,type TEXT NOT NULL,staff TEXT NOT NULL,name TEXT NOT NULL,reply TEXT NOT NULL,person TEXT NOT NULL,note TEXT NOT NULL,a TEXT NOT NULL,b TEXT NOT NULL,n INTEGER NOT NULL,at INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX IF NOT EXISTS cal_w ON cal_wait(cal,at);
+  CREATE TABLE IF NOT EXISTS cal_once(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,secret TEXT NOT NULL UNIQUE,type TEXT NOT NULL,note TEXT NOT NULL,until INTEGER NOT NULL,at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS cal_pass(id TEXT PRIMARY KEY,cal TEXT NOT NULL REFERENCES cal_calendars(id) ON DELETE CASCADE,code TEXT NOT NULL,name TEXT NOT NULL,type TEXT NOT NULL,total INTEGER NOT NULL,left INTEGER NOT NULL,until TEXT NOT NULL,at INTEGER NOT NULL,UNIQUE(cal,code));`;
+
+/* what came later. A file from an older version gets these columns the first time it is opened. */
+const LATER: Record<string, Record<string, string>> = {
+  cal_bookings: {
+    paid: 'REAL NOT NULL DEFAULT 0',
+    room: "TEXT NOT NULL DEFAULT ''",
+    staff: "TEXT NOT NULL DEFAULT ''",
+    n: 'INTEGER NOT NULL DEFAULT 1',
+    price: 'REAL NOT NULL DEFAULT 0',
+    more: "TEXT NOT NULL DEFAULT ''",
+    series: "TEXT NOT NULL DEFAULT ''",
+    mark: "TEXT NOT NULL DEFAULT ''",
+    pass: "TEXT NOT NULL DEFAULT ''",
+    person: "TEXT NOT NULL DEFAULT ''",
+    told: 'INTEGER NOT NULL DEFAULT 0',
+  },
+  cal_links: { staff: "TEXT NOT NULL DEFAULT ''" },
+};
+
+/** One person, however they wrote their email or number. */
+export const personOf = (reply: string): string =>
+  reply.includes('@') ? reply.trim().toLowerCase() : reply.replace(/\D/g, '').replace(/^00/, '');
+
+export const store = (db: DatabaseSync) => {
+  db.exec(TABLES);
+  for (const [table, cols] of Object.entries(LATER)) {
+    const has = new Set(
+      db
+        .prepare(`PRAGMA table_info(${table})`)
+        .all()
+        .map((c) => c.name),
+    );
+    for (const [name, type] of Object.entries(cols))
+      if (!has.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+    if (table === 'cal_bookings' && !has.has('person')) {
+      const set = db.prepare('UPDATE cal_bookings SET person=? WHERE id=?');
+      for (const b of db.prepare("SELECT id,reply FROM cal_bookings WHERE kind<>''").all())
+        set.run(personOf(String(b.reply)), b.id as string);
+    }
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS cal_r ON cal_bookings(room) WHERE room<>'';
+    CREATE INDEX IF NOT EXISTS cal_s ON cal_bookings(series) WHERE series<>'';
+    CREATE INDEX IF NOT EXISTS cal_p ON cal_bookings(cal,person)`);
+
+  const kept = new Map<string, StatementSync>(),
+    say = (s: string) => {
+      let p = kept.get(s);
+      if (!p) kept.set(s, (p = db.prepare(s)));
+      return p;
+    };
+  return {
+    get: <T>(s: string, ...a: SQLInputValue[]) => say(s).get(...a) as T | undefined,
+    all: <T>(s: string, ...a: SQLInputValue[]) => say(s).all(...a) as T[],
+    run: (s: string, ...a: SQLInputValue[]) => say(s).run(...a),
+    /** How many. */
+    count: (s: string, ...a: SQLInputValue[]) => Number(say(s).get(...a)?.n ?? 0),
+    /** All of it or nothing, and nobody else in between. */
+    safe: <T>(f: () => T): T => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const r = f();
+        db.exec('COMMIT');
+        return r;
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  };
+};
+export type Store = ReturnType<typeof store>;

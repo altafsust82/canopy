@@ -1,0 +1,314 @@
+/* Canopy Calendar: one object that any Node server can use.
+     const cal = calendar({ db, find })
+   db    a node:sqlite database. All tables start with cal_, so it can live inside another product's file.
+   find  (name, owner) => { owner, slug, name, about, photo, colour, back } or null. Says whose calendar a visitor may see.
+     await cal.handle({ method, path, query, body, owner, ip, base })
+       => { status, json | text | file, type, head } or null when the address is not ours */
+import { core, moreOf, type Known, type Options } from './core.ts';
+import { file } from './ics.ts';
+import { ownerSide } from './owner.ts';
+import { header, quiet, roomPage, shell, webFile, E, ver } from './pages.ts';
+import { addDays, local, mins } from './time.ts';
+import {
+  No,
+  type Ask,
+  type Booking,
+  type CalendarRow,
+  type Owner,
+  type Reply,
+  type Request,
+} from './types.ts';
+import { visitor } from './visitor.ts';
+
+export { ver };
+export type { Booking, Ice, Owner, Reply, Request } from './types.ts';
+type Query = Record<string, string | undefined>;
+
+export const calendar = (o: Options) => {
+  const C = core(o),
+    { get, all, run, count, rules, mine } = C,
+    guest = visitor(C),
+    desk = ownerSide(C);
+  type Times = { times: number[]; first?: number };
+
+  /* before times are shown or taken, look at the other calendars once more: at most every ten minutes for looking, every minute for booking */
+  const before = async (k: string, { query, body }: Ask): Promise<void> => {
+    if (!['GET times', 'GET again', 'POST book', 'POST move'].includes(k)) return;
+    let c: CalendarRow | undefined;
+    try {
+      c =
+        k === 'POST move'
+          ? mine(C.byKey(body.t).owner)
+          : C.open(k.startsWith('GET') ? query.who : body.who).c;
+    } catch {
+      return; // the answer itself will say what is wrong
+    }
+    if (c) await (k.startsWith('GET') ? C.refresh(c, 6e5, 2500) : C.refresh(c, 6e4, 4000));
+  };
+  const answer = async (q: Request, what: string): Promise<Reply> => {
+    const k = `${q.method === 'HEAD' ? 'GET' : q.method} ${what}`,
+      mustSignIn = Object.keys(desk).some((x) => x.endsWith(' ' + what)),
+      f = mustSignIn ? desk[k] : guest.api[k];
+    try {
+      if (mustSignIn && !q.owner) throw new No(401, 'Please sign in again.');
+      if (!f) throw new No(404, 'Nothing here.');
+      const a: Ask = {
+        query: q.query || {},
+        body: q.body && typeof q.body === 'object' ? (q.body as Record<string, unknown>) : {},
+        owner: q.owner || '',
+        ip: q.ip || '',
+        name: q.name || '',
+        base: q.base || '',
+      };
+      await before(k, a);
+      return { status: 200, json: await f(a) };
+    } catch (e) {
+      if (!(e instanceof No)) throw e;
+      return { status: e.status, json: { error: e.message, at: e.at } };
+    }
+  };
+
+  /** What can be booked travels inside the page, so the first screen needs no second trip. */
+  const info = (w: Owner, q: Query): string => {
+    try {
+      const x = guest.api['GET open']!({
+        query: { who: w.slug, v: q.v, o: q.o },
+        ...{ body: {}, owner: '', ip: 'page', name: '', base: '' },
+      });
+      return `<script type="application/json" id="cc-info">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`;
+    } catch {
+      return '';
+    }
+  };
+  const bookingPage = (t: string, ics: boolean, base: string): Reply | null => {
+    let b: Known;
+    try {
+      b = C.byKey(t);
+    } catch (e) {
+      if (!(e instanceof No)) throw e;
+      return null;
+    }
+    const w = C.whoOf(b.owner) || { name: 'Your booking', slug: '' };
+    if (!ics)
+      return shell(
+        'Your booking',
+        `${header(w)}<main id="cc-book" data-key="${t}" data-who="${E(w.slug || '')}"></main>`,
+        w,
+      );
+    const l = b.series
+      ? all<Booking>("SELECT * FROM cal_bookings WHERE series=? AND cal=? AND status<>'off'", b.series, b.cal)
+      : [b];
+    return {
+      status: 200,
+      type: 'text/calendar; charset=utf-8',
+      text: file(
+        w.name,
+        (l.length ? l : [b]).map((x) => {
+          const v = guest.seenBy({ ...x, owner: b.owner, rules: b.rules }, w, base);
+          return {
+            ...x,
+            title: x.kind + ' with ' + (v.staff ? v.staff + ', ' : '') + w.name,
+            where: v.room || v.where,
+            text: 'Change or cancel: ' + base + '/cal/b/' + t,
+            /* the visitor's own phone reminds them, a day and two hours before */
+            alarms: [1440, 120],
+          };
+        }),
+      ),
+      head: { ...quiet, 'content-disposition': 'attachment; filename="booking.ics"' },
+    };
+  };
+  const feed = (k: string, base: string): Reply | null => {
+    const c = get<CalendarRow>('SELECT * FROM cal_calendars WHERE feed=?', k);
+    if (!c) return null;
+    const r = rules(c);
+    return {
+      status: 200,
+      type: 'text/calendar; charset=utf-8',
+      text: file(
+        (c.name || C.home) + ' bookings',
+        all<Booking>(
+          "SELECT * FROM cal_bookings WHERE cal=? AND end>? AND status<>'off' ORDER BY start LIMIT 1000",
+          c.id,
+          Date.now() - 90 * 864e5,
+        ).map((b) => {
+          const who = C.personIn(r, b.staff)?.name;
+          return {
+            ...b,
+            title:
+              (b.kind ? b.kind + ': ' + b.name : b.name) +
+              (b.n > 1 ? ` (${b.n})` : '') +
+              (who ? ', ' + who : ''),
+            where: C.video(r, b)
+              ? base + '/cal/room/' + C.roomOf(b) + '#' + C.hostKey(b)
+              : b.place === 'yours'
+                ? b.addr
+                : b.kind
+                  ? r.where
+                  : '',
+            text: [b.reply, b.note].filter(Boolean).join('\n'),
+          };
+        }),
+      ),
+      head: quiet,
+    };
+  };
+
+  return {
+    /** For the host: is booking on, what can be booked, how much is new. */
+    about(owner: string) {
+      const c = mine(owner),
+        r = c && rules(c),
+        w = r && local(r.tz, Date.now()),
+        today = r && w ? (r.special.find((s) => s.date === w.date)?.spans ?? r.hours[w.day] ?? []) : [];
+      return {
+        on: !!r?.on,
+        open:
+          r && w
+            ? {
+                now:
+                  !r.off.some((x) => w.date >= x.from && w.date <= x.to) &&
+                  today.some(([a, b]) => w.min >= mins(a) && w.min < mins(b)),
+              }
+            : null,
+        types: r?.on ? r.types.filter((t) => !t.hidden).map((t) => t.name) : [],
+        news: c
+          ? count("SELECT count(*) n FROM cal_bookings WHERE cal=? AND seen=0 AND kind<>''", c.id) +
+            count('SELECT count(*) n FROM cal_wait WHERE cal=? AND seen=0', c.id)
+          : 0,
+        next: c
+          ? count(
+              "SELECT count(*) n FROM cal_bookings WHERE cal=? AND end>? AND status<>'off' AND kind<>''",
+              c.id,
+              Date.now(),
+            )
+          : 0,
+      };
+    },
+    /** Deletes everything about somebody. */
+    remove(owner: string): void {
+      const c = mine(owner);
+      if (!c) return;
+      C.near.delete(c.id);
+      run('DELETE FROM cal_away WHERE link IN(SELECT id FROM cal_links WHERE cal=?)', c.id);
+      for (const t of ['links', 'bookings', 'people', 'wait', 'once', 'pass'])
+        run(`DELETE FROM cal_${t} WHERE cal=?`, c.id);
+      run('DELETE FROM cal_calendars WHERE id=?', c.id);
+    },
+    /** For assistants: the kinds of visit and the free times, by owner. */
+    visits(owner: string) {
+      const c = mine(owner),
+        r = c && rules(c),
+        w = C.find(null, owner);
+      return r?.on && w
+        ? {
+            tz: r.tz,
+            money: r.money,
+            types: r.types
+              .filter((t) => !t.hidden)
+              .map((t) => ({ id: t.id, name: t.name, mins: t.mins, about: t.about, price: t.price })),
+            times: (type: string, from: string, days: number) =>
+              guest.api['GET times']!({
+                query: { who: w.slug, type, from, days: String(days) },
+                ip: 'assistant' + owner,
+                ...{ body: {}, owner: '', name: '', base: '' },
+              }) as Times,
+          }
+        : null;
+    },
+    /** Every booking with what was told, for the owner's own copy. */
+    list(owner: string) {
+      const c = mine(owner);
+      if (!c) return [];
+      const r = rules(c);
+      return all<Booking & { client: string }>(
+        `SELECT b.*,coalesce(p.note,'') client FROM cal_bookings b LEFT JOIN cal_people p ON p.cal=b.cal AND p.person=b.person
+         WHERE b.cal=? ORDER BY b.start`,
+        c.id,
+      ).map((b) => {
+        const m = moreOf(b);
+        return {
+          ...{ start: b.start, end: b.end, kind: b.kind, place: b.place, name: b.name, reply: b.reply },
+          ...{ addr: b.addr, note: b.note, status: b.status, paid: b.paid, people: b.n, price: b.price },
+          ...{ came: b.mark, staff: C.personIn(r, b.staff)?.name || '', client: b.client },
+          extras: m.extras.join(', '),
+          answers: m.answers.map(([q, a]) => q + ' ' + a).join('; '),
+        };
+      });
+    },
+    count(owner: string, since: number): number {
+      const c = mine(owner);
+      return c
+        ? count("SELECT count(*) n FROM cal_bookings WHERE cal=? AND kind<>'' AND at>=?", c.id, since)
+        : 0;
+    },
+    /** Money written down since a moment, by the day of the visit. */
+    paid(owner: string, since: number): { n: number; sum: number } {
+      const c = mine(owner),
+        x =
+          c &&
+          get<{ n: number; sum: number }>(
+            'SELECT count(*) n,coalesce(sum(paid),0) sum FROM cal_bookings WHERE cal=? AND paid>0 AND start>=?',
+            c.id,
+            since,
+          );
+      return { n: x?.n || 0, sum: x?.sum || 0 };
+    },
+    /** The next free moment for the first kind of visit, in words, by the owner's own clock. Kept for a minute. */
+    soon(owner: string): string {
+      const c = mine(owner),
+        r = c && rules(c),
+        type = r?.types.find((x) => !x.hidden);
+      if (!c || !r?.on || !type) return '';
+      const t = Date.now(),
+        had = C.near.get(c.id);
+      if (had && t - had.t < 6e4 && had.r === c.rules) return had.v;
+      const day = local(r.tz, t).date,
+        say = (x: number, f: Intl.DateTimeFormatOptions) =>
+          new Intl.DateTimeFormat('en-GB', { timeZone: r.tz, ...f }).format(x);
+      let v = '';
+      for (let i = 0; i < 4 && !v; i++) {
+        const x = C.times(c, r, { type }, addDays(day, i * 14), 14, t)[0]?.t;
+        if (!x) continue;
+        const d = local(r.tz, x).date;
+        v =
+          (d === day
+            ? 'Today'
+            : d === addDays(day, 1)
+              ? 'Tomorrow'
+              : say(x, { weekday: 'short', day: 'numeric', month: 'short' })) +
+          ', ' +
+          say(x, { hour: '2-digit', minute: '2-digit' });
+      }
+      if (C.near.size > 3000) C.near.clear();
+      C.near.set(c.id, { t, v, r: c.rules });
+      return v;
+    },
+    /** The booking page, to serve at any address. query: v shows a hidden visit, o is a link for one booking,
+        embed is for inside another website. Then the reply says frame: true, and your server must allow framing. */
+    page(w: Owner, query: Query = {}): Reply {
+      const inside = query.embed !== undefined,
+        p = shell(
+          'Book with ' + w.name,
+          `${header(w, inside)}<main id="cc-book" data-who="${E(w.slug)}"></main>${info(w, query)}`,
+          w,
+          inside,
+        );
+      return inside ? { ...p, frame: true } : p;
+    },
+    async handle(q: Request): Promise<Reply | null> {
+      const api = q.path.match(/^\/api\/cal\/([a-z]+)$/)?.[1];
+      if (api) return answer(q, api);
+      if (!['GET', 'HEAD'].includes(q.method) || !q.path.startsWith('/cal/')) return null;
+      const web = webFile(q.path, q.query?.v);
+      if (web) return web;
+      const b = q.path.match(/^\/cal\/b\/([0-9a-f]{48})(\.ics)?$/);
+      if (b) return bookingPage(b[1]!, !!b[2], q.base || '');
+      const room = q.path.match(/^\/cal\/room\/([0-9a-f]{32})$/);
+      if (room) return roomPage(room[1]!);
+      const f = q.path.match(/^\/cal\/feed\/([0-9a-f]{48})\.ics$/);
+      return f ? feed(f[1]!, q.base || '') : null;
+    },
+  };
+};
+export type Calendar = ReturnType<typeof calendar>;

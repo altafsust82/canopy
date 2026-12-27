@@ -1,0 +1,480 @@
+// What the owner can do at their desk: bookings, clients, settings, the team, passes, links and other calendars.
+import { address, read } from './away.ts';
+import { DAY, id, moreOf, sha, soonish, type Core } from './core.ts';
+import { Oops } from './get.ts';
+import { numbers } from './numbers.ts';
+import { clean, start as begin, text } from './rules.ts';
+import { isDate, local } from './time.ts';
+import { No, type Api, type Booking, type CalendarRow, type Rules, type Visit } from './types.ts';
+
+type Waiting = {
+  id: string;
+  type: string;
+  staff: string;
+  name: string;
+  reply: string;
+  note: string;
+  a: string;
+  b: string;
+  n: number;
+  at: number;
+};
+/* letters and digits nobody mixes up when reading a code out loud */
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const passCode = () => {
+  let c = '';
+  while (c.length < 10) {
+    const b = parseInt(id(1), 16);
+    if (b < 248) c += LETTERS[b % 31];
+  }
+  return c;
+};
+
+export const ownerSide = (C: Core) => {
+  const { get, all, run, safe, slow, count, rules, mine, must } = C;
+
+  const forDesk = (r: Rules) => (b: Booking) => {
+    const m = moreOf(b);
+    return {
+      ...(C.video(r, b) ? { room: '/cal/room/' + C.roomOf(b) + '#' + C.hostKey(b) } : {}),
+      ...{ id: b.id, start: b.start, end: b.end, type: b.type, kind: b.kind, place: b.place },
+      ...{ name: b.name, reply: b.reply, addr: b.addr, note: b.note, status: b.status, at: b.at },
+      ...{ seen: !!b.seen, paid: b.paid, staff: b.staff, n: b.n, price: b.price, mark: b.mark },
+      ...{ series: b.series, pass: !!b.pass, person: b.person, told: b.told },
+      answers: m.answers,
+      extras: m.extras,
+    };
+  };
+
+  /** Who is waiting, and the first time that would suit each of them now. */
+  const waiting = (c: CalendarRow, r: Rules) => {
+    const today = local(r.tz, Date.now()).date;
+    run('DELETE FROM cal_wait WHERE cal=? AND b<?', c.id, today);
+    return all<Waiting>('SELECT * FROM cal_wait WHERE cal=? ORDER BY at LIMIT 100', c.id).map((w, i) => {
+      const type = r.types.find((t) => t.id === w.type),
+        from = w.a > today ? w.a : today,
+        days = Math.min(62, Math.round((Date.parse(w.b) - Date.parse(from)) / DAY) + 1);
+      return {
+        ...{ id: w.id, type: w.type, kind: type?.name || '', staff: w.staff, name: w.name, reply: w.reply },
+        ...{ note: w.note, a: w.a, b: w.b, n: w.n },
+        /* looking takes time, so only for the first twenty */
+        free:
+          type && r.on && i < 20 ? C.times(c, r, { type, staff: w.staff, n: w.n }, from, days)[0]?.t || 0 : 0,
+      };
+    });
+  };
+
+  const desk = (owner: string) => {
+    const c = mine(owner);
+    if (!c) return { ready: false as const };
+    const t = Date.now(),
+      r = rules(c),
+      links = all<{ id: string; name: string; ok: number; err: string; staff: string }>(
+        'SELECT id,name,ok,err,staff FROM cal_links WHERE cal=? ORDER BY rowid',
+        c.id,
+      );
+    run('DELETE FROM cal_once WHERE cal=? AND until<?', c.id, t);
+    return {
+      ready: true as const,
+      rules: r,
+      links,
+      away: links.length
+        ? C.away(c, t - 36 * 36e5, t + 130 * DAY)
+            .slice(0, 3000)
+            .map((x) => [x.start, x.end])
+        : [],
+      feed: c.feed,
+      now: t,
+      next: all<Booking>(
+        "SELECT * FROM cal_bookings WHERE cal=? AND end>? AND status<>'off' ORDER BY start LIMIT 500",
+        c.id,
+        t - 36 * 36e5,
+      ).map(forDesk(r)),
+      past: all<Booking>(
+        "SELECT * FROM cal_bookings WHERE cal=? AND (end<=? OR status='off') AND kind<>'' ORDER BY start DESC LIMIT 40",
+        c.id,
+        t,
+      ).map(forDesk(r)),
+      wait: waiting(c, r),
+      once: all('SELECT id,type,note,until FROM cal_once WHERE cal=? ORDER BY at DESC LIMIT 50', c.id),
+      passes: all(
+        'SELECT id,code,name,type,total,left,until FROM cal_pass WHERE cal=? ORDER BY at DESC LIMIT 200',
+        c.id,
+      ),
+    };
+  };
+  type Row = Booking | undefined;
+  const own = (c: CalendarRow, k: unknown): Booking => {
+    const b: Row =
+      typeof k === 'string'
+        ? get<Booking>('SELECT * FROM cal_bookings WHERE id=? AND cal=?', k, c.id)
+        : undefined;
+    if (!b) throw new No(404, 'This booking was not found.');
+    return b;
+  };
+  const kindOf = (r: Rules, k: unknown): Visit => {
+    const t = r.types.find((x) => x.id === k);
+    if (!t) throw new No(400, 'Choose the kind of visit.', 'type');
+    return t;
+  };
+  const inTeam = (r: Rules, v: unknown): string => C.personIn(r, text(v, 12))?.id || '';
+
+  const api: Api = {
+    'GET desk': ({ owner }) => desk(owner),
+    'POST begin'({ owner, body, name }) {
+      if (!mine(owner))
+        run(
+          'INSERT INTO cal_calendars VALUES(?,?,?,?,?,?)',
+          ...[id(), owner, name],
+          JSON.stringify(
+            begin({
+              tz: body.tz,
+              money: body.money,
+              types: Array.isArray(body.types)
+                ? (body.types as unknown[]).map((t) => ({ name: text(t, 60) })).filter((t) => t.name)
+                : [],
+            }),
+          ),
+          ...[id(24), Date.now()],
+        );
+      return desk(owner);
+    },
+    'PUT rules'({ owner, body }) {
+      slow('r' + owner, 600, 10);
+      const c = must(owner),
+        old = rules(c),
+        x = clean(body.rules, old);
+      if (!x.rules) throw new No(400, x.error, x.day);
+      for (const p of old.staff)
+        if (!x.rules.staff.some((y) => y.id === p.id)) {
+          const n = count(
+            "SELECT count(*) n FROM cal_bookings WHERE cal=? AND staff=? AND kind<>'' AND status<>'off' AND start>?",
+            ...[c.id, p.id, Date.now()],
+          );
+          if (n)
+            throw new No(
+              400,
+              `${p.name} still has ${n} ${n === 1 ? 'visit' : 'visits'}. Move or cancel them first.`,
+            );
+          run('UPDATE cal_links SET staff=? WHERE cal=? AND staff=?', '', c.id, p.id);
+        }
+      run('UPDATE cal_calendars SET rules=? WHERE id=?', JSON.stringify(x.rules), c.id);
+      return desk(owner);
+    },
+    'POST seen'({ owner }) {
+      const c = mine(owner);
+      if (c) {
+        run('UPDATE cal_bookings SET seen=1 WHERE cal=? AND seen=0', c.id);
+        run('UPDATE cal_wait SET seen=1 WHERE cal=? AND seen=0', c.id);
+      }
+      return { ok: 1 };
+    },
+
+    /* ---- bookings ---- */
+    'POST answer'({ owner, body }) {
+      const c = mine(owner),
+        b =
+          c && typeof body.id === 'string'
+            ? get<Booking>('SELECT * FROM cal_bookings WHERE id=? AND cal=?', body.id, c.id)
+            : undefined;
+      if (c && b && b.status !== 'off')
+        safe(() => {
+          /* a request for several dates is answered as one, and so is "cancel all of them" */
+          const l =
+            b.series && (b.status === 'ask' || body.all === true)
+              ? all<Booking>(
+                  "SELECT * FROM cal_bookings WHERE series=? AND cal=? AND status<>'off' AND start>=?",
+                  ...[b.series, c.id, Math.min(b.start, Date.now())],
+                )
+              : [b];
+          for (const x of l)
+            if (body.yes) run("UPDATE cal_bookings SET status='ok' WHERE id=?", x.id);
+            else C.drop(x, b.seen ? 1 : 0);
+        });
+      if (c) C.near.delete(c.id);
+      return desk(owner);
+    },
+    /* written in by the owner: opening hours and limits do not apply, but nothing may be on top of something else */
+    'POST add'({ owner, body, base }) {
+      const c = must(owner),
+        r = rules(c),
+        type = kindOf(r, body.type),
+        start = Number(body.start),
+        mins = Number(body.mins) || type.mins,
+        name = text(body.name, 60),
+        weeks = [1, 2, 4].includes(Number(body.weeks)) ? Number(body.weeks) : 1,
+        times = Math.max(1, Math.min(12, Number(body.times) || 1)),
+        n = Math.max(1, Math.min(type.seats, Number(body.n) || 1));
+      if (!name) throw new No(400, 'Add a name.', 'name');
+      if (!soonish(start)) throw new No(400, 'Choose a day and a time.', 'start');
+      if (!Number.isInteger(mins) || mins < 5 || mins > 1440)
+        throw new No(400, 'Check how long it takes.', 'mins');
+      if (!Number.isInteger(times) || !Number.isInteger(n)) throw new No(400, 'Check the numbers.');
+      slow('x' + owner, 200, 60);
+      let key = '';
+      safe(() => {
+        const series = times > 1 ? id() : '',
+          able = C.team(r, type);
+        for (let i = 0; i < times; i++) {
+          const a = C.weeksOn(r, start, i * weeks),
+            b = a + mins * 6e4,
+            want = inTeam(r, body.staff),
+            staff = want ? [want] : able.length ? able.map((p) => p.id) : [''],
+            fits = staff.find((s) => !C.clash(c, a, b, s, { type, n }));
+          if (fits === undefined)
+            throw new No(
+              409,
+              times > 1
+                ? `There is already something on ${new Intl.DateTimeFormat('en-GB', { timeZone: r.tz, day: 'numeric', month: 'long' }).format(a)}.`
+                : 'There is already something at that time.',
+              'start',
+            );
+          const made = C.write(c, {
+            ...{ start: a, end: b, type: type.id, kind: type.name, place: type.place, name, status: 'ok' },
+            ...{ reply: text(body.reply, 120), addr: text(body.addr, 160), note: text(body.note, 500) },
+            ...{ staff: fits, n, price: type.price * n, series, seen: 1 },
+          });
+          key ||= made.key;
+        }
+        if (typeof body.wait === 'string') run('DELETE FROM cal_wait WHERE id=? AND cal=?', body.wait, c.id);
+      });
+      C.near.delete(c.id);
+      return { ...desk(owner), made: base + '/cal/b/' + key };
+    },
+    'POST shift'({ owner, body }) {
+      const c = must(owner),
+        r = rules(c),
+        b = own(c, body.id),
+        start = Number(body.start),
+        staff = r.staff.length ? inTeam(r, body.staff) || b.staff : b.staff,
+        type = r.types.find((t) => t.id === b.type);
+      if (b.status === 'off') throw new No(400, 'This booking is cancelled.');
+      if (!soonish(start)) throw new No(400, 'Choose a day and a time.', 'start');
+      slow('x' + owner, 200, 60);
+      safe(() => {
+        const end = start + b.end - b.start;
+        if (C.clash(c, start, end, staff, { not: b.id, n: b.n, ...(type ? { type } : {}) }))
+          throw new No(409, 'There is already something at that time.', 'start');
+        run('UPDATE cal_bookings SET start=?,end=?,staff=?,told=0 WHERE id=?', start, end, staff, b.id);
+      });
+      C.near.delete(c.id);
+      return desk(owner);
+    },
+    'POST mark'({ owner, body }) {
+      const c = must(owner),
+        m = body.mark === 'came' || body.mark === 'missed' ? body.mark : '';
+      run(
+        "UPDATE cal_bookings SET mark=? WHERE id=? AND cal=? AND kind<>'' AND status='ok' AND start<?",
+        ...[m, own(c, body.id).id, c.id, Date.now()],
+      );
+      return desk(owner);
+    },
+    'POST told'({ owner, body }) {
+      const c = must(owner);
+      run('UPDATE cal_bookings SET told=? WHERE id=?', Date.now(), own(c, body.id).id);
+      return desk(owner);
+    },
+    'POST block'({ owner, body }) {
+      const c = must(owner),
+        a = Number(body.start),
+        b = Number(body.end),
+        staff = inTeam(rules(c), body.staff);
+      if (
+        !Number.isSafeInteger(a) ||
+        !Number.isSafeInteger(b) ||
+        b <= a ||
+        b - a > 31 * DAY ||
+        a < Date.now() - DAY ||
+        a > Date.now() + 800 * DAY
+      )
+        throw new No(400, 'Check the start and end time.');
+      slow('x' + owner, 200, 60);
+      safe(() => {
+        if (C.clash(c, a, b, staff)) throw new No(409, 'There is already something at that time.');
+        C.write(c, { start: a, end: b, name: text(body.note, 60) || 'Busy', status: 'ok', seen: 1, staff });
+      });
+      C.near.delete(c.id);
+      return desk(owner);
+    },
+    'POST paid'({ owner, body }) {
+      const c = mine(owner),
+        n = Math.round(Number(body.sum) * 100) / 100;
+      if (!(n >= 0 && n < 1e9)) throw new No(400, 'Write the amount as a number.', 'sum');
+      if (c && typeof body.id === 'string')
+        run(
+          "UPDATE cal_bookings SET paid=? WHERE id=? AND cal=? AND kind<>'' AND status='ok'",
+          ...[n, body.id, c.id],
+        );
+      return desk(owner);
+    },
+    'POST unwait'({ owner, body }) {
+      const c = must(owner);
+      run('DELETE FROM cal_wait WHERE id=? AND cal=?', text(body.id, 40), c.id);
+      return desk(owner);
+    },
+
+    /* ---- clients: nothing to fill in, they come from the bookings ---- */
+    'GET people'({ owner }) {
+      const c = must(owner),
+        t = Date.now();
+      return {
+        people: all(
+          `SELECT b.person,max(b.start) last,min(CASE WHEN b.start>? AND b.status<>'off' THEN b.start END) next,
+             sum(b.status<>'off') n,sum(b.mark='missed') missed,sum(b.status='off') off,sum(b.paid) paid,
+             (SELECT name FROM cal_bookings x WHERE x.cal=b.cal AND x.person=b.person ORDER BY at DESC,rowid DESC LIMIT 1) name,
+             (SELECT reply FROM cal_bookings x WHERE x.cal=b.cal AND x.person=b.person ORDER BY at DESC LIMIT 1) reply,
+             coalesce((SELECT note FROM cal_people p WHERE p.cal=b.cal AND p.person=b.person),'') note
+           FROM cal_bookings b WHERE b.cal=? AND b.kind<>'' AND b.person<>'' GROUP BY b.person ORDER BY max(b.start) DESC LIMIT 1000`,
+          t,
+          c.id,
+        ),
+      };
+    },
+    'GET person'({ owner, query }) {
+      const c = must(owner);
+      return {
+        bookings: all<Booking>(
+          "SELECT * FROM cal_bookings WHERE cal=? AND person=? AND kind<>'' ORDER BY start DESC LIMIT 100",
+          c.id,
+          query.p || '',
+        ).map(forDesk(rules(c))),
+      };
+    },
+    'POST person'({ owner, body }) {
+      const c = must(owner),
+        p = text(body.p, 140),
+        note = text(body.note, 1000);
+      if (!count('SELECT count(*) n FROM cal_bookings WHERE cal=? AND person=?', c.id, p))
+        throw new No(404, 'This client was not found.');
+      if (note) run('INSERT OR REPLACE INTO cal_people VALUES(?,?,?)', c.id, p, note);
+      else run('DELETE FROM cal_people WHERE cal=? AND person=?', c.id, p);
+      return { ok: 1 };
+    },
+    /* somebody asks to be forgotten: the visits stay as numbers, the person goes */
+    'POST forget'({ owner, body }) {
+      const c = must(owner),
+        p = text(body.p, 140);
+      if (
+        count(
+          "SELECT count(*) n FROM cal_bookings WHERE cal=? AND person=? AND status<>'off' AND end>?",
+          ...[c.id, p, Date.now()],
+        )
+      )
+        throw new No(400, 'This client still has a visit ahead. Cancel it first.');
+      if (p)
+        safe(() => {
+          run(
+            "UPDATE cal_bookings SET name='Removed',reply='',addr='',note='',more='',person='' WHERE cal=? AND person=?",
+            c.id,
+            p,
+          );
+          run('DELETE FROM cal_people WHERE cal=? AND person=?', c.id, p);
+          run('DELETE FROM cal_wait WHERE cal=? AND person=?', c.id, p);
+        });
+      return { ok: 1 };
+    },
+    'GET numbers'({ owner, query }) {
+      const c = must(owner),
+        days = [30, 90, 365].includes(Number(query.days)) ? Number(query.days) : 30;
+      return numbers(C, c, days);
+    },
+
+    /* ---- a link for one person, for one booking ---- */
+    'POST once'({ owner, body, base }) {
+      const c = must(owner),
+        type = kindOf(rules(c), body.type),
+        days = [1, 7, 30].includes(Number(body.days)) ? Number(body.days) : 7,
+        key = id();
+      slow('o' + owner, 100, 60);
+      if (count('SELECT count(*) n FROM cal_once WHERE cal=?', c.id) >= 50)
+        throw new No(400, 'Fifty open links is the most. Remove one first.');
+      run(
+        'INSERT INTO cal_once VALUES(?,?,?,?,?,?,?)',
+        ...[id(), c.id, sha(key), type.id, text(body.note, 60), Date.now() + days * DAY, Date.now()],
+      );
+      return { ...desk(owner), made: key, base };
+    },
+    'POST unonce'({ owner, body }) {
+      const c = must(owner);
+      run('DELETE FROM cal_once WHERE id=? AND cal=?', text(body.id, 40), c.id);
+      return desk(owner);
+    },
+
+    /* ---- passes: ten visits with one code. The money is between the owner and the client. ---- */
+    'POST pass'({ owner, body }) {
+      const c = must(owner),
+        name = text(body.name, 60),
+        total = Number(body.total),
+        until = isDate(body.until) ? body.until : '',
+        type = body.type ? kindOf(rules(c), body.type).id : '';
+      if (!name) throw new No(400, 'Who is it for?', 'name');
+      if (!Number.isInteger(total) || total < 1 || total > 200)
+        throw new No(400, 'A pass has between 1 and 200 visits.', 'total');
+      slow('o' + owner, 100, 60);
+      run(
+        'INSERT INTO cal_pass VALUES(?,?,?,?,?,?,?,?,?)',
+        ...[id(), c.id, passCode(), name, type, total, total, until, Date.now()],
+      );
+      return desk(owner);
+    },
+    'POST unpass'({ owner, body }) {
+      const c = must(owner);
+      run('DELETE FROM cal_pass WHERE id=? AND cal=?', text(body.id, 40), c.id);
+      return desk(owner);
+    },
+
+    /* ---- another calendar of the owner. Its address is kept, its events are not: only the busy times. ---- */
+    async 'POST link'({ owner, body }) {
+      const c = must(owner);
+      slow('l' + owner, 20, 60);
+      if (count('SELECT count(*) n FROM cal_links WHERE cal=?', c.id) >= 12)
+        throw new No(400, 'Twelve calendars is the most. Remove one first.');
+      const a = address(text(body.url, 900));
+      if (a.error !== undefined) throw new No(400, a.error, 'url');
+      const again = () => {
+        if (get('SELECT 1 FROM cal_links WHERE cal=? AND url=?', c.id, a.url))
+          throw new No(400, 'This calendar is already here.', 'url');
+      };
+      again();
+      let x: ReturnType<typeof read>;
+      try {
+        x = read(await C.fetch(a.url), { home: rules(c).tz });
+        if (!x) throw new Oops('That address does not lead to a calendar.');
+      } catch (e) {
+        throw new No(400, e instanceof Oops ? e.message : 'That calendar could not be read.', 'url');
+      }
+      const k = id(),
+        t = Date.now(),
+        { name, busy } = x;
+      safe(() => {
+        again();
+        run(
+          "INSERT INTO cal_links(id,cal,name,url,tried,ok,err,staff) VALUES(?,?,?,?,?,?,'',?)",
+          ...[k, c.id, (name && !name.includes('@') ? a.brand + ', ' + name : a.brand).slice(0, 60)],
+          ...[a.url, t, t, inTeam(rules(c), body.staff)],
+        );
+        for (const [p, q] of busy) run('INSERT INTO cal_away VALUES(?,?,?)', k, p, q);
+      });
+      C.near.delete(c.id);
+      return desk(owner);
+    },
+    'POST unlink'({ owner, body }) {
+      const c = mine(owner);
+      if (c && typeof body.id === 'string') run('DELETE FROM cal_links WHERE id=? AND cal=?', body.id, c.id);
+      if (c) C.near.delete(c.id);
+      return desk(owner);
+    },
+    async 'POST relink'({ owner }) {
+      const c = mine(owner);
+      slow('l' + owner, 20, 60);
+      if (c) await C.refresh(c, 3e4, 12e3);
+      return desk(owner);
+    },
+    'POST feed'({ owner }) {
+      const c = mine(owner);
+      if (c) run('UPDATE cal_calendars SET feed=? WHERE id=?', id(24), c.id);
+      return desk(owner);
+    },
+  };
+  return api;
+};

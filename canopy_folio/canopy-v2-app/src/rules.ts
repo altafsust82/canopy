@@ -64,10 +64,12 @@ const CURRENCY: Record<string, string> = {
   PE: 'PEN', JP: 'JPY', KR: 'KRW', CN: 'CNY', HK: 'HKD', SG: 'SGD', MY: 'MYR', ID: 'IDR', PH: 'PHP', TH: 'THB', VN: 'VND',
 };
 
+/** The money of a country: "GBP" for GB. */
+export const moneyOf = (cc: string): string => (EURO.includes(cc) ? 'EUR' : CURRENCY[cc] || 'USD');
 export const cash = (n: number, cc: string): string =>
   new Intl.NumberFormat('en', {
     style: 'currency',
-    currency: EURO.includes(cc) ? 'EUR' : CURRENCY[cc] || 'USD',
+    currency: moneyOf(cc),
     minimumFractionDigits: n % 1 ? 2 : 0,
     maximumFractionDigits: 2,
   }).format(n);
