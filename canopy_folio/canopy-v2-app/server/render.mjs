@@ -24,4 +24,5 @@ export const setup=root=>{
   const accounts=l=>Object.keys(l.links).map(k=>({name:k==='web'?'Website':nets.get(k)?.n,url:safe(k,l.links[k])})).filter(a=>a.url&&a.name);
   const json=(l,o)=>({name:l.name,username:o.un,job:l.job,about:l.about,summary:l.line||undefined,town:l.town||undefined,services:l.services,links:accounts(l),contact:Object.fromEntries([...l.facts.filter(f=>f[0]!=='Hours').map(([k,v])=>[k.toLowerCase(),v]),...(l.wa?[['whatsapp',l.links.whatsapp]]:[])]),hours:l.facts.find(f=>f[0]==='Hours')?.[1],photo:l.photo?o.base+l.photo:undefined,work:l.work?.length?l.work.map(w=>o.base+w):undefined,message:l.msg?o.url+'#message':undefined,booking:o.book?o.base+o.book:undefined,url:o.url,updated:new Date(o.at).toISOString()});
   const colour=l=>l.look==='photo'?page.tone(l.job).c:ST.IDS.includes(l.look)&&l.look!=='wall'?ST.back(l.look,l.job):page.tone(l.job).c;
-  return{colour,clean,pub,html,json,css,E,at,str,mailOk:R.mailOk,qr:g.CanopyQR}};
+  const glow=l=>{const t=page.tone(l.job);return[t.g1,t.g2]};
+  return{colour,glow,clean,pub,html,json,css,E,at,str,mailOk:R.mailOk,qr:g.CanopyQR}};
