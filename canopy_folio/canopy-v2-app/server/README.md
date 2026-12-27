@@ -19,6 +19,7 @@ While the Google app is in "testing", only people you add as test users can sign
 
 - `storage/canopy.db`: people, pages, photos, messages and follows. Back this folder up and never share it.
 - `server/server.mjs`: addresses and rules. `auth.mjs`: passwords and sessions. `oidc.mjs`: Google and Microsoft. `render.mjs`: draws published pages. `store.mjs`: the database.
+- `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first.
 - `rules.js`: what a page may show. The app and the server share it.
 
 ## Addresses
