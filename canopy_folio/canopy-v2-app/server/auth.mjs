@@ -15,6 +15,7 @@ export const sessions=(s,secure)=>{const name=secure?'__Host-canopy':'canopy',co
   const read=q=>(q.headers.cookie||'').split(/;\s*/).find(c=>c.startsWith(name+'='))?.slice(name.length+1)||'';
   return{start(user){const t=id(32);s.run('DELETE FROM sessions WHERE expires<?',Date.now());s.run('INSERT INTO sessions VALUES(?,?,?)',sha(t),user,Date.now()+DAYS*864e5);return cookie(t,DAYS*86400)},
     who(q){const t=read(q);return t?s.get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user WHERE s.hash=? AND s.expires>?',sha(t),Date.now()):undefined},
+    count:user=>s.get('SELECT count(*) n FROM sessions WHERE user=? AND expires>?',user,Date.now()).n,others(q,user){s.run('DELETE FROM sessions WHERE user=? AND hash<>?',user,sha(read(q)))},
     end(q){const t=read(q);if(t)s.run('DELETE FROM sessions WHERE hash=?',sha(t));return cookie('',0)}}};
 export const limiter=()=>{const m=new Map();setInterval(()=>{const t=Date.now();for(const[k,v]of m)if(v.end<t)m.delete(k)},6e4).unref();
   return{over(k,max,ms){const t=Date.now();let v=m.get(k);if(!v||v.end<t)m.set(k,v={n:0,end:t+ms});return++v.n>max},clear:k=>m.delete(k)}};

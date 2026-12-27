@@ -2,7 +2,7 @@
 import {DatabaseSync} from 'node:sqlite';import fs from 'node:fs';import path from 'node:path';
 export const open=dir=>{
   fs.mkdirSync(dir,{recursive:true});const db=new DatabaseSync(path.join(dir,'canopy.db'));
-  db.exec('PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3000;');
+  db.exec('PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3000;PRAGMA secure_delete=ON;');
   if(db.prepare('PRAGMA user_version').get().user_version<1)db.exec(`BEGIN;
     CREATE TABLE users(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE COLLATE NOCASE,pass TEXT,created INTEGER NOT NULL);
     CREATE TABLE sessions(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL);

@@ -33,6 +33,14 @@ While the Google app is in "testing", only people you add as test users can sign
 - `/name/mcp`: the page's address for AI assistants (MCP). `/name/llms.txt` and `/name/canopy.json`: the same page as plain text and as a list of what an assistant can do.
 - `/switch`: how to bring a page over. `/privacy`: what is kept. `/new`: what changed.
 
+## Safety
+
+- Canopy answers only to its own addresses: this computer, the home network, and `CANOPY_URL`. Any other name gets "421".
+- `CANOPY_URL` must start with `https://`, or Canopy does not start.
+- Once a day the database is copied to `storage/backups` and checked. Copies are kept for a week. To go back: close Canopy, move `canopy.db`, `canopy.db-wal` and `canopy.db-shm` out of `storage`, then put a copy there and name it `canopy.db`. The copies are on the same disk, so keep another one somewhere else.
+- My account shows how many devices are signed in, and can sign out the others.
+- Before strangers can sign up, Canopy still needs https, an email check, a copy kept elsewhere and a screen for reports.
+
 ## Messages, following and codes
 
 - Visitors write through the form on a page. Messages arrive under My account, Messages. Only the page's owner can read them. There is a limit per visitor and per page against spam. The owner can switch messages off.
