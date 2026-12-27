@@ -15,6 +15,8 @@ A page for your work in seconds: say what you do, add where people can find you,
 - AI assistants can read a page and prepare a message or booking. A person always confirms.
 - Everything can be downloaded in one ZIP.
 - Messages from visitors, work photos, following, a QR code and a link preview picture.
+- 32 page looks, each with light, dark and automatic.
+- Other calendars block busy times, and video bookings get a private room.
 - Booking: visitors pick a free time. This is [Canopy Calendar](canopy_folio/canopy-calendar/), which also runs on its own.
 
 ## Run it

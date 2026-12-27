@@ -21,8 +21,9 @@ While the Google app is in "testing", only people you add as test users can sign
 
 - `storage/canopy.db`: people, pages, photos, messages and follows. Back this folder up and never share it.
 - `server/server.mjs`: addresses and rules. `auth.mjs`: passwords and sessions. `oidc.mjs`: Google and Microsoft. `render.mjs`: draws published pages. `store.mjs`: the database.
-- `import.mjs`: reads a page someone brings over. `agent.mjs`: what AI assistants may do. `export.mjs`: the download of everything. `pages.mjs`: the pages at `/switch`, `/privacy` and `/new`.
+- `import.mjs`: reads a page someone brings over. `agent.mjs`: what AI assistants may do. `export.mjs`: the download of everything. `unsafe.mjs`: the list of harmful websites. `pages.mjs`: the pages at `/switch`, `/privacy` and `/new`.
 - `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first. `worlds.js` draws Linen, Menu, Cubist and Clinic, and holds light and dark, corners, spacing, badges, projects and timelines for all of them.
+- `drawn.js` draws ten more full styles, such as Leafy gate, String lights and Coffee counter. With the photo page, the seven styles above and 14 older looks, that makes 32.
 - `rules.js`: what a page may show. The app and the server share it.
 
 ## Addresses
@@ -82,9 +83,17 @@ There is no email sender yet, so nobody can reset a password by themselves. You 
 - Terms, a legal check of the privacy page, and someone who reads the reports.
 - Regular backups of `storage/`.
 
+## Pictures
+
+Each example picture is saved twice, as `.webp` and `.avif`. The server sends the smaller AVIF at the `.webp` address to browsers that can show it.
+
+## Harmful links
+
+Once a day Canopy fetches a public list of harmful websites (Phishing.Database, MIT licence) and compares links on this computer. No link, page or person is sent anywhere. Links on the list are hidden and cannot be published. A link behind a shortener cannot be judged.
+
 ## After changing the profiles or older designs
 
-Run `node tools/build.mjs`. It writes `build/profiles.js` (loaded at the start) and `build/designs.js` (loaded only when an older design is shown).
+Run `node tools/build.mjs`. `KEEP` in that file lists the older looks that are used. It writes `build/profiles.js` (loaded at the start) and `build/designs.js` (loaded only when an older design is shown).
 
 Files are sent with a version in their address, so browsers keep them until they change. Restart Canopy after changing files on the server.
 

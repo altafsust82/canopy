@@ -38,8 +38,16 @@ Canopy uses it exactly this way, in `canopy-v2-app/server/server.mjs`. Without t
 ## What is where
 
 - `src/slots.mjs` : works out the free times. No storage, no clock of its own, easy to test.
-- `src/time.mjs` : time zones and clock changes. `src/rules.mjs` : hours, visits and limits. `src/ics.mjs` : calendar files.
-- `src/calendar.mjs` : bookings and addresses. `web/` : what people see. `test/run.mjs` : `node test/run.mjs`
+- `src/time.mjs` : time zones and clock changes. `src/rules.mjs` : hours, visits and limits. `src/ics.mjs` : calendar files. `src/away.mjs` and `src/get.mjs` : reading other calendars. `src/room.mjs` : the video room.
+- `src/calendar.mjs` : bookings and addresses. `web/` : what people see. `test/run.mjs` : `node test/run.mjs` and `node test/links.mjs`
+
+## Other calendars
+
+The owner pastes the private address of a Google, Outlook or Apple calendar under Settings. Busy times there cannot be booked here. Only the times are kept, never what they are for. Calendars are read again regularly and just before a booking.
+
+## Video room
+
+Each video booking gets a private room, open from 15 minutes before. Picture and sound go straight between the two browsers. Cameras need https, except on the computer it runs on. People on different networks need a helper: set `CALENDAR_ICE` to `stun:host:port` or `turn:host:port|name|password`, separated by spaces (inside another product, pass `ice` to `calendar()`).
 
 ## Good to know
 
@@ -51,5 +59,4 @@ Canopy uses it exactly this way, in `canopy-v2-app/server/server.mjs`. Without t
 ## Not there yet
 
 - Emails: confirmations, reminders and "somebody booked" need an email sender.
-- Reading busy times from Google or Outlook, so those can still clash.
 - Group classes (more than one person per time), payments, several staff.

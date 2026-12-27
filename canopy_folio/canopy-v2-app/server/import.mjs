@@ -32,6 +32,12 @@ export const read=(html,url,h)=>{url=old(url);let host='';try{host=new URL(url).
   const feel=feels(text(html).slice(0,60000)+' '+all);
   try{pic=pic?new URL(un(pic),url).href:''}catch{pic=''}
   return{feel,name,line:line.slice(0,140),job,nets,more:more.filter(m=>!h.risky(m.u)).slice(0,20),mail:h.mailOk(mail)?mail:'',tel:tel.replace(/[^+\d\s()-]/g,'').slice(0,24),pic}};
+/* words and links somebody copied by hand: "My shop: shop.com", a name above its link, or "Instagram: @me" */
+export const readText=(t,h)=>{const e=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';'),LK=/(?:https?:\/\/|www\.)[^\s<>"]+|(?<![@\w.])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"]*)?/i,MAIL=/[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}/,said=[],as=[];let wait='';
+  for(const raw of t.slice(0,2e5).split(/\r?\n/).slice(0,400)){const l=raw.replace(/\s+/g,' ').replace(/^[-*•\d.)\s]+(?=\S)/,'').trim();if(!l)continue;const m=l.match(MAIL);if(m){as.push(`<a href="mailto:${e(m[0])}">Email</a>`);continue}
+    const k=l.match(/^([\p{L} ]{1,24}?)\s*[:\-–]\s*@?([\w.-]{2,60})$/u),n=k&&!LK.test(l)&&h.netNamed(k[1].trim(),k[2]);if(n){as.push(`<a href="${e(n)}"></a>`);continue}
+    const u=l.match(LK);if(u){const a=u[0].replace(/[),.;]+$/,''),r=(l.slice(0,u.index)+' '+l.slice(u.index+u[0].length)).replace(/\s+/g,' ').replace(/^[\s:\-–|(]+|[\s:\-–|()]+$/g,'');if(!r&&wait&&said.at(-1)===wait)said.pop();as.push(`<a href="${e(/^https?:/i.test(a)?a:'https://'+a)}">${e(r||wait)}</a>`);wait=''}else{said.push(l);wait=l.length<=60?l:''}}
+  const name=said[0]&&said[0].length<=40?said.shift():'',r=read(`<title>${e(name)}</title><meta name="description" content="${e(said.join(' ').slice(0,300))}">${as.join('')}`,'https://web.archive.org/',h);return r};
 /* a saved Read.cv or similar export */
 export const readJson=(o,h)=>{const html='<script type="application/json">'+JSON.stringify(o).replace(/</g,'\\u003c')+'</script>',r=read(html,'https://read.cv/',h),g=o.general||o.profile||o.basics||o;return{...r,feel:r.feel||feels(JSON.stringify(o).slice(0,60000)),name:String(g.displayName||g.name||r.name||'').slice(0,40),line:String(g.byline||g.about||g.summary||g.label||r.line||'').replace(/\s+/g,' ').slice(0,140)}};
 /* a ZIP export: only the text files inside are opened, one at a time and never larger than 3 MB */

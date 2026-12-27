@@ -30,6 +30,11 @@ export const open=dir=>{
     ALTER TABLE messages ADD COLUMN won REAL NOT NULL DEFAULT 0;
     CREATE TABLE proofs(user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,site TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(user,site)) WITHOUT ROWID;
     PRAGMA user_version=4;COMMIT;`);
+  /* 5: when the owner answered a message, and how often a follow-up went out */
+  if(db.prepare('PRAGMA user_version').get().user_version<5)db.exec(`BEGIN;
+    ALTER TABLE messages ADD COLUMN sent INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE messages ADD COLUMN nudged INTEGER NOT NULL DEFAULT 0;
+    PRAGMA user_version=5;COMMIT;`);
   const c=new Map(),q=s=>{let p=c.get(s);if(!p)c.set(s,p=db.prepare(s));return p};
   return{db,get:(s,...a)=>q(s).get(...a),all:(s,...a)=>q(s).all(...a),run:(s,...a)=>q(s).run(...a),
     tx(f){db.exec('BEGIN IMMEDIATE');try{const r=f();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}}};
