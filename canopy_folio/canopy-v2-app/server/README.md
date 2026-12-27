@@ -72,6 +72,12 @@ There is no email sender yet, so nobody can reset a password by themselves. You 
 - Terms, a legal check of the privacy page, and someone who reads the reports.
 - Regular backups of `storage/`.
 
+## After changing the profiles or older designs
+
+Run `node tools/build.mjs`. It writes `build/profiles.js` (loaded at the start) and `build/designs.js` (loaded only when an older design is shown).
+
+Files are sent with a version in their address, so browsers keep them until they change. Restart Canopy after changing files on the server.
+
 ## Try it on a phone
 
 Start it with `Start-Canopy-Phone.cmd`. A page opens with a QR code; scan it with the phone's camera. Phone and computer must be on the same Wi-Fi, or the computer on the phone's hotspot. Anyone on that network can open Canopy while it runs, so use this at home or on your own hotspot. Google sign-in works only on the computer, because Google does not accept network addresses.

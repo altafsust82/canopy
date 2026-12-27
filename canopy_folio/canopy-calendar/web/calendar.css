@@ -46,3 +46,7 @@
 @media(max-width:559px){.cd-dlg{margin:auto 0 0;border-radius:36px 36px 0 0;width:100%;padding-bottom:calc(24px + env(safe-area-inset-bottom))}}
 @media(min-width:840px){.cd-week{gap:12px}.cd-week button{padding:16px 0 14px!important}.cd-hero{padding:32px}}
 @media(prefers-reduced-motion:no-preference){.cd-dlg[open]{animation:cd-up .36s cubic-bezier(.2,.9,.2,1)}@keyframes cd-up{from{translate:0 60px;opacity:0}}.cd-week s::after,.cd-bar s{transition:height .3s,width .3s,left .3s}.cd :is(.cd-week,.cd-up,.cd-line,.cd-hero) :is(a,button):active{scale:.97}}
+
+/* scroll bars: a slim pill, no track and no arrows. Phones keep their own. */
+:root{--bar:#b3124f73}:root:has(body.cc-page){--bar:#ffffff80}
+@media(hover:hover) and (pointer:fine){@supports selector(::-webkit-scrollbar){::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{min-height:56px;background:var(--bar);background-clip:content-box;border:3px solid transparent;border-radius:99px}::-webkit-scrollbar-thumb:hover{border-width:2px;background-color:var(--bar2,var(--bar))}}@supports not selector(::-webkit-scrollbar){*{scrollbar-color:var(--bar) transparent}:where(*){scrollbar-width:thin}}}

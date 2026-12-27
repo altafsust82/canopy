@@ -2,7 +2,7 @@
 import vm from 'node:vm';import fs from 'node:fs';import path from 'node:path';
 export const setup=root=>{
   const g={console,URL,URLSearchParams,TextEncoder,Event:class{},dispatchEvent(){},requestAnimationFrame(){}};g.window=g;vm.createContext(g);
-  for(const f of['qr.js','rules.js','build/data.js','build/profiles.js','styles.js','page.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),g,{filename:f});
+  for(const f of['qr.js','rules.js','build/data.js','build/profiles.js','build/designs.js','styles.js','page.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),g,{filename:f});
   const page=vm.runInContext('CanopyPage',g),C=g.CanopyProfiles,R=g.CanopyRules,nets=new Map(C.SOC.map(x=>[x.id,x])),ST=g.CanopyStyles,whole=l=>l.look==='photo'||ST.IDS.includes(l.look),looks=new Set(['photo',...ST.IDS,...C.D.map(d=>d.id)]);
   const css=g.CANOPY_CSS.replaceAll(':host','.pubp');
   const url=(k,v)=>k==='web'?C.reachBy('web',v):nets.has(k)?C.address(nets.get(k),v):'',safe=(k,v)=>{const u=url(k,v);try{return/^https?:$/.test(new URL(u).protocol)?u:''}catch{return''}};
