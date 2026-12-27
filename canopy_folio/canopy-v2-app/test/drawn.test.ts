@@ -5,10 +5,10 @@ import type { Helpers, Page, Row } from '../src/drawn/types.ts';
 
 const E = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const row = (cls: string) => (o: Row) => `<p class="${cls}">${o.i ?? ''}${E(o.t)}</p>`;
-const bare: Page = {
+const bare = {
   E,
-  T: (url, html, cls = '') => `<a class="${cls}" href="${E(url)}">${html}</a>`,
-  I: { GO: '', UP: '' },
+  T: (url: string, html: string, cls = '') => `<a class="${cls}" href="${E(url)}">${html}</a>`,
+  I: { GO: '', UP: '', TEL: '', SAVE: '' },
   me: { live: true },
   n: 'Ines',
   kind: 'person',
@@ -27,11 +27,11 @@ const bare: Page = {
   dl: '',
   icons: '',
   tag: 'h1',
-  lines: (text) => ({ l: [text], s: 40 }),
-  px: (s) => `font-size:${s}px`,
+  lines: (text: string) => ({ l: [text], s: 40 }),
+  px: (s: number) => `font-size:${s}px`,
   real: true,
   opt: {},
-};
+} as unknown as Page;
 const helpers = (c: Page): Helpers => ({
   img: (src, cls) => `<div class="${cls}"><img src="${E(src)}"></div>`,
   nm: () => `<h1>${E(c.n)}</h1>`,
@@ -87,7 +87,7 @@ for (const id of IDS) {
   test(`${id}: has colours for light and dark, and its own rules`, () => {
     const hex = () => '#123456';
     for (const tone of ['', 'teal']) {
-      const both = V[id]({ hex }, { h: 1 }, { tone });
+      const both = V[id]({ hex }, { h: 1, c: '#111111', soft: '', g1: '', g2: '' }, { tone });
       assert.equal(both.length, 2);
       for (const one of both)
         assert.ok(one.every((x) => typeof x === 'string' && x && !x.includes('undefined')));

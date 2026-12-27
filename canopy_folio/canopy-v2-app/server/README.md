@@ -20,11 +20,14 @@ While the Google app is in "testing", only people you add as test users can sign
 ## What is where
 
 - `storage/canopy.db`: people, pages, photos, messages and follows. Back this folder up and never share it.
-- `server/server.mjs`: addresses and rules. `auth.mjs`: passwords and sessions. `oidc.mjs`: Google and Microsoft. `render.mjs`: draws published pages. `store.mjs`: the database.
-- `import.mjs`: reads a page someone brings over. `agent.mjs`: what AI assistants may do. `export.mjs`: the download of everything. `unsafe.mjs`: the list of harmful websites. `pages.mjs`: the pages at `/switch`, `/privacy` and `/new`.
-- `page.js` draws the photo page and the older looks. `styles.js` draws Trade, Wall and Cinema, and decides which three looks a job sees first. `worlds.js` draws Linen, Menu, Cubist and Clinic, and holds light and dark, corners, spacing, badges, projects and timelines for all of them.
-- `src/drawn/` draws ten more full styles, such as Leafy gate, String lights and Coffee counter. With the photo page, the seven styles above and 14 older looks, that makes 32. It also draws the two swipe styles, `cards` (Full bleed) and `deck`, so 34 in all.
-- `rules.js`: what a page may show. The app and the server share it.
+- `server/server.mjs` starts it. `server.ts`: the web server. `settings.ts`: settings and limits. `route.ts`: which address does what. `api.ts`: what the app can ask for. `web.ts`: files, answers and checks on requests. `kept.ts`: what the server keeps at hand.
+- `auth.ts`: passwords and sessions. `oidc.ts`: Google and Microsoft. `store.ts`: the database. `backup.ts`: the daily copy. `clean.ts`: what may be saved. `render.ts`: published pages.
+- `import.ts`: reads a page someone brings over. `agent.ts`: what AI assistants may do. `export.ts`: the download of everything. `label.ts`: the "no AI training" label in pictures. `unsafe.ts`: the list of harmful websites. `calendar.ts`: finds Canopy Calendar. `pages.ts`: the pages at `/switch`, `/privacy` and `/new`.
+- `src/app/`: the app. It starts in `main.ts`. `views/` holds the screens, `acts/` what buttons do, `events/` taps and typing, `forms/` the editing forms, `share/` the poster and picture.
+- `src/page/`: draws a page. The app and the server both use it, so they always agree. `photo.ts` is the photo page, `styles.ts` the seven styles Trade, Wall, Cinema, Linen, Menu, Cubist and Clinic, `older.ts` the 14 older looks, and `choose.ts` decides which three looks a job sees first.
+- `src/drawn/`: ten more full styles, such as Leafy gate, String lights and Coffee counter, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 34 looks in all.
+- `src/public/`: the little that a published page needs in the browser, such as share, message and follow.
+- `src/rules.ts`: what a page may show. `src/qr.ts`: QR codes. The app and the server share both.
 
 ## Addresses
 
@@ -87,7 +90,7 @@ There is no email sender yet, so nobody can reset a password by themselves. You 
 
 Each example picture is saved twice, as `.webp` and `.avif`. The server sends the smaller AVIF at the `.webp` address to browsers that can show it.
 
-When an owner switches on "Not for AI training", `label.mjs` writes the IPTC/PLUS "no AI training" label and the owner's name into each picture as it is sent, without changing the picture. Hidden noise in the style of Glaze is left out on purpose: [a 2025 study](https://www.usenix.org/conference/usenixsecurity25/presentation/foerster) showed it can be removed.
+When an owner switches on "Not for AI training", `label.ts` writes the IPTC/PLUS "no AI training" label and the owner's name into each picture as it is sent, without changing the picture. Hidden noise in the style of Glaze is left out on purpose: [a 2025 study](https://www.usenix.org/conference/usenixsecurity25/presentation/foerster) showed it can be removed.
 
 ## Harmful links
 
@@ -111,7 +114,7 @@ Running Canopy needs only Node. Changing it needs a few tools: open this folder 
     npm run check    checks the types, runs the tests and builds
     npm run attack   the attack test below
 
-Canopy is moving to TypeScript one file at a time. New code goes in `src/`. The server reads those files directly; Vite joins them into `build/shared.js` for the browser, and that file is kept in the repository. Done so far: `rules.ts` (what visitors may see) and `qr.ts`.
+Canopy is written in TypeScript. The server reads its files directly. Vite joins `src/app/` into `build/app.js` and `src/public/` into `build/public.js` for the browser. Both are kept in the repository, so run `npm run build` before saving a change there; `npm run check` says when they are out of date.
 
 ## Attack test
 

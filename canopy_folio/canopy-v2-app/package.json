@@ -10,9 +10,9 @@
   "scripts": {
     "start": "node server/server.mjs",
     "dev": "node tools/dev.mjs",
-    "build": "vite build",
+    "build": "vite build --mode app && vite build --mode public",
     "types": "tsc",
-    "format": "prettier --write src",
+    "format": "prettier --write src server test",
     "test": "node --test test/*.test.ts",
     "check": "npm run types && npm test && npm run build",
     "attack": "node test/attack.mjs"

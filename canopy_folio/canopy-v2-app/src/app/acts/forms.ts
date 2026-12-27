@@ -1,0 +1,314 @@
+/* What buttons do: forms, links and blocks. */
+
+import * as Rules from '../../rules.ts';
+
+import { $, $$, norm, type Trouble } from '../dom.ts';
+import { FORMS } from '../forms/fields.ts';
+import { S, now } from '../state.ts';
+import { all, looks, phoneOk } from '../page.ts';
+import { api, push, save, took } from '../api.ts';
+import { best } from '../search.ts';
+import { calmBox, endForm, redo } from '../sheet.ts';
+import { draw, show } from '../draw.ts';
+import { fetch1 } from '../bring.ts';
+import { fill, sizer, wide } from '../frame.ts';
+import { go, load, pick, take } from '../flow.ts';
+import { netName, soc } from '../icons.ts';
+import { photo } from '../forms/photo.ts';
+import { read, workSite } from '../nets.ts';
+import { res } from '../forms/social.ts';
+import { say } from '../say.ts';
+
+export const formActs = {
+  form1() {
+    const F = S.form!;
+    const c = FORMS[F.k];
+    const v: Record<string, string> = {};
+    for (const [k] of c.f) {
+      v[k] = (F.v[k] || '').replace(/[^\S\n]+/g, ' ').trim();
+    }
+    if (F.k === 'info') {
+      if (v.d || v.p) {
+        S.info[F.i] = v;
+      } else {
+        delete S.info[F.i];
+      }
+    } else {
+      if (!v.t) {
+        $('#fx1')!.textContent =
+          F.k === 'path'
+            ? 'Say what happened.'
+            : F.k === 'badge'
+              ? 'Write the badge.'
+              : 'Give the project a name.';
+        return $('[data-fm=t]')!.focus();
+      }
+      if (F.k === 'badge' && S.badge.some((x, i) => x === v.t && i !== F.i)) {
+        $('#fx1')!.textContent = 'You already have this badge.';
+        return;
+      }
+      const l = S[F.k] as (string | object)[];
+      const x = F.k === 'badge' ? v.t : F.k === 'story' ? { ...v, w: F.v.w || '' } : v;
+      if (F.i < 0) {
+        l.push(x);
+      } else {
+        l[F.i] = x;
+      }
+    }
+    say('Saved');
+    endForm();
+  },
+  formx() {
+    const F = S.form!;
+    if (F.k === 'info') {
+      delete S.info[F.i];
+    } else {
+      S[F.k].splice(F.i, 1);
+    }
+    say('Removed. Undo is at the top.');
+    endForm();
+  },
+  worksite() {
+    const d = workSite();
+    S.links.web = d;
+    redo('#st');
+    fill();
+    save();
+    say(d + ' added');
+  },
+  async prove() {
+    S.mode = 'prove';
+    S.code = '';
+    redo('#st');
+    try {
+      await push();
+      const o = await api('POST', '/api/prove', {});
+      S.code = o.code;
+      if (S.mode === 'prove') {
+        redo('#st');
+      }
+    } catch (err) {
+      const e = err as Trouble;
+      S.mode = '';
+      redo();
+      say(e.message);
+    }
+  },
+  async prove1() {
+    const b = $('#eb');
+    b!.disabled = true;
+    b!.textContent = 'Checking…';
+    try {
+      took(await api('POST', '/api/prove', { check: true }));
+      S.mode = '';
+      redo('#st');
+      fill();
+      say('Your website is verified');
+    } catch (err) {
+      const e = err as Trouble;
+      redo();
+      $('#px1')!.textContent = e.message;
+    } finally {
+      b!.disabled = false;
+    }
+  },
+  add() {
+    const i = $('#ad');
+    const v = i!.value.replace(/\s+/g, ' ').trim();
+    if (!v) {
+      i!.focus();
+      return;
+    }
+    const t = v.charAt(0).toUpperCase() + v.slice(1);
+    const same = all().find((x) => norm(x) === norm(t));
+    if (!same) {
+      if (S.own.length >= 8) {
+        say('Eight of your own is the most for now.');
+        return;
+      }
+      S.own.push(t);
+    }
+    if (!S.on.includes(same || t)) {
+      S.on.push(same || t);
+    }
+    redo('#ad');
+    fill();
+    save();
+  },
+  add1() {
+    const r = read(S.box);
+    if (['link', 'email', 'city', 'phone'].includes(r.t)) {
+      take(r);
+    }
+  },
+  names() {
+    if (!S.picks.length) {
+      return say('Tap at least one place.');
+    }
+    const v = '@' + S.box.trim().replace(/^@/, '');
+    S.picks.forEach((n) => (S.links[n] = v));
+    const n = S.picks.length;
+    say(n === 1 ? netName(S.picks[0]!) + ' added' : n + ' places added');
+    calmBox();
+  },
+  tel() {
+    if (!phoneOk()) {
+      $('#te')!.textContent = 'Check this number. Some digits look missing or extra.';
+      $('#tel')!.focus();
+      return;
+    }
+    say(S.call || S.wa ? 'Number added' : 'Number saved as private');
+    calmBox();
+  },
+  mail() {
+    S.mail = !S.mail;
+    $('#res')!.innerHTML = res();
+    $('[data-a=mail]')!.focus();
+    fill();
+    save();
+  },
+  more() {
+    S.more = true;
+    redo();
+    $('.chips [aria-pressed=false]')?.focus();
+  },
+  mol() {
+    const l = looks().length;
+    S.lk = true;
+    draw();
+    show(l);
+  },
+  nets() {
+    S.nets = true;
+    $('#res')!.innerHTML = res();
+    $$('[data-pk]')[6]?.focus();
+  },
+  cancel() {
+    if (S.mode === 'phone' && !phoneOk()) {
+      S.phone = '';
+      S.call = S.wa = false;
+    }
+    calmBox();
+  },
+  clear() {
+    S.box = '';
+    S.picks = [];
+    S.nets = false;
+    redo('#sb');
+  },
+  async paste() {
+    try {
+      const t = (await navigator.clipboard.readText()).trim().slice(0, 200);
+      if (!t) {
+        return say('There is nothing to paste yet.');
+      }
+      S.box = t;
+      const r = read(t);
+      if (['link', 'email', 'phone'].includes(r.t)) {
+        take(r);
+      } else {
+        S.picks = soc(S.mode) ? [S.mode] : [];
+        wide(true);
+        redo();
+      }
+    } catch {
+      say('Press and hold in the box to paste.');
+      $('#sb')!.focus();
+    }
+  },
+  link1() {
+    const t = S.mt.replace(/\s+/g, ' ').trim();
+    const u = S.mu.trim();
+    const x = $('#mx');
+    const bad = u ? Rules.risky(u) : 'Paste the address.';
+    if (bad) {
+      x!.textContent = bad;
+      return $('#mu')!.focus();
+    }
+    if (!t) {
+      x!.textContent = 'Say what the button should say.';
+      return $('#mt')!.focus();
+    }
+    if (S.more_.some((m, i) => m.t === t && i !== S.mi) || S.on.includes(t)) {
+      x!.textContent = 'You already have something with this name.';
+      return $('#mt')!.focus();
+    }
+    const m = { t, u: /^https?:\/\//i.test(u) ? u : 'https://' + u };
+    if (S.mi < 0) {
+      S.more_.push(m);
+    } else {
+      if (S.star === S.more_[S.mi]!.t) {
+        S.star = t;
+      }
+      S.more_[S.mi] = m;
+    }
+    say(S.mi < 0 ? 'Link added' : 'Link saved');
+    calmBox();
+  },
+  bring() {
+    S.word = '';
+    S.pastes = false;
+    go('bring');
+  },
+  reach() {
+    S.part = 'social';
+    S.mode = '';
+    S.box = '';
+    go('draft');
+  },
+  sort() {
+    const t = S.bp.trim();
+    if (t.length < 4) {
+      $('#bx')!.textContent = 'Paste your links first.';
+      return $('#bp')!.focus();
+    }
+    fetch1({ file: S.bh && S.bt === S.bp ? S.bh : t, paste: true });
+  },
+  made() {
+    const g = S.got;
+    const k = (x: string) => !S.drop[x];
+    const j = $('#kj')!.value.trim();
+    if (!j) {
+      $('#kx')!.textContent = 'Say what you do, so Canopy can choose good looks.';
+      return $('#kj')!.focus();
+    }
+    if (S.user && S.page && !S.shown) {
+      load(S.page.draft);
+    }
+    const n = best(j) || j;
+    Object.assign(S, {
+      name: (k('name') && g!.name) || S.name,
+      line: (k('line') && g!.line) || '',
+      links: Object.fromEntries(Object.entries(g!.nets).filter(([x]) => k('n:' + x))),
+      more_: g!.more
+        .filter((m, i) => k('m:' + i))
+        .filter((m, i, a) => a.findIndex((z) => z.t === m.t) === i)
+        .slice(0, 12),
+      email: (k('mail') && g!.mail) || S.email,
+      mail: false,
+      phone: (k('tel') && g!.tel) || S.phone,
+      call: false,
+      wa: false,
+      star: '',
+    });
+    const fe = S.feel;
+    const go2 = () => pick(n, fe);
+    if (k('photo') && g!.photo) {
+      const [h, b] = g!.photo.split(',');
+      const u = Uint8Array.from(atob(b!), (c) => c.charCodeAt(0));
+      photo(new Blob([u], { type: h!.slice(5, h!.indexOf(';')) })).then(go2);
+    } else {
+      go2();
+    }
+  },
+  fit() {
+    S.fit = !S.fit;
+    now.still = true;
+    $('.siz')!.innerHTML = sizer();
+    $('.looks')!.classList.toggle('fit', S.fit);
+    $$('.looks .page').forEach((p) => (p.scrollTop = 0));
+    fill();
+    show(S.look, 'auto');
+    setTimeout(() => (now.still = false), 250);
+  },
+};

@@ -1,0 +1,119 @@
+/* The bar with colour, letters and shape. */
+import { IDS } from '../page/index.ts';
+import type { Message } from './types.ts';
+
+import { $ } from './dom.ts';
+import { I, seg, svg } from './icons.ts';
+import { S } from './state.ts';
+import { kind, looks, page } from './page.ts';
+import { letters, nameBox, own1, pic, tones } from './frame.ts';
+import { words } from './sheet.ts';
+
+export const newer = () => ['photo', ...IDS].includes(looks()[S.look]!);
+
+export const lv = (h: string) => (own1() ? h.replace('data-look', 'data-live="1" data-look') : h);
+
+const TOOLS = [
+  ['looks', 'Looks', I.grid],
+  ['tone', 'Colour', I.drop],
+  ['font', 'Letters', I.let],
+  ['shape', 'Shape', I.shape],
+  ['you', 'You', I.you],
+];
+
+export const tool = () =>
+  ({
+    looks: () => {
+      const L = looks();
+      return `<div class="lts2" role="group" aria-label="Looks">${L.map((id, i) => lv(page(id, S.job, 'lth', i, 'button', `data-l="${i}" aria-pressed="${i === S.look}" aria-label="Look ${i + 1} of ${L.length}"`, '1'))).join('')}${S.lk ? '' : `<button class="mor" data-a="mol">${svg(I.plus, 22, 2.2)}<span>More</span></button>`}</div>${S.name.trim() ? '' : `<button class="txt mol" data-tl="you">Put your name and photo on it</button>`}`;
+    },
+    tone: tones,
+    font: letters,
+    shape: shapes,
+    you: () =>
+      `${seg(
+        'This page is about',
+        [
+          ['person', 'Me'],
+          ['business', 'Business'],
+          ['both', 'Both'],
+        ],
+        kind(),
+        'k',
+      )}<div class="two${kind() === 'business' && !S.photo ? ' nologo' : ''}">${pic(own1())}${nameBox()}</div><p class="note">${words().note}</p>${S.page ? `<button class="txt mol" data-a="chg">Change my work</button>` : ''}`,
+  })[S.tool]();
+
+export const tbar = () =>
+  `<div class="tbr" role="group" aria-label="Change">${TOOLS.map(([k, t, i]) => `<button data-tl="${k}" aria-pressed="${S.tool === k}">${svg(i, 23, 1.8)}<span>${t}</span></button>`).join('')}</div>`;
+
+export const retool = (f?: string) => {
+  const e = $('#tool');
+  const x = e!.querySelector<HTMLElement>('.tns,.lts2')?.scrollLeft || 0;
+  e!.innerHTML = tool();
+  const y = e!.querySelector<HTMLElement>('.tns,.lts2');
+  if (y) {
+    y.scrollLeft = x;
+  }
+  if (f) {
+    $(f)?.focus({ preventScroll: true });
+  }
+};
+
+const SHAPES: [key: 'shade' | 'round' | 'edge' | 'room', words: string, choices: [string, string][]][] = [
+  [
+    'shade',
+    'Light',
+    [
+      ['', 'As is'],
+      ['light', 'Light'],
+      ['dark', 'Dark'],
+      ['auto', 'Auto'],
+    ],
+  ],
+  [
+    'round',
+    'Corners',
+    [
+      ['', 'As is'],
+      ['square', 'Square'],
+      ['soft', 'Soft'],
+      ['round', 'Round'],
+    ],
+  ],
+  [
+    'edge',
+    'Lines',
+    [
+      ['', 'None'],
+      ['thin', 'Thin'],
+      ['bold', 'Bold'],
+    ],
+  ],
+  [
+    'room',
+    'Spacing',
+    [
+      ['', 'Normal'],
+      ['tight', 'Tight'],
+      ['airy', 'Airy'],
+    ],
+  ],
+];
+
+const shapes = () =>
+  `<div class="adj">${SHAPES.filter(([k]) => newer() || ['shade', 'round'].includes(k))
+    .map(
+      ([k, t, l]) =>
+        `<div class="ajr"><h2>${t}</h2><div class="seg" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-sh="${k}:${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`,
+    )
+    .join('')}<p class="hint">Auto is light or dark to match each visitor’s phone.</p></div>`;
+
+/* a reminder with the words ready. The owner reads it, changes it and sends it from their own phone or email. */
+export const nudge = (m: Message) => {
+  const me = (S.name || S.page?.draft.name || '').trim();
+  const n = m.name.trim().split(/\s+/)[0];
+  const x = m.about ? ` with ${m.about.toLowerCase()}` : '';
+  return m.nudged
+    ? `Hi ${n}, it is ${me} again. I will leave this with you. If you still need help${x}, just reply and I will pick it up.`
+    : `Hi ${n}, it is ${me}. Do you still need help${x}? I am happy to answer any questions, or to find a time that suits you.`;
+};

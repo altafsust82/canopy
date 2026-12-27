@@ -1,5 +1,5 @@
 /* The twelve styles drawn in Figma after the first seven: ten older designs made new, and two that people swipe.
-   worlds.js joins them to the rest. */
+   src/page/styles.ts joins them to the rest. */
 import { SWIPE } from './palettes.ts';
 import { drawSwipe } from './swipe.ts';
 import { drawTen } from './ten.ts';

@@ -1,0 +1,231 @@
+/* Talking to the server, and saving the draft. */
+import type { Saved, Who } from './types.ts';
+import { $, type Trouble } from './dom.ts';
+import { KEY, S, now } from './state.ts';
+import { draw } from './draw.ts';
+import { eb, redo, viewNote } from './sheet.ts';
+import { go, load } from './flow.ts';
+import { kind, looks, offers } from './page.ts';
+import { note } from './undo.ts';
+import { say } from './say.ts';
+
+/** Asks the server. An answer that is not good becomes an error in plain words. */
+export const api = async (m: 'GET' | 'POST' | 'PUT', u: string, b?: Blob | object): Promise<any> => {
+  let r: Response;
+  let o: { at?: string; error?: string } = {};
+  try {
+    r = await fetch(u, {
+      method: m,
+      signal: AbortSignal.timeout?.(6e4),
+      headers: {
+        ...(S.user && !/sign(in|up)$/.test(u) ? { 'x-canopy-who': S.user.id } : {}),
+        ...(b instanceof Blob
+          ? { 'content-type': 'image/jpeg' }
+          : b
+            ? { 'content-type': 'application/json' }
+            : {}),
+      },
+      body: b instanceof Blob ? b : b ? JSON.stringify(b) : undefined,
+    });
+  } catch {
+    throw Object.assign(Error('Canopy cannot be reached. Check your connection.'), { off: 1 });
+  }
+  try {
+    o = await r.json();
+  } catch {}
+  /* somebody else signed in on this browser: start again as them */
+  if (o.at === 'who') {
+    location.reload();
+  }
+  if (!r.ok) {
+    throw Object.assign(Error(o.error || 'Something went wrong. Try again.'), { code: r.status, at: o.at });
+  }
+  return o;
+};
+
+export const enc = (v: string) => encodeURIComponent(v.replace(/[\ud800-\udbff](?![\udc00-\udfff])/g, ''));
+
+export const took = <T extends Who>(o: T): T => {
+  S.follows = o.follows || 0;
+  S.user = o.user;
+  S.page = o.page;
+  S.with = o.with || [];
+  S.base = o.base || '';
+  return o;
+};
+
+export const pack = (): Saved => ({
+  job: S.job,
+  look: looks()[S.look]!,
+  about: kind(),
+  name: S.name,
+  town: S.town,
+  photo: S.photo,
+  services: S.seen ? offers() || [] : null,
+  own: S.own,
+  line: S.line,
+  hours: S.hours,
+  work: S.work,
+  msg: S.msg,
+  more: S.more_,
+  star: S.star,
+  tone: S.tone,
+  font: S.font,
+  stat: S.stat,
+  info: S.info,
+  story: S.story,
+  path: S.path,
+  badge: S.badge,
+  shade: S.shade,
+  round: S.round,
+  edge: S.edge,
+  room: S.room,
+  ai: S.ai,
+  shy: S.shy,
+  mark: S.mark,
+  marked: S.marked,
+  markBy: S.markBy,
+  links: S.links,
+  cc: S.cc,
+  phone: S.phone,
+  call: S.call,
+  wa: S.wa,
+  email: S.email,
+  mail: S.mail,
+  list: S.list,
+});
+
+export const keep = (todo?: boolean) => {
+  const d = { ...pack(), ...(S.user ? { who: S.user.id, rev: S.page?.rev || 0, todo } : {}) };
+  now.kept = d;
+  localStorage.setItem(KEY, JSON.stringify(d));
+};
+
+/* signed in, every change also goes to the account. One request at a time, always the newest draft. */
+let tP: ReturnType<typeof setTimeout> | undefined;
+
+let going: Promise<void> | null = null;
+
+let again = false;
+
+let badWas = '';
+
+export const upload = async (d: string): Promise<string> =>
+  (
+    await api(
+      'POST',
+      '/api/photo',
+      new Blob([Uint8Array.from(atob(d.split(',')[1]!), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }),
+    )
+  ).photo;
+
+export const push = async () => {
+  if (!S.user || !S.job) {
+    return;
+  }
+  clearTimeout(tP);
+  if (going) {
+    again = true;
+    return going;
+  }
+  going = (async () => {
+    do {
+      again = false;
+      if (S.photo.startsWith('data:')) {
+        const was = S.photo;
+        const o = await upload(was);
+        if (S.photo === was) {
+          S.photo = o;
+        }
+      }
+      for (const was of S.work.filter((w) => w.startsWith('data:'))) {
+        const o = await upload(was);
+        const i = S.work.indexOf(was);
+        if (i >= 0) {
+          S.work[i] = o;
+        }
+      }
+      took(await api('PUT', '/api/draft', { draft: pack(), rev: S.page?.rev, force: S.force }));
+      S.force = false;
+    } while (again);
+    keep(false);
+    if (S.step === 'draft' && $('#vn')) {
+      $('#vn')!.innerHTML = viewNote();
+      eb();
+    }
+    /* a link that turned out to be harmful is pointed out where it stands */ const nb = (
+      S.page!.bad || []
+    ).join('|');
+    if (nb !== badWas) {
+      badWas = nb;
+      if (S.step === 'draft' && S.part === 'social' && !S.mode && !S.box && !S.form) {
+        redo();
+      }
+    }
+  })();
+  try {
+    await going;
+  } finally {
+    going = null;
+  }
+};
+
+export const quiet = (): Promise<void> =>
+  push().catch((e: Trouble) => {
+    if (e.at === 'who') {
+      return;
+    }
+    if (e.code === 409) {
+      api('GET', '/api/me')
+        .then((o) => {
+          took(o);
+          load(o.page.draft);
+          keep(false);
+          if (S.step === 'draft') {
+            draw();
+          } else {
+            go('draft');
+          }
+          say('This page was changed on another device. You are seeing the newest one.');
+        })
+        .catch(() => {});
+    } else if (e.code === 401) {
+      S.user = S.page = null;
+      keep();
+      say('You were signed out. Your changes are kept on this device.');
+    } else if (e.off || e.code! >= 500 || e.code === 429) {
+      clearTimeout(tP);
+      tP = setTimeout(quiet, e.code === 429 ? 3e4 : 6000);
+    } else {
+      say(e.message);
+    }
+  });
+
+export const save = () => {
+  note();
+  try {
+    try {
+      keep(true);
+    } catch (err) {
+      const e = err as Trouble;
+      if (!S.user) {
+        throw e;
+      }
+    }
+    if (S.user) {
+      if (S.page?.live && !S.page.changed) {
+        S.page.changed = true;
+        if ($('#vn')) {
+          $('#vn')!.innerHTML = viewNote();
+          eb();
+        }
+      }
+      clearTimeout(tP);
+      tP = setTimeout(quiet, 500);
+    }
+    return true;
+  } catch {
+    say('This browser blocked saving. Your page is here until you close it.');
+    return false;
+  }
+};

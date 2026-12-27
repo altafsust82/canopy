@@ -1,0 +1,72 @@
+/* Canopy itself. Started by server.mjs. */
+import http from 'node:http';
+import { daily } from './backup.ts';
+import { HOME, LOCAL, base, env, host, log, phone, port, secure, store } from './settings.ts';
+import { No, here, json, near, seen } from './web.ts';
+import { oidc, s } from './kept.ts';
+import { route } from './route.ts';
+
+const server = http.createServer((q, r) => {
+  here
+    .run(seen(q), () => route(q, r))
+    .catch((e: any) => {
+      if (e.busy) {
+        e = new No(503, 'Canopy is busy. Try again in a moment.');
+      }
+      const no = e instanceof No || e instanceof URIError || e.code === 'ERR_INVALID_URL';
+      if (!no) {
+        log(q.method, q.url!.split('?')[0], e.stack);
+      }
+      if (r.headersSent) {
+        r.destroy();
+        return;
+      }
+      json(q, r, e instanceof No ? e.code : no ? 400 : 500, {
+        error: e instanceof No ? e.message : 'Something went wrong here. Try again.',
+        at: e.more,
+      });
+    });
+});
+
+if (env.CANOPY_URL && !secure && !LOCAL.test(HOME.host)) {
+  console.log(
+    'CANOPY_URL must start with https:// so passwords are never sent in the open. Canopy did not start.',
+  );
+  process.exit(1);
+}
+
+daily(s.db, store, log);
+
+server.maxConnections = 2000;
+
+process.on('unhandledRejection', (e: any) => log('left over:', e?.stack || e));
+
+server.requestTimeout = 3e4;
+
+server.headersTimeout = 1e4;
+
+server.on('error', (e: NodeJS.ErrnoException) => {
+  console.log(e.code === 'EADDRINUSE' ? `Canopy is already running at ${base}` : e.message);
+  process.exit(1);
+});
+
+server.listen(port, host, () =>
+  console.log(
+    `Canopy is running at ${base}\n${
+      phone
+        ? near()
+            .map((x) => `On your phone: http://${x.ip}:${port}\n`)
+            .join('') + `QR code: ${base}/phone\n`
+        : ''
+    }${oidc.list.length ? 'Sign-in with: ' + oidc.list.map((x) => x.name).join(', ') : 'Google sign-in is off. See server/README.md to turn it on.'}\nClose this window to stop it.`,
+  ),
+);
+
+for (const x of ['SIGINT', 'SIGTERM']) {
+  process.on(x, () => {
+    server.close();
+    server.closeAllConnections();
+    s.db.close();
+    process.exit(0);
+  });
+}

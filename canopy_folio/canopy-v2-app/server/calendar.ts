@@ -1,0 +1,86 @@
+/* Canopy Calendar is its own product in the folder beside this one. This file says what Canopy uses of it.
+   Without that folder Canopy runs as before, without booking. */
+import type { DatabaseSync } from 'node:sqlite';
+
+/** Whose calendar a visitor sees, and how its pages should look. */
+export type Owner = {
+  owner?: string;
+  slug: string;
+  name: string;
+  about: string;
+  photo: string;
+  colour: string;
+  glow: [string, string];
+  home: string;
+  like: string;
+  back: string;
+};
+type About = { on: boolean; open: { now: boolean } | null; types: string[]; news: number; next: number };
+export type Booking = {
+  start: number;
+  end: number;
+  kind: string;
+  place: string;
+  name: string;
+  reply: string;
+  addr: string;
+  note: string;
+  status: 'ok' | 'ask' | 'off';
+  paid: number;
+};
+export type Ice = { urls: string; username?: string; credential?: string };
+type Reply = {
+  status: number;
+  json?: object;
+  type?: string;
+  text?: string;
+  file?: Buffer;
+  head?: Record<string, string>;
+};
+
+export type Calendar = {
+  about(owner: string): About;
+  soon(owner: string): string;
+  visits(owner: string): {
+    tz: string;
+    types: { id: string; name: string; mins: number }[];
+    times(type: string, from: string, days: number): { times: number[]; first?: number };
+  } | null;
+  list(owner: string): Booking[];
+  count(owner: string, since: number): number;
+  paid(owner: string, since: number): { n: number; sum: number };
+  remove(owner: string): void;
+  page(of: Owner): Reply;
+  handle(q: {
+    method: string;
+    path: string;
+    query: Record<string, string>;
+    body: unknown;
+    owner?: string;
+    ip: string;
+    base: string;
+    name: string;
+  }): Promise<Reply | null>;
+};
+type Module = {
+  ver(file: string): string;
+  calendar(o: {
+    db: DatabaseSync;
+    limit: number;
+    ice: Ice[];
+    find(name: string | null, owner?: string): Owner | null;
+  }): Calendar;
+};
+
+/** The calendar product, or null when its folder is not here. */
+export const findCalendar = async (): Promise<Module | null> => {
+  const where: string = '../../canopy-calendar/src/calendar.mjs';
+  try {
+    return await import(where);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ERR_MODULE_NOT_FOUND') {
+      throw e;
+    }
+    return null;
+  }
+};

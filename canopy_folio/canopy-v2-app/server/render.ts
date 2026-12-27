@@ -1,0 +1,274 @@
+/* Builds a published page with the same code the app uses for its previews. */
+import { back, DARK, draw, E, hue, needsFonts, pair } from '../src/page/index.ts';
+import { job, jobs, network, profiles } from '../src/page/library.ts';
+import { mailOk, risky, STATS } from '../src/rules.ts';
+import type { Status } from '../src/types.ts';
+import { offered, safe, whole, type Public } from './clean.ts';
+
+/** What the server knows about a page besides what its owner wrote. */
+export type About = {
+  /** @name, address of the page, and address of Canopy itself. */
+  un: string;
+  url: string;
+  base: string;
+  fans?: number;
+  /** The picture other apps show with a link. */
+  card?: string;
+  sure?: boolean | 'mail';
+  next?: string;
+  open?: { now: boolean } | null;
+  book?: string;
+  bookTypes?: string[];
+  /** When it was last published. */
+  at?: number;
+};
+
+export const at = (l: { job: string; town?: string }): string => l.job + (l.town ? ' in ' + l.town : '');
+/* a page can keep the name of an older design that is no longer offered */
+export const html = (l: Public, o: About): string => {
+  if (!offered(l.look)) {
+    l = { ...l, look: 'photo' };
+  }
+  const box = {
+    innerHTML: '',
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getAnimations: () => [],
+  };
+  const host = { dataset: {}, shadowRoot: { innerHTML: '', querySelector: () => box } };
+  const place = Math.max(0, (job(l.job)?.looks || []).indexOf(l.look));
+  draw(
+    host as unknown as HTMLElement,
+    l.look,
+    l.job,
+    {
+      name: l.name,
+      town: l.town,
+      photo: l.photo,
+      kind: l.about,
+      links: l.links,
+      call: l.call,
+      wa: l.wa,
+      facts: l.facts,
+      line: l.line,
+      work: l.work,
+      msg: l.msg,
+      un: o.un,
+      fans: o.fans ? o.fans.toLocaleString('en') + (o.fans === 1 ? ' follower' : ' followers') : '',
+      offers: l.services,
+      live: true,
+      more: l.more,
+      star: l.star,
+      tone: l.tone,
+      font: l.font,
+      stat: l.stat,
+      info: l.info,
+      story: l.story,
+      path: l.path,
+      badge: l.badge,
+      shade: l.shade,
+      round: l.round,
+      edge: l.edge,
+      room: l.room,
+      sure: o.sure,
+      next: o.next,
+      open: o.open,
+      book: o.book,
+      bookTypes: o.bookTypes,
+    },
+    {
+      n: place,
+      real: true,
+      url: o.url,
+      top: `<div class="ptop"><a data-follow="${o.un}" href="/?follow=${o.un}">Follow</a><button data-share data-who="${E(l.name)}" aria-label="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500L12 3.500l4 4M6 11.500v7.500h12v-7.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`,
+    },
+  );
+  const own = whole(l.look);
+  const dark =
+    (!own && l.shade === 'dark') ||
+    (own &&
+      (l.shade === 'dark' ||
+        (l.shade !== 'light' && (l.look === 'photo' ? !l.services.length : !!DARK[l.look]))));
+  const auto = l.shade === 'auto';
+  const fv = own ? [] : profiles().FV[l.look] || [];
+  const bk = own
+    ? back(l.look, l.job, l)
+    : [pair(fv, 'light')[0] || '#180b12', pair(fv, 'dark')[0] || '#180b12'];
+  const now = l.shade === 'dark' ? bk[1] : l.shade === 'light' ? bk[0] : fv[0] || '#180b12';
+  const body = own ? host.shadowRoot.innerHTML : '<div class="w">' + box.innerHTML + '</div>';
+  const tone = hue(l.job, l.tone);
+  const say = `${l.name}, ${at(l)}.${l.line ? ' ' + l.line : ''}${l.services.length ? ' ' + l.services.join(', ') + '.' : ''}`;
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': l.about === 'business' ? 'Organization' : 'Person',
+    name: l.name,
+    url: o.url,
+    alternateName: '@' + o.un,
+    ...(l.about === 'business'
+      ? { description: l.line || at(l) }
+      : { jobTitle: l.job, ...(l.line ? { description: l.line } : {}) }),
+    ...(l.town ? { address: { '@type': 'PostalAddress', addressLocality: l.town } } : {}),
+    ...(l.photo ? { image: o.base + l.photo } : {}),
+    ...(accounts(l).length ? { sameAs: accounts({ ...l, more: [] }).map((a) => a.url) } : {}),
+    ...Object.fromEntries(
+      l.facts.filter((f) => f[0] !== 'Hours').map(([k, v]) => [k === 'Phone' ? 'telephone' : 'email', v]),
+    ),
+    ...(o.book ? { potentialAction: { '@type': 'ReserveAction', target: o.base + o.book } } : {}),
+    ...(l.services.length
+      ? {
+          makesOffer: l.services.map((s) => ({
+            '@type': 'Offer',
+            itemOffered: { '@type': 'Service', name: s },
+          })),
+        }
+      : {}),
+  };
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${E(l.name)} (@${o.un}), ${E(at(l))}</title><meta name="description" content="${E(say)}"><link rel="canonical" href="${E(o.url)}">${l.list ? '' : '<meta name="robots" content="noindex">'}${auto ? `<meta name="theme-color" content="${bk[0]}" media="(prefers-color-scheme:light)"><meta name="theme-color" content="${bk[1]}" media="(prefers-color-scheme:dark)">` : `<meta name="theme-color" content="${l.look === 'photo' ? tone.c : own ? bk[dark ? 1 : 0] : now}">`}<meta property="og:type" content="profile"><meta property="og:title" content="${E(l.name)}"><meta property="og:description" content="${E(say)}"><meta property="og:url" content="${E(o.url)}"><meta property="og:site_name" content="Canopy"><meta property="profile:username" content="${o.un}">${o.card ? `<meta property="og:image" content="${E(o.base + o.card)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : l.photo ? `<meta property="og:image" content="${E(o.base + l.photo)}">` : ''}<link rel="alternate" type="application/json" href="${E(o.url)}.json">${l.ai === false ? '' : `<link rel="alternate" type="text/markdown" title="For assistants" href="${E(o.url)}/llms.txt">`}${l.shy ? '<meta name="robots" content="noai, noimageai"><meta name="tdm-reservation" content="1">' : ''}<link rel="icon" href="/icon.svg" type="image/svg+xml">${own ? (needsFonts(l) ? '<link rel="stylesheet" href="/build/fonts.css">' : '') : '<link rel="stylesheet" href="/build/fonts.css"><link rel="stylesheet" href="/build/page.css">'}<link rel="stylesheet" href="/public.css"><script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script></head><body class="v-${own ? (l.look === 'photo' ? 'photo' : 'photo v-' + l.look) : 'front'}${auto ? ' au' : dark ? ' dk' : ''}${own && !dark && l.look !== 'photo' && l.look !== 'cinema' ? ' lt' : ''}"${own ? ` style="${auto ? `--pl:${bk[0]};--pd:${bk[1]}` : `--pg:${bk[dark ? 1 : 0]}`};--g1:${tone.g1};--g2:${tone.g2}"` : l.shade ? ` style="${auto ? `--pl:${bk[0]};--pd:${bk[1]}` : `--pg:${now}`};--g1:${tone.g1};--g2:${tone.g2}"` : ''}><main class="pubp">${body}</main>${l.msg ? form(l, o) : ''}<dialog id="report" aria-labelledby="rh"><form novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="rh" tabindex="-1">What is wrong with this page?</h2>${[
+    ['fake', 'It pretends to be someone else'],
+    ['harm', 'It is harmful or against the law'],
+    ['scam', 'It tries to trick people'],
+    ['other', 'Something else'],
+  ]
+    .map((x) => `<label class="rd"><input type="radio" name="why" value="${x[0]}"><b>${x[1]}</b></label>`)
+    .join(
+      '',
+    )}<label><span>Tell us more (optional)</span><textarea name="note" rows="3" maxlength="600"></textarea></label><p class="me" role="alert"></p><button class="b">Send report</button><small>The page owner is not told who reported it.</small></form></dialog><footer><a href="/?like=${o.un}">Make a page like this with Canopy</a><button data-report="${o.un}">Report this page</button></footer><script src="/build/public.js" defer></script></body></html>`;
+};
+
+const form = (l: Public, o: About): string =>
+  `<dialog id="message" aria-labelledby="mh"><form data-to="${o.un}" novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="mh" tabindex="-1">Message ${E(l.name)}</h2><p class="ma" hidden></p><label><span>Your name</span><input name="name" autocomplete="name" maxlength="60"></label><label><span>Your email or phone, for the reply</span><input name="reply" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120"></label><label><span>Message</span><textarea name="body" rows="4" maxlength="1000"></textarea></label><label class="mz" aria-hidden="true">Leave this empty<input name="site" tabindex="-1" autocomplete="off"></label><p class="me" role="alert"></p><button class="b">Send</button><small>Only ${E(l.name)} sees this.</small></form></dialog>`;
+
+export const accounts = (l: Pick<Public, 'links' | 'more'>): { name: string; url: string }[] =>
+  [
+    ...Object.keys(l.links).map((k) => ({
+      name: k === 'web' ? 'Website' : network(k)?.n,
+      url: safe(k, l.links[k]!),
+    })),
+    ...(l.more || []).map((m) => ({ name: m.t, url: m.u })),
+  ].filter((a): a is { name: string; url: string } => !!(a.url && a.name));
+/* which labels a visit counter may hold for this page: only things that are really on it */
+export const labels = (l: Public): Set<string> =>
+  new Set([
+    ...accounts(l).map((a) => a.name),
+    ...l.services,
+    'Call',
+    'WhatsApp',
+    'Email',
+    'Message',
+    'Book a time',
+    'Save contact',
+    'Share',
+  ]);
+
+/* ---- recognising networks, for pages that people bring over ---- */
+
+let hosts: Map<string, string> | undefined;
+const networks = (): Map<string, string> => {
+  if (hosts) return hosts;
+  const byHost = new Map<string, string>();
+  for (const x of profiles().SOC) {
+    try {
+      byHost.set(new URL(x.u.replace('{}', 'x')).hostname.replace(/^(www|open)\./, ''), x.id);
+    } catch {
+      /* a network whose address needs more than a name */
+    }
+  }
+  byHost.set('twitter.com', 'x');
+  byHost.set('youtu.be', 'youtube');
+  byHost.set('threads.net', 'threads');
+  return (hosts = byHost);
+};
+/** Which network an address belongs to. */
+const netOf = (u: string): string => {
+  try {
+    const x = new URL(u);
+    const n = networks().get(x.hostname.replace(/^(www|m|open|mobile)\./, ''));
+    return n && x.pathname.length > 1 && safe(n, u) ? n : '';
+  } catch {
+    return '';
+  }
+};
+/** What import.ts needs to know about networks and work. */
+export const help = {
+  netOf,
+  netNamed: (n: string, v: string): string => {
+    const name = n.toLowerCase();
+    const x = profiles().SOC.find((s) => s.n.toLowerCase() === name || s.id === name);
+    return x ? safe(x.id, v) : '';
+  },
+  risky,
+  mailOk,
+  jobs: () => jobs().map((j) => j.name),
+};
+export type Help = typeof help;
+
+/** The page as data. */
+export const json = (l: Public, o: About) => ({
+  name: l.name,
+  username: o.un,
+  job: l.job,
+  about: l.about,
+  summary: l.line || undefined,
+  town: l.town || undefined,
+  status:
+    l.stat === 'auto'
+      ? o.open
+        ? o.open.now
+          ? 'Open now'
+          : 'Closed now'
+        : undefined
+      : STATS[l.stat as Status],
+  services: l.services,
+  details:
+    l.info && Object.keys(l.info).length
+      ? Object.fromEntries(
+          Object.entries(l.info)
+            .filter(([k]) => l.services.includes(k))
+            .map(([k, v]) => [k, { about: v.d || undefined, price: v.p || undefined }]),
+        )
+      : undefined,
+  credentials: l.badge?.length ? l.badge : undefined,
+  projects: l.story?.length
+    ? l.story.map((x) => ({
+        name: x.t,
+        needed: x.a || undefined,
+        done: x.b || undefined,
+        result: x.c || undefined,
+        photo: x.w ? o.base + x.w : undefined,
+      }))
+    : undefined,
+  timeline: l.path?.length ? l.path.map((x) => ({ when: x.y, what: x.t })) : undefined,
+  website_verified: o.sure === true || undefined,
+  business_email_verified: o.sure === 'mail' || undefined,
+  links: accounts(l),
+  contact: Object.fromEntries([
+    ...l.facts.filter((f) => f[0] !== 'Hours').map(([k, v]) => [k.toLowerCase(), v] as const),
+    ...(l.wa ? [['whatsapp', l.links.whatsapp] as const] : []),
+  ]),
+  hours: l.facts.find((f) => f[0] === 'Hours')?.[1],
+  photo: l.photo ? o.base + l.photo : undefined,
+  work: l.work?.length ? l.work.map((w) => o.base + w) : undefined,
+  message: l.msg ? o.url + '#message' : undefined,
+  booking: o.book ? o.base + o.book : undefined,
+  url: o.url,
+  updated: new Date(o.at!).toISOString(),
+});
+
+/** The two colours for the picture that other apps show with a link. */
+export const colour = (l: Public): string => {
+  const dark = ['trade', 'cinema'].includes(l.look) || (l.look.includes('-') && !!DARK[l.look]);
+  return dark ? back(l.look, l.job, l)[1] : hue(l.job, l.tone).c;
+};
+export const glow = (l: Public): [string, string] => {
+  const t = hue(l.job, l.tone);
+  return [t.g1, t.g2];
+};
+export const offers = (name: string): string[] => job(name)?.offers || [];
+/** Every address on a page that leads somewhere else, with the words people see for it. */
+export const out = (l: Pick<Public, 'links' | 'more'>): [words: string, url: string][] =>
+  [
+    ...(l.links?.web ? [['Website', safe('web', l.links.web)] as [string, string]] : []),
+    ...(l.more || []).map((m): [string, string] => [m.t, m.u]),
+  ].filter((x) => x[1]);
+/** The older designs' shared rules, for published pages. */
+export const css = (): string => CANOPY_CSS.replaceAll(':host', '.pubp');
