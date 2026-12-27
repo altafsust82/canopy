@@ -3,7 +3,7 @@ import {zone,isDate,mins,addDays} from './time.mjs';import {randomBytes} from 'n
 export const PLACES=['here','yours','phone','online'];
 export const start=(o={})=>({on:false,ask:false,tz:zone(o.tz)?o.tz:'UTC',hours:{0:[],1:[['09:00','17:00']],2:[['09:00','17:00']],3:[['09:00','17:00']],4:[['09:00','17:00']],5:[['09:00','17:00']],6:[]},types:(o.types?.length?o.types:[{name:'Appointment'}]).slice(0,8).map(t=>({id:key(),name:text(t.name,60)||'Appointment',mins:t.mins||60,place:PLACES.includes(t.place)?t.place:'here'})),where:'',video:true,notice:12,ahead:60,gap:0,off:[]});
 const key=()=>randomBytes(6).toString('hex');
-export const text=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().slice(0,n):'';
+export const text=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').replace(/[\p{Cc}\p{Cf}]/gu,'').trim().slice(0,n).toWellFormed().replace(/\ufffd$/,''):'';
 const num=(v,a,b,d)=>Number.isInteger(v)&&v>=a&&v<=b?v:d;
 /* returns {rules} or {error} with a sentence for a person */
 export const clean=(d,old)=>{if(!d||typeof d!=='object')return{error:'Those settings could not be read.'};const hours={};

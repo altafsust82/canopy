@@ -7,6 +7,7 @@ A page for your work in seconds: say what you do, add where people can find you,
 ## What it does
 
 - Knows 240 jobs and shows a finished page for each.
+- Your own page stays in view while you build it, with a switch between Edit and Public view. Publishing opens the live page.
 - One box for social links, website, email, phone and city. Private details stay private.
 - Publishing with accounts, an @name, and a page that is also readable as data for AI assistants.
 - Brings a page over from Linktree, Carrd and similar sites.
