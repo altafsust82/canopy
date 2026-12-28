@@ -1,6 +1,6 @@
 /* Screens: my account, people, visits, assistants and bringing in a page. */
 import type { Step } from '../types.ts';
-import { BACK, I, LOGO, netIcon, netName, petals, seg, since, svg } from '../icons.ts';
+import { BACK, head, I, LOGO, netIcon, netName, petals, seg, since, soon, svg } from '../icons.ts';
 import { IDP } from './publish.ts';
 import { J, S, TABLES, tint } from '../state.ts';
 import { esc, ini } from '../dom.ts';
@@ -88,7 +88,7 @@ export const homeViews = {
         ? `<section class="cdx"><h2>${t}</h2><div class="brs">${l.map((x) => `<div><span><b>${esc(x.label)}</b><em>${x.n.toLocaleString()}</em></span><i><s style="width:${((x.n / m) * 100).toFixed(1)}%"></s></i></div>`).join('')}</div></section>`
         : '';
     };
-    return `<header class="bar">${BACK}<span></span></header><main class="pub sta"><h1 tabindex="-1">Visitors</h1>${seg(
+    return `${head()}<main class="pub sta"><h1 tabindex="-1">Visitors</h1>${seg(
       'Period',
       [
         [7, '7 days'],
@@ -98,7 +98,7 @@ export const homeViews = {
       'dy',
     )}${
       !d
-        ? `<p class="sub2">Counting…</p>`
+        ? soon('Counting', 3, 'sk3')
         : !d.views && !d.touch && !d.bots
           ? `<div class="none"><i>${svg(I.eye, 34, 1.7)}</i><b>No visits yet</b><p>Share your link and the first visits show here. Your own visits are not counted.</p><button class="btn" data-a="share">Share my page</button></div>`
           : `<div class="vs"><section><div class="ptl3">${pairs(
@@ -133,7 +133,7 @@ export const homeViews = {
     const n = (S.name || 'you').split(' ')[0];
     const on = p!.draft.ai !== false;
     const c = p!.cal?.on;
-    return `<header class="bar">${BACK}<span></span></header><main class="pub aip"><h1 tabindex="-1">Let assistants help people find you</h1><p class="sub3">ChatGPT, Claude and others can read your page and prepare a message or booking. A person always confirms it.</p>${on ? `<div class="cht" id="ch" role="log">${S.chat.length ? S.chat.map(([w, t]) => `<p class="${w}">${esc(t)}</p>`).join('') : `<p class="hint2">Try it. The answers come from your real page.</p>`}</div><div class="asks"><button data-ask1="get_tree_summary">What does ${esc(n)} do?</button>${c ? `<button data-ask1="get_available_slots">When is ${esc(n)} free?</button>` : ''}<button data-ask1="draft_message">Send ${esc(n)} a message</button></div>` : ''}<div class="gls"><p>${svg(I.ok, 20, 2.6)}They can read what visitors see</p><p>${svg(c ? I.ok : I.x, 20, 2.6)}${c ? 'They can see your free times' : 'Free times: turn on your calendar first'}</p><p>${svg(I.lock, 20, 2)}They can never send or book by themselves</p></div>${did()}<label class="tg"><span><b>Assistants can use my page</b><small>Off means they get no answer from Canopy.</small></span><input type="checkbox" role="switch" data-as="ai"${on ? ' checked' : ''}></label><label class="tg"><span><b>Keep AI training robots out</b><small>Robots that say who they are get no page and no pictures. Your pictures carry a “not for AI training” label. One that hides its name can still slip in.</small></span><input type="checkbox" role="switch" data-as="shy"${p!.draft.shy ? ' checked' : ''}></label>${on ? `<details><summary>For technical people</summary><p>Tools address (MCP)</p><div class="cpy"><code>${esc(p!.url)}/mcp</code><button data-cp="${esc(p!.url)}/mcp">Copy</button></div><p>Text for assistants</p><div class="cpy"><code>${esc(p!.url)}/llms.txt</code><button data-cp="${esc(p!.url)}/llms.txt">Copy</button></div></details>` : ''}</main>`;
+    return `${head()}<main class="pub aip"><h1 tabindex="-1">Let assistants help people find you</h1><p class="sub3">ChatGPT, Claude and others can read your page and prepare a message or booking. A person always confirms it.</p>${on ? `<div class="cht" id="ch" role="log">${S.chat.length ? S.chat.map(([w, t]) => `<p class="${w}">${esc(t)}</p>`).join('') : `<p class="hint2">Try it. The answers come from your real page.</p>`}</div><div class="asks"><button data-ask1="get_tree_summary">What does ${esc(n)} do?</button>${c ? `<button data-ask1="get_available_slots">When is ${esc(n)} free?</button>` : ''}<button data-ask1="draft_message">Send ${esc(n)} a message</button></div>` : ''}<div class="gls"><p>${svg(I.ok, 20, 2.6)}They can read what visitors see</p><p>${svg(c ? I.ok : I.x, 20, 2.6)}${c ? 'They can see your free times' : 'Free times: turn on your calendar first'}</p><p>${svg(I.lock, 20, 2)}They can never send or book by themselves</p></div>${did()}<label class="tg"><span><b>Assistants can use my page</b><small>Off means they get no answer from Canopy.</small></span><input type="checkbox" role="switch" data-as="ai"${on ? ' checked' : ''}></label><label class="tg"><span><b>Keep AI training robots out</b><small>Robots that say who they are get no page and no pictures. Your pictures carry a “not for AI training” label. One that hides its name can still slip in.</small></span><input type="checkbox" role="switch" data-as="shy"${p!.draft.shy ? ' checked' : ''}></label>${on ? `<details><summary>For technical people</summary><p>Tools address (MCP)</p><div class="cpy"><code>${esc(p!.url)}/mcp</code><button data-cp="${esc(p!.url)}/mcp">Copy</button></div><p>Text for assistants</p><div class="cpy"><code>${esc(p!.url)}/llms.txt</code><button data-cp="${esc(p!.url)}/llms.txt">Copy</button></div></details>` : ''}</main>`;
   },
   home() {
     const p = S.page;
@@ -144,9 +144,28 @@ export const homeViews = {
         ? ['ch', 'Changes not published']
         : ['on', 'Online']
       : ['dr', 'Private draft'];
-    const tile = (a: string, i: string, t: string, s: string, b?: number) =>
-      `<button class="tl" data-a="${a}">${svg(i, 26, 1.8)}${b ? `<em>${b > 99 ? '99+' : b}</em>` : ''}<span><b>${t}</b><small>${s}</small></span></button>`;
-    return `<header class="bar">${LOGO()}<button class="txt" data-a="me">Account</button></header><main class="pub hom"><div class="hmt">${page(looks()[S.look]!, S.job, 'thumb', S.look).replace('data-look', 'data-live="1" data-look')}<div><p class="st ${st[0]}"><i></i>${st[1]}</p><h1 tabindex="-1" class="${n.length > 14 ? 'lg' : ''}">${esc(n)}</h1>${p!.live ? `<a class="vw" href="/${esc(p!.slug)}">@${esc(p!.slug)}${svg('M7 17L17 7M9 7h8v8', 18, 2.2)}</a>` : `<p class="vw">${esc(S.job)}</p>`}</div></div>${p!.bad?.length ? `<button class="wait warn2" data-a="resume"><span><b>“${esc(p!.bad[0])}” is hidden</b>It leads to an address on a list of harmful websites. Tap to change it.</span>${svg(I.go)}</button>` : ''}${p!.live && p!.changed ? `<button class="wait" data-a="publish"><span><b>Publish your changes</b>Visitors still see the old version</span>${svg(I.go)}</button>` : ''}<div class="duo"><button class="btn" data-a="resume">${p!.live ? 'Edit my page' : 'Finish my page'}</button>${p!.live ? `<button class="btn w" data-a="share">${svg(I.share, 21, 2)}Share</button>` : ''}</div>${nextCard()}<div class="tg4${p!.live && p!.cal ? ' five' : ''}">${p!.live && p!.cal ? tile('cal', I.cal, 'Calendar', p!.cal.next ? p!.cal.next + ' coming up' : p!.cal.on ? 'Open for bookings' : 'Let people book a time', p!.cal.news) : ''}${tile('inbox', I.chat, 'Messages', p!.unread ? p!.unread + ' new' : p!.late ? p!.late + ' waiting for an answer' : p!.poke ? p!.poke + ' to follow up' : p!.msgs ? p!.msgs + ' in your inbox' : 'None yet', p!.unread)}${tile('people', I.two, 'People', p!.fans ? p!.fans + (p!.fans === 1 ? ' follower' : ' followers') : S.follows ? 'You follow ' + S.follows : 'Nobody yet')}${p!.live ? tile('stats', I.bars, 'Visitors', wk ? wk + (wk === 1 ? ' visit' : ' visits') + ' in 7 days' : 'No visits this week').replace('<span>', () => (wk ? `<i class="spk" aria-hidden="true">${p!.week.map((n) => `<s style="--h:${Math.max(9, (n / Math.max(...p!.week)) * 100).toFixed(0)}%"></s>`).join('')}</i><span>` : '<span>')) + tile('ai', I.spark, 'AI assistants', p!.draft.ai === false ? 'Switched off' : p!.bots ? p!.bots + (p!.bots === 1 ? ' visit' : ' visits') + ' in 7 days' : 'Can read your page') + tile('code', I.qr, 'QR code', 'Print or show it') + tile('share', I.share, 'Share', 'Send your link') : ''}</div>${
+    const c = p!.live ? p!.cal : null;
+    const tile = (a: string, i: string, t: string, s: string, cls = '') =>
+      `<button class="tl${cls}" data-a="${a}">${svg(i, 26, 1.8)}<span><b>${t}</b><small>${s}</small></span></button>`;
+    /* the three numbers somebody opens the app for */
+    const cell = (a: string, n: string | number, t: string, hot = false) =>
+      `<button data-a="${a}"${hot ? ' class="hot"' : ''}><b class="${String(n).length > 5 ? 'wd' : ''}">${n}</b><span>${t}</span></button>`;
+    const mail = p!.unread
+      ? cell('inbox', p!.unread, p!.unread === 1 ? 'new message' : 'new messages', true)
+      : p!.late
+        ? cell('inbox', p!.late, 'waiting for an answer', true)
+        : p!.poke
+          ? cell('inbox', p!.poke, 'to follow up', true)
+          : cell('inbox', p!.msgs, p!.msgs === 1 ? 'message' : 'messages');
+    const next = c
+      ? cell(
+          'cal',
+          c.first || (c.on ? 'None' : 'Off'),
+          c.on || c.first ? 'next booking' : 'online booking',
+          c.news > 0,
+        )
+      : cell('people', p!.fans, p!.fans === 1 ? 'follower' : 'followers');
+    return `<header class="bar hb">${LOGO()}<button class="ico" data-a="me" aria-label="My account">${svg(I.you, 23, 1.9)}</button></header><main class="pub hom${p!.live ? '' : ' dft'}"><div class="hmt">${page(looks()[S.look]!, S.job, 'thumb', S.look, 'button', 'data-a="resume" aria-label="Edit my page"').replace('data-look', 'data-live="1" data-look')}<div><p class="st ${st[0]}"><i></i>${st[1]}</p><h1 tabindex="-1" class="${n.length > 14 ? 'lg' : ''}">${esc(n)}</h1>${p!.live ? `<a class="vw" href="/${esc(p!.slug)}">@${esc(p!.slug)}${svg('M7 17L17 7M9 7h8v8', 18, 2.2)}</a><button class="shr" data-a="share">${svg(I.share, 20, 2)}Share</button>` : `<p class="vw">${esc(S.job)}</p>`}</div></div>${p!.bad?.length ? `<button class="wait warn2" data-a="resume"><span><b>“${esc(p!.bad[0])}” is hidden</b>It leads to an address on a list of harmful websites. Tap to change it.</span>${svg(I.go)}</button>` : ''}${p!.live && p!.changed ? `<button class="wait" data-a="publish"><span><b>Publish your changes</b>Visitors still see the old version</span>${svg(I.go)}</button>` : ''}${p!.live ? `<section class="tdy" aria-label="Today">${mail}${next}${cell('stats', wk.toLocaleString(), wk === 1 ? 'visit in 7 days' : 'visits in 7 days')}</section>` : '<button class="btn" data-a="resume">Finish my page</button>'}${nextCard()}<div class="tg4">${tile('people', I.two, 'People', p!.fans ? p!.fans + (p!.fans === 1 ? ' follower' : ' followers') : S.follows ? 'You follow ' + S.follows : 'Find someone')}${p!.live ? tile('ai', I.spark, 'AI assistants', p!.draft.ai === false ? 'Switched off' : p!.bots ? p!.bots + (p!.bots === 1 ? ' visit' : ' visits') + ' in 7 days' : 'Switched on', ' nt') : ''}${p!.live ? tile('code', I.qr, 'QR code', 'Print or show it') : ''}${tile('relook', I.pal, 'New look', 'Try another style')}</div>${
       p!.live && tables()
         ? `<div class="tbl"><h2>Tables right now</h2><div class="seg" role="group" aria-label="Tables right now">${[
             ['tables', 'Free'],
@@ -163,12 +182,12 @@ export const homeViews = {
     }</main>`;
   },
   cal() {
-    return `<header class="bar">${BACK}${S.page!.cal?.on ? `<a class="txt vb" href="/${esc(S.page!.slug)}/book">See booking page</a>` : '<span></span>'}</header><main class="pub calp"><div id="cd"></div></main>`;
+    return `${head(S.page!.cal?.on ? `<a class="txt vb" href="/${esc(S.page!.slug)}/book">See booking page</a>` : '')}<main class="pub calp"><div id="cd" data-hold></div></main>`;
   },
   me() {
     const u = S.user;
     const p = S.page;
-    return `<header class="bar">${BACK}<span></span></header><main class="pub acc"><h1 tabindex="-1">My account</h1><p class="sub2 em">${esc(u!.email)}</p>${u!.pro ? `<div class="win yr"><p><b>Your first year of Canopy Pro is free</b><small>It begins when Pro starts. Nothing to pay and nothing to do now.</small></p></div>` : ''}
+    return `${head()}<main class="pub acc"><h1 tabindex="-1">My account</h1><p class="sub2 em">${esc(u!.email)}</p>${u!.pro ? `<div class="win yr"><p><b>Your first year of Canopy Pro is free</b><small>It begins when Pro starts. Nothing to pay and nothing to do now.</small></p></div>` : ''}
 ${p ? '' : `<div class="ops"><button class="op" data-a="people"><i>${svg(I.two, 23, 1.9)}</i><span><b>People</b><small>${S.follows ? 'You follow ' + S.follows : 'Nobody yet'}</small></span>${svg(I.go)}</button></div>`}
 ${S.with.length ? `<h2>Ways to sign in</h2>${S.with.map((x) => `<div class="lk1">${IDP[x.id] || ''}<b>${esc(x.name)}</b>${u!.linked.includes(x.id) ? '<span>Connected</span>' : `<button data-idp="${esc(x.id)}">Connect</button>`}</div>`).join('')}` : ''}
 <details><summary>${u!.password ? 'Change password' : 'Add a password'}</summary><form id="pf" novalidate>${u!.password ? '<label class="nf"><span>Old password</span><input id="p0" type="password" autocomplete="current-password" maxlength="200"></label>' : ''}<label class="nf"><span>New password, 8 characters or more</span><input id="p1" type="password" autocomplete="new-password" maxlength="200"></label><p class="err" id="px" role="alert"></p><button class="btn w">Save password</button></form></details>
@@ -179,7 +198,7 @@ ${p ? `<a class="lk2" href="/api/export" download>${svg('M12 4v11M7.500 10.500L1
   people() {
     const o = S.people;
     const l = o?.[S.tab];
-    return `<header class="bar">${BACK}<span></span></header><main class="pub acc ppl"><h1 tabindex="-1">People</h1><div class="pt">${seg(
+    return `${head()}<main class="pub acc ppl"><h1 tabindex="-1">People</h1><div class="pt">${seg(
       'Show',
       [
         ['following', 'Following'],
@@ -187,6 +206,6 @@ ${p ? `<a class="lk2" href="/api/export" download>${svg('M12 4v11M7.500 10.500L1
       ],
       S.tab,
       'pt',
-    )}<a class="fnd" href="/directory">Find someone</a></div>${!o ? `<p class="sub2">One moment…</p>` : l!.length ? `<ul class="pgd">${l!.map((x, i) => `<li style="--n:${Math.min(i, 8)}"><a href="/${esc(x.un)}" class="pc t${tint(x.un)}">${x.photo ? `<img alt="" src="${esc(x.photo)}">` : `<i aria-hidden="true">${ini(x.name)}</i>`}<span><b>${esc(x.name)}</b><small>@${esc(x.un)}</small><small>${esc(x.job)}</small></span></a><button data-un="${esc(x.un)}" aria-label="${S.tab === 'following' ? 'Stop following' : 'Remove follower'} ${esc(x.name)}">${svg(I.x, 18, 2.4)}</button></li>`).join('')}</ul>` : `<div class="none"><i>${svg(I.two, 34, 1.7)}</i><b>${S.tab === 'following' ? 'You follow nobody yet' : 'No followers to show yet'}</b><p>${S.tab === 'following' ? 'Tap Follow on any Canopy page and it lands here.' : 'People who follow your page and have a page of their own show here.'}</p></div>`}${o && S.tab === 'followers' && o.all > l!.length ? `<p class="hint">${o.all - l!.length} more ${o.all - l!.length === 1 ? 'follower has' : 'followers have'} no page online.</p>` : ''}</main>`;
+    )}<a class="fnd" href="/directory">Find someone</a></div>${!o ? soon('One moment', 3) : l!.length ? `<ul class="pgd">${l!.map((x, i) => `<li style="--n:${Math.min(i, 8)}"><a href="/${esc(x.un)}" class="pc t${tint(x.un)}">${x.photo ? `<img alt="" src="${esc(x.photo)}">` : `<i aria-hidden="true">${ini(x.name)}</i>`}<span><b>${esc(x.name)}</b><small>@${esc(x.un)}</small><small>${esc(x.job)}</small></span></a><button data-un="${esc(x.un)}" aria-label="${S.tab === 'following' ? 'Stop following' : 'Remove follower'} ${esc(x.name)}">${svg(I.x, 18, 2.4)}</button></li>`).join('')}</ul>` : `<div class="none"><i>${svg(I.two, 34, 1.7)}</i><b>${S.tab === 'following' ? 'You follow nobody yet' : 'No followers to show yet'}</b><p>${S.tab === 'following' ? 'Tap Follow on any Canopy page and it lands here.' : 'People who follow your page and have a page of their own show here.'}</p></div>`}${o && S.tab === 'followers' && o.all > l!.length ? `<p class="hint">${o.all - l!.length} more ${o.all - l!.length === 1 ? 'follower has' : 'followers have'} no page online.</p>` : ''}</main>`;
   },
 } satisfies Partial<Record<Step, () => string>>;

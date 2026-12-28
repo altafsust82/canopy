@@ -250,6 +250,7 @@ export const desk = (root: HTMLElement, opt: Options) => {
     timer: ReturnType<typeof setTimeout> | undefined;
   const push = async (): Promise<void> => {
     clearTimeout(timer);
+    timer = undefined;
     if (busy) {
       again = true;
       return busy;
@@ -281,6 +282,12 @@ export const desk = (root: HTMLElement, opt: Options) => {
     timer = setTimeout(() => void push(), 450);
   };
 
+  /** Sends what is still waiting to be saved. */
+  const flush = async (): Promise<void> => {
+    if (timer !== undefined) await push();
+    else if (busy) await busy;
+  };
+
   /** The week being edited: of one person, or of the whole calendar. */
   const week = (): Week => {
     const i = S.tab === 'set' && S.sub.startsWith('person:') ? +S.sub.slice(7) : -1;
@@ -306,6 +313,7 @@ export const desk = (root: HTMLElement, opt: Options) => {
       took,
       push,
       save,
+      flush,
       week,
     },
     link,

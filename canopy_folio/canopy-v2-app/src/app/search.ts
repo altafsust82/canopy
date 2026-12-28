@@ -1,4 +1,5 @@
 /* Finding the right job from what someone types. */
+import { patch } from '../page/patch.ts';
 import { $, norm } from './dom.ts';
 import { FIRST, J } from './state.ts';
 import { hi, hist } from './undo.ts';
@@ -7,7 +8,7 @@ import { svg } from './icons.ts';
 export const hb = () => {
   const e = $('.mid');
   if (e) {
-    e.innerHTML = mid();
+    patch(e, mid());
   }
 };
 

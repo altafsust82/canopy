@@ -19,7 +19,14 @@ export type Owner = {
 };
 /** The shared mailbox and text account of this Canopy. */
 export type App = { mail?: object; text?: object };
-type About = { on: boolean; open: { now: boolean } | null; types: string[]; news: number; next: number };
+type About = {
+  on: boolean;
+  open: { now: boolean } | null;
+  types: string[];
+  news: number;
+  next: number;
+  first: string;
+};
 export type Booking = {
   start: number;
   end: number;

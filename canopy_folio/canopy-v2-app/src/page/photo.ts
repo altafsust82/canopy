@@ -193,10 +193,13 @@ export const drawPhoto = (host: HTMLElement, name: string, me: Me, opt: Options)
     `--c:${tint.c};--s:${tint.soft};--g1:${tint.g1};--g2:${tint.g2}` +
     (opt.min ? `;min-height:${opt.min}px` : '');
   const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
+  const put = opt.put && root.firstChild && host.dataset.look === 'photo' && opt.put;
   host.dataset.look = 'photo';
-  root.innerHTML =
+  const html =
     `<style>${css}</style><div class="w"><div class="${cls}" style="${style}">` +
     `${head}${opt.card ? '' : body}</div></div>`;
+  if (put) put(root, html);
+  else root.innerHTML = html;
   if (!real) root.querySelector<HTMLElement>('.w')!.inert = true;
   return { button: p.c, near: '', colors: [tint.c], mine };
 };

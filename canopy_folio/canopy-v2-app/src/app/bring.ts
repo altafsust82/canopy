@@ -10,6 +10,7 @@ import { read } from './nets.ts';
 import { api } from './api.ts';
 import { draw } from './draw.ts';
 import { go } from './flow.ts';
+import { mark } from './road.ts';
 import { say } from './say.ts';
 
 type Ask = { url?: string; file?: string; zip?: boolean; paste?: boolean; google?: string };
@@ -205,7 +206,7 @@ const found = async (get: () => Promise<Found>, paste = false) => {
     S.drop = { mail: 1, tel: 1 };
     o.more.slice(12).forEach((m: any, i: number) => (S.drop['m:' + (i + 12)] = 1));
     S.step = 'keep';
-    history.replaceState({ step: 'keep' }, '', '#keep');
+    mark('replace', 'keep');
     draw();
   } catch (err) {
     const e = err as Trouble;
@@ -222,7 +223,7 @@ const found = async (get: () => Promise<Found>, paste = false) => {
       S.pastes = false;
     }
     S.step = 'bring';
-    history.replaceState({ step: 'bring' }, '', '#bring');
+    mark('replace', 'bring');
     draw();
     $(S.bk === 'cards' ? '#bt2' : S.pastes ? '#bp' : S.bk === 'google' ? '#bg' : '#bu')?.focus();
   }

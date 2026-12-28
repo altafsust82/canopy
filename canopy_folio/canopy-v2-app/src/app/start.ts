@@ -8,6 +8,7 @@ import { fetch1 } from './bring.ts';
 import { follow, signed } from './ask.ts';
 import { go, load, pick } from './flow.ts';
 import { looks } from './page.ts';
+import { mark } from './road.ts';
 import { say } from './say.ts';
 import { type Trouble } from './dom.ts';
 
@@ -131,7 +132,7 @@ if (WEB) {
           keep(false);
         }
         S.step = 'home';
-        history.replaceState({ step: 'home' }, '', '#home');
+        mark('replace', 'home');
         if (wantCode && o.page.live) {
           return go('code');
         }

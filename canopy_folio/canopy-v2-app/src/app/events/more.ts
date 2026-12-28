@@ -5,6 +5,7 @@ import { openPart, upload1 } from '../acts/extra.ts';
 import { again, failed, keep1, openMessage } from '../acts/inbox.ts';
 import { acts } from '../acts/index.ts';
 import { api, save } from '../api.ts';
+import { patch } from '../../page/patch.ts';
 import { $, app, el } from '../dom.ts';
 import { draw } from '../draw.ts';
 import { blockOf, EXTRA } from '../extra.ts';
@@ -160,7 +161,7 @@ app.addEventListener('input', (e) => {
   if (t.id === 'mq') {
     S.mq = t.value;
     const l = $('#mls');
-    if (l) l.innerHTML = rows();
+    if (l) patch(l, rows());
     else if (S.mq.trim()) {
       S.mb = false;
       draw();

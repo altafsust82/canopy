@@ -3,7 +3,7 @@ import { mailOk } from '../../rules.ts';
 import type { Message, Stage, Step } from '../types.ts';
 import { esc, ini, norm } from '../dom.ts';
 import { money, waNo } from '../forms/fields.ts';
-import { BACK, I, seg, since, svg } from '../icons.ts';
+import { head as top, I, seg, since, soon, svg } from '../icons.ts';
 import { S, tint } from '../state.ts';
 import { nudge } from '../tools.ts';
 
@@ -148,7 +148,7 @@ const detail = (m: Message): string => {
     mail ? [['mail', 'Send by email']] : [['sms', 'Text'], ...(wa ? [['wa', 'WhatsApp']] : [])]
   ).concat([['copy', 'Copy']]);
   const info = [m.about && 'About ' + m.about, m.via && 'came from ' + m.via].filter(Boolean).join(', ');
-  return `<article class="md" aria-labelledby="mdh"><header>${face(m)}<div><h2 id="mdh" tabindex="-1">${esc(m.name)}</h2><small>${esc(info || since(m.at))}</small></div><button class="ico" data-del="${id}" aria-label="Delete message from ${esc(m.name)}">${svg(I.bin, 21, 1.9)}</button></header><p class="bb">${esc(m.body)}<small>${since(m.at)}</small></p>${
+  return `<article class="md" data-key="${id}" aria-labelledby="mdh"><header>${face(m)}<div><h2 id="mdh" tabindex="-1">${esc(m.name)}</h2><small>${esc(info || since(m.at))}</small></div><button class="ico" data-del="${id}" aria-label="Delete message from ${esc(m.name)}">${svg(I.bin, 21, 1.9)}</button><button class="ico cls" data-a="back" aria-label="Close this message">${svg(I.x, 22, 2.1)}</button></header><p class="bb">${esc(m.body)}<small>${since(m.at)}</small></p>${
     m.heat ? `<p class="why2">${tag(m)}${esc((m.why || []).join('. '))}</p>` : ''
   }<h3>${again ? 'No answer yet? Send a friendly reminder' : m.sent ? 'Write again' : 'Your answer'}</h3>${readyBox(m)}<textarea class="ans" data-nt="${id}" rows="4" maxlength="1500" aria-label="Your answer to ${esc(m.name)}" placeholder="Hi ${esc(m.name.trim().split(/\s+/)[0])}, …">${esc(m.txt ?? (again ? nudge(m) : ''))}</textarea><p class="err" id="ntx" role="alert"></p><div class="snd">${send
     .map(([k, n], j) => `<button class="rb${j ? ' w' : ''}" data-nd="${k}:${id}">${n}</button>`)
@@ -188,26 +188,25 @@ export const inboxViews = {
   inbox() {
     const l = S.msgs;
     const open = l?.find((m) => m.id === S.mo);
-    const head = `<header class="bar">${BACK}${
-      l?.length
-        ? `<div class="bdt">${seg(
-            'Show as',
-            [
-              [0, 'List'],
-              [1, 'Board'],
-            ],
-            S.mb ? 1 : 0,
-            'bd',
-          )}</div>`
-        : '<span></span>'
-    }</header>`;
+    const head = top();
+    const how = l?.length
+      ? `<div class="bdt">${seg(
+          'Show as',
+          [
+            [0, 'List'],
+            [1, 'Board'],
+          ],
+          S.mb ? 1 : 0,
+          'bd',
+        )}</div>`
+      : '';
     if (!l)
-      return `${head}<main class="pub acc ibx"><h1 tabindex="-1">Messages</h1><p class="sub2">Opening your inbox…</p></main>`;
+      return `${head}<main class="pub ibx full"><section class="ml"><h1 tabindex="-1">Messages</h1>${soon('Opening your messages', 4)}</section></main>`;
     if (!l.length)
       return `${head}<main class="pub acc ibx"><h1 tabindex="-1">Messages</h1><div class="none"><i>${svg(I.chat, 34, 1.7)}</i><b>No messages yet</b><p>${S.page?.live ? 'Share your page so people can write to you.' : 'Publish your page so people can write to you.'}</p><button class="btn" data-a="${S.page?.live ? 'code' : 'resume'}">${S.page?.live ? 'Show my QR code' : 'Open my page'}</button></div></main>`;
     const n = (p: Pile) => l.filter((m) => pile(m) === p).length;
     const heat = l.filter((m) => m.heat && pile(m) === 'ask').length > 1;
-    return `${head}<main class="pub ibx full${open ? ' open' : ''}${S.mb ? ' board' : ''}"><section class="ml"><h1 tabindex="-1">Messages</h1><label class="srch">${svg(FIND, 21, 2)}<input id="mq" type="search" maxlength="60" autocomplete="off" placeholder="Search" aria-label="Search your messages" value="${esc(S.mq)}"></label>${
+    return `${head}<main class="pub ibx full${open ? ' open' : ''}${S.mb ? ' board' : ''}"><section class="ml"><div class="hd1"><h1 tabindex="-1">Messages</h1>${how}</div><label class="srch">${svg(FIND, 21, 2)}<input id="mq" type="search" maxlength="60" autocomplete="off" placeholder="Search" aria-label="Search your messages" value="${esc(S.mq)}"></label>${
       S.mb
         ? board()
         : `<div class="pls1" role="group" aria-label="Which messages">${PILES.map(([k, t]) => `<button data-fl="${k}" aria-pressed="${S.mf === k && !S.mq.trim()}">${t}<b>${n(k) || ''}</b></button>`).join('')}</div>${heat && S.mf === 'ask' ? `<button class="best" data-hot="${S.hot ? 0 : 1}" aria-pressed="${S.hot}">${svg(S.hot ? I.ok : 'M8 5v14M4.500 15.500L8 19l3.500-3.500M14 7h6M14 12h4M14 17h2', 18, 2.2)}Best chances first</button>` : ''}<div id="mls">${rows()}</div>`

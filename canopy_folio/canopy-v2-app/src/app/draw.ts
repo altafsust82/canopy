@@ -1,18 +1,36 @@
 /* Putting the current step on the screen. */
-import { $, $$, app, calm } from './dom.ts';
+import { $, $$, calm } from './dom.ts';
+import { patch } from '../page/patch.ts';
 import { QS, paint } from './share/poster.ts';
 import { S, now } from './state.ts';
 import { count } from './bring.ts';
-import { desk } from './desk.ts';
+import { desk, warm } from './desk.ts';
+import { fresh } from './api.ts';
 import { eb } from './sheet.ts';
-import { fill } from './frame.ts';
+import { fill, front } from './frame.ts';
 import { idea } from './address.ts';
 import { load } from './flow.ts';
 import { lookLinks } from './next.ts';
 import { mark, small1 } from './say.ts';
+import { nav } from './nav.ts';
+import { here, inBar, inMenu, leave, over, settle, type Way } from './road.ts';
 import { views } from './views/index.ts';
 
-export const draw = () => {
+const slides = new WeakSet<Element>();
+
+/** Numbers that changed while somebody was elsewhere come in quietly. */
+export const renew = async () => {
+  if (await fresh()) {
+    if (S.step === 'home') {
+      draw(null);
+    } else {
+      nav();
+    }
+  }
+};
+
+/** The screen that belongs to where we are. The same screen is only brought up to date. Another one slides over it. */
+export const draw = (way: Way = 1) => {
   if (S.step === 'ask' && S.page && !S.chg) {
     S.step = 'home';
   }
@@ -24,30 +42,63 @@ export const draw = () => {
     }
   }
   const dark = ['done', 'code', 'ai'].includes(S.step);
-  document.documentElement.classList.toggle('dark', dark);
+  document.documentElement.classList.toggle('dark', dark && !(S.step === 'code' && S.qs === 3));
   $<HTMLMetaElement>('meta[name=theme-color]')!.content = dark
     ? S.step === 'code'
       ? QS[S.qs]![1]()[0]
       : '#25060f'
     : '#ffffff';
-  app.innerHTML = `<div class="scr s-${S.step}${S.step === 'publish' || (S.step === 'account' && S.after === 'publish' && S.job) ? ' s-draft' : ''}${S.step === 'ask' && now.kept?.job && !S.q ? ' has' : ''}">${views()[S.step]()}</div>`;
+  const key = here();
+  const was = $<HTMLElement>('.scr');
+  const same = was?.dataset.key === key;
+  if (!same) {
+    leave();
+  }
+  const t = document.createElement('template');
+  const q = S.step === 'code' && QS[S.qs]![1]();
+  t.innerHTML = `<div data-key="${key}"${q ? ` style="--qa:${q[0]};--qb:${q[1]};--qc:${q[2]}"` : ''} class="scr${dark && !(q && S.qs === 3) ? ' dk' : ''}${q && S.qs === 3 ? ' lite' : ''}${inMenu() ? ' nv' : ''}${inBar() ? ' nb' : ''} s-${S.step}${S.step === 'publish' || (S.step === 'account' && S.after === 'publish' && S.job) ? ' s-draft' : ''}${S.step === 'ask' && now.kept?.job && !S.q ? ' has' : ''}">${views()[S.step]()}</div>`;
+  const next = t.content.firstElementChild as HTMLElement;
+  if (same) {
+    was.className = next.className + (was.classList.contains('slid') ? ' slid' : '');
+    if (q) {
+      was.setAttribute('style', next.getAttribute('style')!);
+    }
+    patch(was, next.innerHTML);
+    if (!S.pub) {
+      front();
+    }
+  } else {
+    over(next, way);
+  }
+  nav();
   fill();
-  if (S.step === 'cal') {
+  if (!same) {
+    settle(way);
+  }
+  if (S.step === 'home' && !same) {
+    setTimeout(warm, 1200);
+  }
+  if (S.step === 'cal' && !same) {
     desk();
   }
-  if (S.step === 'stats' && !S.num) {
+  if (S.step === 'stats' && !same) {
     count();
   }
   if (S.step === 'publish') {
     idea();
     lookLinks();
   }
+  if (!same && inMenu()) {
+    renew();
+  }
   if (S.step === 'code') {
     paint();
   }
   if (S.step === 'look') {
     const c = $('.looks')!;
-    for (const k of ['pointerdown', 'wheel', 'touchstart']) {
+    const heard = slides.has(c);
+    slides.add(c);
+    for (const k of heard ? [] : ['pointerdown', 'wheel', 'touchstart']) {
       c.addEventListener(
         k,
         () => {
@@ -57,31 +108,28 @@ export const draw = () => {
         { passive: true },
       );
     }
-    c.addEventListener(
-      'scroll',
-      () => {
-        if (now.still || aim || S.fit) {
-          return;
+    const moved = () => {
+      if (now.still || aim || S.fit) {
+        return;
+      }
+      const m = c.scrollLeft + c.clientWidth / 2;
+      let b = 0;
+      let d = 1e9;
+      $$('.looks .page').forEach((p, i) => {
+        const q = Math.abs(p.offsetLeft - c.offsetLeft + p.offsetWidth / 2 - m);
+        if (q < d) {
+          d = q;
+          b = i;
         }
-        const m = c.scrollLeft + c.clientWidth / 2;
-        let b = 0;
-        let d = 1e9;
-        $$('.looks .page').forEach((p, i) => {
-          const q = Math.abs(p.offsetLeft - c.offsetLeft + p.offsetWidth / 2 - m);
-          if (q < d) {
-            d = q;
-            b = i;
-          }
-        });
-        mark(b);
-      },
-      { passive: true },
-    );
+      });
+      mark(b);
+    };
+    if (!heard) c.addEventListener('scroll', moved, { passive: true });
     show(S.look, 'auto');
     small1('auto');
   } else if (S.step === 'draft') {
     eb();
-  } else if (S.step !== 'ask') {
+  } else if (S.step !== 'ask' && (!same || document.activeElement === document.body)) {
     $('h1')?.focus({ preventScroll: true });
   }
 };

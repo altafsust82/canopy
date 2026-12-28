@@ -1,5 +1,6 @@
 /* Canopy Calendar, the owner's side. CanopyDesk(element, {types, link, changed}) draws bookings, clients, numbers, hours and settings. */
 import { E, addDays } from '../shared/html.ts';
+import { patch } from '../shared/patch.ts';
 import { bookings } from './bookings.ts';
 import { clientsTab, rows } from './clients.ts';
 import { bars, hoursTab } from './hours.ts';
@@ -31,6 +32,9 @@ const TABS: [Tab, string][] = [
 ];
 type Any = Record<string, unknown>;
 
+/* what was here last, so coming back shows it at once while the newest is on its way */
+let last: { who: unknown; S: { D: Data; R: Data['rules'] }; flush: () => Promise<void> } | null = null;
+
 const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
   const K = desk(root, opt),
     { S, find, api, note, took, push, save, fault } = K,
@@ -50,12 +54,16 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
   const draw = (keep = false) => {
     const y = root.scrollTop,
       page = scrollY;
+    close();
     if (!S.R.on) {
-      root.innerHTML = `<div class="cd cd-first">${setup()}</div>`;
+      patch(root, `<div class="cd cd-first">${setup()}</div>`);
       if (keep) root.scrollTop = y;
       return;
     }
-    root.innerHTML = `<div class="cd cd-in-${S.tab}"><header class="cd-hd"><div class="cd-top"><h1 tabindex="-1">Calendar</h1><p class="cd-st" role="status"></p></div><div class="cd-tabs cd-main5" role="group" aria-label="Calendar">${TABS.map(([k, t]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div></header><div class="cd-body">${VIEW[S.tab]()}</div>${dialog}</div>`;
+    patch(
+      root,
+      `<div class="cd cd-in-${S.tab}" data-key="in"><header class="cd-hd"><div class="cd-top"><h1 tabindex="-1">Calendar</h1><p class="cd-st" role="status"></p></div><div class="cd-tabs cd-main5" role="group" aria-label="Calendar">${TABS.map(([k, t]) => `<button data-tab="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('')}</div></header><div class="cd-body" data-key="${S.tab}">${VIEW[S.tab]()}</div>${dialog}</div>`,
+    );
     if (keep) {
       root.scrollTop = y;
       scrollTo(scrollX, page);
@@ -779,10 +787,28 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
   for (const n of ['click', 'change', 'input', 'submit', 'keydown', 'focusin', 'focusout'])
     root.addEventListener(n, (e) => e.stopPropagation());
   root.classList.add('cd-root');
-  root.innerHTML = '<p class="cd-p">Opening your calendar…</p>';
+  const had = last && last.who === opt.who ? last.S : null;
+  if (had?.D && had.R) {
+    took({ ...had.D, rules: had.R });
+    draw();
+  } else
+    patch(
+      root,
+      '<div class="cd" data-key="in"><header class="cd-hd"><div class="cd-top"><h1 tabindex="-1">Calendar</h1></div></header><p class="cd-p cd-soon" role="status">Opening your calendar…</p></div>',
+    );
+  const flush = last?.flush;
+  last = { who: opt.who, S, flush: K.flush };
   void (async () => {
     try {
+      /* a change made just before leaving is saved first, so the newest really is the newest */
+      await flush?.();
       let o = await api('GET', 'desk');
+      /* somebody is already busy with what they see, so the newest waits for the next change */
+      if (
+        had &&
+        (find('.cd-dlg[open]') || document.activeElement?.matches('.cd-root :is(input,textarea,select)'))
+      )
+        return;
       if (!o.ready)
         o = await api('POST', 'begin', {
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -790,8 +816,8 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
           money: opt.money,
         });
       took(o);
-      draw();
-      find('h1')?.focus({ preventScroll: true });
+      draw(!!had);
+      if (!had) find('h1')?.focus({ preventScroll: true });
       if ([...o.next, ...o.past].some((b) => !b.seen) || o.wait.length) {
         await api('POST', 'seen', {});
         opt.changed?.(o);

@@ -1,6 +1,7 @@
 /* Showing that page inside the app, at the right size. */
 import { IDS, draw as drawPage } from '../page/index.ts';
 import { job } from '../page/library.ts';
+import { patch } from '../page/patch.ts';
 import * as Rules from '../rules.ts';
 import { $, $$, calm, el, esc, kids, narrow, norm } from './dom.ts';
 import { BACK, I, svg } from './icons.ts';
@@ -43,6 +44,9 @@ export const own1 = () =>
     ((S.call || S.wa) && phoneOk())
   );
 
+/** What each preview shows, so it is drawn again only when something changed. */
+const drawn = new WeakMap<Element, { id: string; sign: string; back: string }>();
+
 export const fill = (only?: boolean) => {
   if (!globalThis.CanopyProfiles) {
     return;
@@ -72,12 +76,22 @@ export const fill = (only?: boolean) => {
     h.dataset.ok = '1';
     const live = h.dataset.live === '1';
     const v = h.closest<HTMLElement>('.pv') || st;
-    const r = drawPage(h, id, j, about1(j, live), {
+    const me = about1(j, live);
+    const o = {
       n: nth(j, id),
       card: !!h.dataset.card,
       min: v && !(st && fit) ? Math.ceil((v.clientHeight * 390) / v.clientWidth) : 0,
-    });
-    h.closest<HTMLElement>('.page')!.style.setProperty('--pb', r.colors[0]!);
+    };
+    /* a page that would come out the same is not drawn again */
+    const sign = JSON.stringify([id, j, me, o, matchMedia('(prefers-color-scheme:dark)').matches]);
+    let had = drawn.get(h);
+    if (had?.sign !== sign) {
+      h.dataset.look = had?.id || '';
+      had = { id, sign, back: drawPage(h, id, j, me, { ...o, put: patch }).colors[0]! };
+      drawn.set(h, had);
+    }
+    h.dataset.look = id;
+    h.closest<HTMLElement>('.page')!.style.setProperty('--pb', had.back);
   });
   if (S.step === 'look') {
     fitted();
@@ -126,8 +140,8 @@ export const front = () => {
   if (!e) {
     e = document.createElement('div');
     e.className = 'pubv';
+    e.dataset.keep = '';
     e.innerHTML = `<div class="pvb">${BACK.replace('data-a="back"', 'data-vw="edit"').replace('Back', 'Back to editing')}${vsw()}<span class="sp"></span></div><div class="pvs" tabindex="0" role="region" aria-label="Your page as visitors see it"><div class="page"><div data-look=""></div></div></div>`;
-    kids(sc).forEach((x) => (x.inert = true));
     sc.append(e);
     const h = e.querySelector<HTMLElement>('[data-look]');
     const root = h!.attachShadow({ mode: 'open' });
@@ -138,6 +152,7 @@ export const front = () => {
     });
     e.querySelector<HTMLElement>('[data-vw=pub]')!.focus({ preventScroll: true });
   }
+  kids(sc).forEach((x) => (x.inert = x !== e));
   const h = e.querySelector<HTMLElement>('[data-look]')!;
   const id = looks()[S.look]!;
   const live = S.step !== 'look' || own1();
@@ -150,6 +165,7 @@ export const front = () => {
     n: nth(S.job, id),
     real: true,
     min: 0,
+    put: patch,
     top: '<div class="ptop"></div>',
   });
   const root = h.shadowRoot;

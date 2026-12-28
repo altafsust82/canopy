@@ -57,6 +57,14 @@ export const LOGO = () => {
 
 export const BACK = `<button class="ico" data-a="back" aria-label="Back">${svg(I.back, 24, 2.2)}</button>`;
 
+/** The top line of a place in the menu. The menu itself leads back, so the arrow shows only where there is none. */
+export const head = (right = '') =>
+  `<header class="bar tp${right ? ' has' : ''}">${BACK}${right || '<span></span>'}</header>`;
+
+/** Shapes that stand in for what is still on its way. They show only when that takes a moment. */
+export const soon = (words: string, n: number, cls = '') =>
+  `<div class="skl ${cls}" role="status"><span class="vh">${words}</span>${'<i></i>'.repeat(n)}</div>`;
+
 export const seg = (
   label: string,
   l: [key: string | number, words: string][],

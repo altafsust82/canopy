@@ -3,10 +3,14 @@
 export type Trouble = Error & { code?: number; at?: string; off?: number };
 
 /** The first element that matches. Most of what the app looks for is a field, so that is the default. */
-export const $ = <T extends HTMLElement = HTMLInputElement>(s: string): T | null =>
-  document.querySelector<T>(s);
+export const $ = <T extends HTMLElement = HTMLInputElement>(s: string): T | null => {
+  const e = document.querySelector<T>(s);
+  /* a screen that is on its way out comes after the new one, and does not count any more */
+  return e?.closest('.gone') ? null : e;
+};
 
-export const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
+export const $$ = (s: string) =>
+  [...document.querySelectorAll<HTMLElement>(s)].filter((e) => !e.closest('.gone'));
 
 export const app = $<HTMLElement>('#app')!;
 
@@ -31,6 +35,9 @@ const mq = (q: string) => matchMedia(q).matches;
 export const small = () => mq('(max-width:899px),(max-height:540px)');
 
 export const narrow = () => mq('(max-width:699px),(max-height:540px)');
+
+/** One column, with the menu as a bar at the bottom. */
+export const phone = () => mq('(max-width:899px)');
 
 export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 

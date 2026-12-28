@@ -192,6 +192,27 @@ export const calendar = (o: Options) => {
     };
   };
 
+  /** When the next visit is, short enough for a small box: "Today 10:00", "Tue 10:00" or "12 Jan". */
+  const upNext = (cal: string, tz: string): string => {
+    const t = Date.now(),
+      b = get<{ start: number }>(
+        "SELECT start FROM cal_bookings WHERE cal=? AND start>? AND status<>'off' AND kind<>'' AND due=0 ORDER BY start LIMIT 1",
+        cal,
+        t,
+      );
+    if (!b) return '';
+    const day = local(tz, t).date,
+      at = local(tz, b.start).date,
+      say = (f: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat('en-GB', { timeZone: tz, ...f }).format(b.start),
+      hour = say({ hour: '2-digit', minute: '2-digit' });
+    return at === day
+      ? 'Today ' + hour
+      : at < addDays(day, 7)
+        ? say({ weekday: 'short' }) + ' ' + hour
+        : say({ day: 'numeric', month: 'short' });
+  };
+
   return {
     /** For the host: is booking on, what can be booked, how much is new. */
     about(owner: string) {
@@ -221,6 +242,7 @@ export const calendar = (o: Options) => {
               Date.now(),
             )
           : 0,
+        first: c && r ? upNext(c.id, r.tz) : '',
       };
     },
     /** Deletes everything about somebody. */

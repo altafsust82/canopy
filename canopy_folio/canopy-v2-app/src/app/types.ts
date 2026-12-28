@@ -104,6 +104,8 @@ export type Mine = {
     types: string[];
     news: number;
     next: number;
+    /** When the next visit is, in short words. */
+    first: string;
     soon: string;
   } | null;
   /** Their website is proved: by a code on it, or by a business email. */

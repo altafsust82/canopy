@@ -12,17 +12,21 @@ import { link, type Read, url } from './nets.ts';
 import { looks, ready } from './page.ts';
 import { netName } from './icons.ts';
 import { save } from './api.ts';
+import { beside, mark, wayTo } from './road.ts';
 import { say } from './say.ts';
 
 export const go = (step: Step) => {
+  const way = wayTo(S.step, step, 1);
+  const how = step === S.step || beside(step) ? 'replace' : 'push';
+  const back = how === 'push' ? S.step : undefined;
   $('#say')!.textContent = '';
   S.pub = false;
   if (step !== S.step) {
     S.sh = '';
   }
   S.step = step;
-  history.pushState({ step, chg: S.chg }, '', step === 'ask' ? '#' : '#' + step);
-  draw();
+  mark(how, step, back);
+  draw(way);
 };
 
 export const pick = (n: string, feel = '', five = false) => {

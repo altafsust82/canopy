@@ -2,6 +2,7 @@
 import { IDS } from '../page/index.ts';
 import type { Message } from './types.ts';
 
+import { patch } from '../page/patch.ts';
 import { $ } from './dom.ts';
 import { I, seg, svg } from './icons.ts';
 import { S } from './state.ts';
@@ -49,7 +50,7 @@ export const tbar = () =>
 export const retool = (f?: string) => {
   const e = $('#tool');
   const x = e!.querySelector<HTMLElement>('.tns,.lts2')?.scrollLeft || 0;
-  e!.innerHTML = tool();
+  patch(e!, tool());
   const y = e!.querySelector<HTMLElement>('.tns,.lts2');
   if (y) {
     y.scrollLeft = x;

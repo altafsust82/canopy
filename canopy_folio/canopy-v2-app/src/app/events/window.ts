@@ -3,11 +3,12 @@ import { $, el, narrow } from '../dom.ts';
 import { S, now } from '../state.ts';
 import { acts } from '../acts/index.ts';
 import { close, load } from '../flow.ts';
-import { draw, show } from '../draw.ts';
+import { draw, renew, show } from '../draw.ts';
 import { fill, front, opts } from '../frame.ts';
 import { kind } from '../page.ts';
 import { redo } from '../sheet.ts';
 import { save } from '../api.ts';
+import { inMenu, stay, turned, wayTo } from '../road.ts';
 
 for (const x of ['wheel', 'touchmove']) {
   document.addEventListener(
@@ -29,9 +30,11 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 addEventListener('popstate', (e) => {
+  const d = turned(e.state);
+  const was = S.step;
   /* Back closes what is open first */ if (S.pub) {
     S.pub = false;
-    history.pushState({ step: S.step, chg: S.chg }, '', '#' + S.step);
+    stay();
     return front();
   }
   if (
@@ -40,7 +43,7 @@ addEventListener('popstate', (e) => {
     (S.step === 'draft' && S.part === 'social' && (S.mode || S.box)) ||
     (S.step === 'draft' && S.part === 'extra' && S.blk)
   ) {
-    history.pushState({ step: S.step, chg: S.chg }, '', '#' + S.step);
+    stay();
     return acts().back();
   }
   S.step = e.state?.step || 'ask';
@@ -72,6 +75,9 @@ addEventListener('popstate', (e) => {
   ) {
     S.step = 'ask';
   }
+  if (S.step === 'ask' && S.page && !S.chg) {
+    S.step = 'home';
+  }
   S.mode = S.box = '';
   S.form = null;
   S.blk = '';
@@ -92,13 +98,25 @@ addEventListener('popstate', (e) => {
       save();
     }
   }
-  draw();
+  /* some browsers slide the old screen away themselves while a finger swipes back */
+  draw(
+    (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition
+      ? null
+      : wayTo(was, S.step, d),
+  );
 });
 
 /* a page the browser kept in memory may be out of date */
 addEventListener('pageshow', (e) => {
   if (e.persisted && (S.user || ['publish', 'account'].includes(S.step))) {
     location.reload();
+  }
+});
+
+/* coming back to the app after a while */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && inMenu()) {
+    renew();
   }
 });
 

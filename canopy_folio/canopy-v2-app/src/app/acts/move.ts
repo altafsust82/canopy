@@ -1,18 +1,18 @@
 /* What buttons do: moving around. */
 import { job } from '../../page/library.ts';
-import { $, type Trouble } from '../dom.ts';
+import { $, calm, type Trouble } from '../dom.ts';
 import { KEY, S, WEB, now } from '../state.ts';
 import { acts } from './index.ts';
 import { after } from '../ask.ts';
 import { api, keep, pack, push, save, took } from '../api.ts';
 import { best } from '../search.ts';
-import { count } from '../bring.ts';
 import { draw } from '../draw.ts';
 import { endForm, redo } from '../sheet.ts';
 import { fill } from '../frame.ts';
 import { go, load, pick } from '../flow.ts';
 import { openMessage } from './inbox.ts';
 import { ready } from '../page.ts';
+import { fromHome } from '../road.ts';
 import { say } from '../say.ts';
 import { step } from '../undo.ts';
 
@@ -41,6 +41,13 @@ export const moveActs = {
   },
   home() {
     S.chg = false;
+    if (S.step === 'home') {
+      $<HTMLElement>('.hom')?.scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' });
+      return;
+    }
+    if (fromHome()) {
+      return history.back();
+    }
     go('home');
   },
   cal() {
@@ -152,9 +159,13 @@ export const moveActs = {
     save();
   },
   async inbox() {
-    S.msgs = null;
+    const was = S.step;
     Object.assign(S, { mo: '', mq: '', mf: 'ask', rn: null, rx: false });
-    go('inbox');
+    if (was !== 'inbox') {
+      go('inbox');
+    } else {
+      draw(-1);
+    }
     try {
       const o = await api('GET', '/api/messages');
       S.msgs = o.messages;
@@ -171,7 +182,6 @@ export const moveActs = {
     }
   },
   async people() {
-    S.people = null;
     go('people');
     try {
       S.people = await api('GET', '/api/people');
@@ -206,9 +216,7 @@ export const moveActs = {
     go('draft');
   },
   stats() {
-    S.num = null;
     go('stats');
-    count();
   },
   ai() {
     S.chat = [];

@@ -9,6 +9,7 @@ import { BACK, I, svg } from './icons.ts';
 import { S, TABLES, WEB } from './state.ts';
 import { all, kind, looks, phoneOk } from './page.ts';
 import { fill, nameBox, pic, vsw, wide } from './frame.ts';
+import { patch } from '../page/patch.ts';
 import { formUI, mine3, tables } from './forms/fields.ts';
 import { linked, read, rowOf } from './nets.ts';
 import { mid } from './search.ts';
@@ -138,7 +139,14 @@ export const redo = (f?: string) => {
   if (!p) {
     return;
   }
-  p.innerHTML = part();
+  /* the same panel is brought up to date. Another one starts fresh. */
+  const k = [S.part, S.form?.k, S.form?.i, S.mode, S.blk].join();
+  if (p.dataset.now === k) {
+    patch(p, part());
+  } else {
+    p.innerHTML = part();
+    p.dataset.now = k;
+  }
   eb();
   see();
   if (f) {

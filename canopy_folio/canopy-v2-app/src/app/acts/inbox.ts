@@ -3,6 +3,7 @@ import type { Message, Stage } from '../types.ts';
 import { api, took } from '../api.ts';
 import { $, type Trouble } from '../dom.ts';
 import { draw } from '../draw.ts';
+import { mark } from '../road.ts';
 import { say } from '../say.ts';
 import { S } from '../state.ts';
 
@@ -38,10 +39,10 @@ export const openMessage = (id: string) => {
   S.mo = id;
   S.rn = null;
   S.rx = false;
-  draw();
+  draw(id ? 1 : -1);
   if (id) {
     $('#mdh')?.focus({ preventScroll: true });
-    history.replaceState({ step: 'inbox', chg: S.chg }, '', '#inbox');
+    mark('replace', 'inbox');
   } else {
     $<HTMLElement>('.ibx')!.scrollTop = top;
     $(`[data-mo="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });

@@ -193,6 +193,7 @@ export const paint = async () => {
   s!.style.setProperty('--qb', q[1]);
   s!.style.setProperty('--qc', q[2]);
   s!.classList.toggle('lite', S.qs === 3);
+  s!.classList.toggle('dk', S.qs !== 3);
   document.documentElement.classList.toggle('dark', S.qs !== 3);
   $<HTMLMetaElement>('meta[name=theme-color]')!.content = q[0];
 };

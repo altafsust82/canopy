@@ -61,6 +61,8 @@ export type Options = {
   night?: boolean;
   at?: string;
   dock?: boolean;
+  /** How to bring a page that is already there up to date. */
+  put?: (box: Element | ShadowRoot, html: string) => void;
 };
 
 /** What the app wants to know about a page it has just drawn. */

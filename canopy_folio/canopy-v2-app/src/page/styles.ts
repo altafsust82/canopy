@@ -349,11 +349,14 @@ export const draw = (host: HTMLElement, id: string, name: string, me: Me, opt: O
     lettering(me.font);
   const style = (d.vars ?? '') + (opt.min ? `;min-height:${opt.min}px` : '');
   const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
+  const put = opt.put && root.firstChild && host.dataset.look === id && opt.put;
   host.dataset.look = id;
-  root.innerHTML =
+  const html =
     `<style>${css}</style><div class="w">` +
     `<div class="fnt st-${id}${d.cls ?? ''}${me.live ? ' live' : ''}" style="${style}">` +
     `${opt.top || ''}${d.html}</div></div>`;
+  if (put) put(root, html);
+  else root.innerHTML = html;
   if (!opt.real) root.querySelector<HTMLElement>('.w')!.inert = true;
   return { button: c.p.c, near: '', colors: [d.back], mine };
 };

@@ -233,7 +233,8 @@ export const drawOlder = (host: HTMLElement, id: string, name: string, me: Me, o
     if (opt.top) out = out.replace('<div class="fw">', () => opt.top + '<div class="fw">');
   }
 
-  box.innerHTML = out;
+  if (opt.put && box.firstChild) opt.put(box, out);
+  else box.innerHTML = out;
   const folded = me.offers || found.n ? '.fn-services .fn-x,.fn-links .fn-x' : '#none';
   box.querySelectorAll<HTMLElement>(folded).forEach((e) => {
     e.hidden = false;

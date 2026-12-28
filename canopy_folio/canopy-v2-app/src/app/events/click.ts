@@ -19,7 +19,6 @@ import { res } from '../forms/social.ts';
 import { retool } from '../tools.ts';
 import { say } from '../say.ts';
 import { sentIt, waNo } from '../forms/fields.ts';
-import { views } from '../views/index.ts';
 import { blockOf, isKind } from '../extra.ts';
 import { newRow, openPart } from '../acts/extra.ts';
 import { again } from '../acts/inbox.ts';
@@ -381,7 +380,7 @@ app.addEventListener('click', (e) => {
   } else if (d.g) {
     S.group = S.group === +d.g ? -1 : +d.g;
     const y = $('.list')!.scrollTop;
-    app.innerHTML = `<div class="scr s-jobs">${views().jobs()}</div>`;
+    draw();
     $('.list')!.scrollTop = y;
     const n = $(`[data-g="${d.g}"]`);
     n!.focus({ preventScroll: true });

@@ -112,6 +112,22 @@ let again = false;
 
 let badWas = '';
 
+/** The newest numbers for the menu and for home, asked at most every few seconds and never while something is being saved. */
+let asked = Date.now();
+export const fresh = async (): Promise<boolean> => {
+  if (!S.user || !S.page || going || now.kept?.todo || Date.now() - asked < 8000) return false;
+  asked = Date.now();
+  try {
+    const o: Who = await api('GET', '/api/me');
+    /* something was saved in the meantime, so this answer is the older one */
+    if (going || now.kept?.todo || !o.page || !S.page || o.page.rev < S.page.rev) return false;
+    took(o);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const upload = async (d: string): Promise<string> =>
   (
     await api(

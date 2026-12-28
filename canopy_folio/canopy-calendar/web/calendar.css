@@ -4100,3 +4100,12 @@ button.cd-old {
 .cd form .cd-tabs + .cd-tabs {
   margin-top: 0;
 }
+/* the waiting words show only when it takes a moment */
+.cd-soon {
+  animation: cd-late 0.3s 0.25s both;
+}
+@keyframes cd-late {
+  from {
+    opacity: 0;
+  }
+}

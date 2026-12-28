@@ -1,6 +1,7 @@
 /* What would help a page most: the check before publishing, and one next step at home. */
 import { over, pinOk } from '../rules.ts';
 import type { BlockKind } from '../types.ts';
+import { patch } from '../page/patch.ts';
 import { api } from './api.ts';
 import { $, esc } from './dom.ts';
 import { I, svg } from './icons.ts';
@@ -108,7 +109,7 @@ export const lookLinks = async () => {
   }
   for (const u of l) S.chk[u] = o[u] || 'unsure';
   const e = $<HTMLElement>('#chk');
-  if (e) e.innerHTML = checkList();
+  if (e) patch(e, checkList());
 };
 
 /* ---- one next step at home ---- */

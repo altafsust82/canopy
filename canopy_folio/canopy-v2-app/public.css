@@ -57,3 +57,5 @@ footer{text-align:center}footer button{border:0;background:none;font:inherit;col
 #gate a.b{display:grid;place-items:center;color:#fff;text-decoration:none}
 .lkd button:disabled{opacity:.6}
 .xs :is(h2,h3):focus{outline:0}
+/* from the app to the finished page and back: no white in between */
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}

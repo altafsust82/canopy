@@ -1,11 +1,29 @@
 /* The desk for messages and people, which loads when it is first opened. */
 import * as Rules from '../rules.ts';
-import { $, esc } from './dom.ts';
-import { BACK } from './icons.ts';
+import { $ } from './dom.ts';
+import { draw } from './draw.ts';
+import { nav } from './nav.ts';
 import { S, who } from './state.ts';
 import { api, took } from './api.ts';
 import { money } from './forms/fields.ts';
 import { say } from './say.ts';
+
+let warmed = false;
+/** Fetches the calendar's screens while nothing else happens, so opening it does not start with an empty page. */
+export const warm = () => {
+  if (warmed || globalThis.CanopyDesk || !S.page?.live || !S.page.cal) return;
+  warmed = true;
+  for (const [as, u] of [
+    ['style', '/cal/web/calendar.css' + (who?.calv ? '?v=' + who.calv.css : '')],
+    ['script', '/cal/web/desk.js' + (who?.calv ? '?v=' + who.calv.js : '')],
+  ]) {
+    const l = document.createElement('link');
+    l.rel = 'prefetch';
+    l.as = as!;
+    l.href = u!;
+    document.head.append(l);
+  }
+};
 
 /* the calendar's own screens, loaded only when they are opened */
 export const desk = async () => {
@@ -45,13 +63,9 @@ export const desk = async () => {
             const was = S.page?.cal?.on;
             took(o);
             if (S.step === 'cal' && was !== S.page?.cal?.on) {
-              const h = $('.s-cal .bar');
-              h!.innerHTML =
-                BACK +
-                (S.page!.cal!.on
-                  ? `<a class="txt vb" href="/${esc(S.page!.slug)}/book">See booking page</a>`
-                  : '<span></span>');
+              draw(null);
             }
+            nav();
           })
           .catch(() => {}),
     });
