@@ -5,14 +5,24 @@ import { rb } from './report.ts';
 export const me = rb?.dataset.report;
 const hush =
   (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl || navigator.doNotTrack === '1';
+/** Kept only in this tab and only for this page. The booking page reads the same two words. */
+const keep = (k: 'camp-' | 'came-', v: string): string => {
+  try {
+    if (v) sessionStorage.setItem(k + me, v);
+    return v || sessionStorage.getItem(k + me) || '';
+  } catch {
+    return v;
+  }
+};
 /** Which website led here, so the owner knows what works. Not told when the visitor asks not to be followed. */
 export const came = (): string => {
+  if (hush) return '';
+  let v = '';
   try {
     const u = new URL(document.referrer);
-    return hush || u.host === location.host ? '' : u.hostname;
-  } catch {
-    return '';
-  }
+    if (u.host !== location.host) v = u.hostname;
+  } catch {}
+  return keep('came-', v);
 };
 /** The event where somebody scanned the code: ?meet=Leeds+Wedding+Fair. */
 export const event = (): string =>
@@ -20,7 +30,7 @@ export const event = (): string =>
     .replace(/[^\p{L}\p{N} ._/+-]/gu, '')
     .trim()
     .slice(0, 24);
-/** The advert or post in the address: ?utm_source=instagram&utm_campaign=spring. Kept only in this tab. */
+/** The advert or post in the address: ?utm_source=instagram&utm_campaign=spring. */
 export const camp = (): string => {
   if (hush) return '';
   const q = new URLSearchParams(location.search);
@@ -30,14 +40,12 @@ export const camp = (): string => {
         .map((k) => (q.get(k) || '').trim().slice(0, 40))
         .filter(Boolean)
         .join(' / ');
-  try {
-    if (v) sessionStorage.setItem('camp', v);
-    return v || sessionStorage.getItem('camp') || '';
-  } catch {
-    return v;
-  }
+  return keep('camp-', v);
 };
 if (me && !hush) {
+  /* remembered from the first page on, also when somebody books before they write */
+  came();
+  camp();
   const count = (o: { kind: string; from?: string; label?: string; camp?: string }) => {
     try {
       navigator.sendBeacon(

@@ -29,6 +29,9 @@ export type Visit = {
   answers: [string, string][];
   /** The assistant that prepared it. */
   helper: string;
+  /** The post or advert, and the website, that led to it. */
+  camp: string;
+  via: string;
   extras: string[];
   code: string;
   room?: string;
@@ -151,6 +154,8 @@ export type Numbers = {
   week: number[];
   kinds: [string, number][];
   staff: [string, number][];
+  /** The posts, adverts and websites that led to visits. */
+  from: [string, number][];
   ahead: number;
 };
 export type Options = {

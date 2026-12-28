@@ -11,6 +11,7 @@ import { cards } from './share/print.ts';
 import { initials } from './share/mark.ts';
 import { poster } from './share/poster.ts';
 import { say } from './say.ts';
+import { partCards } from './share/parts.ts';
 
 /** Gives a file to somebody: a phone shares it, a computer saves it. */
 export const give = async (b: Blob, name: string, done: string): Promise<void> => {
@@ -87,13 +88,32 @@ const getShorts = async () => {
     if (S.step === 'code') draw(null);
   } catch {}
 };
+/** What can be shared on its own. Pictures that are missing are drawn first. */
+const getParts = async () => {
+  try {
+    await partCards(6000);
+    S.parts = (await api('GET', '/api/parts')).parts;
+    if (S.step === 'code' && !document.querySelector('.hdd[open]')) draw(null);
+  } catch {}
+};
 const bare = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const row = (icon: string, t: string, s: string) =>
   `<i>${svg(icon, 23, 1.9)}</i><span><b>${t}</b><small>${s}</small></span>`;
+const parts = (): string => {
+  const l = S.parts || [];
+  if (!l.length) return '';
+  const phone = !!navigator.share && matchMedia('(pointer:coarse)').matches;
+  return `<details class="hdd prt"><summary class="hdr">${row(I.share, 'Share one part', 'A link that opens there, with its own picture')}</summary><div><ul>${l
+    .map((p) => {
+      const u = esc(S.page!.url + '?for=' + encodeURIComponent(p.key));
+      return `<li>${p.card ? `<img src="${esc(p.card)}" alt="" width="84" height="44" loading="lazy">` : ''}<span><b>${esc(p.t)}</b>${p.small ? `<small>${esc(p.small)}</small>` : ''}</span><button ${phone ? 'data-sh1' : 'data-cp'}="${u}" aria-label="${phone ? 'Share' : 'Copy the link to'} ${esc(p.t)}">${phone ? 'Share' : 'Copy'}</button></li>`;
+    })
+    .join('')}</ul></div></details>\n`;
+};
 export const handy = (): string => {
   const l = S.shorts || [];
   return `<section class="hnd"><h2>More ways to hand it over</h2><button class="hdr" data-a="meet">${row(I.two, 'At an event', 'They scan, you get their name')}${svg(I.go)}</button>
-<details class="hdd" data-shorts><summary class="hdr">${row(I.link, 'Short links', l.length ? (l.length === 1 ? '1 link' : l.length + ' links') + ', ' + l.reduce((a, x) => a + x.n, 0).toLocaleString() + ' taps' : 'Easy to say, and taps are counted')}</summary><div>${
+${parts()}<details class="hdd" data-shorts><summary class="hdr">${row(I.link, 'Short links', l.length ? (l.length === 1 ? '1 link' : l.length + ' links') + ', ' + l.reduce((a, x) => a + x.n, 0).toLocaleString() + ' taps' : 'Easy to say, and taps are counted')}</summary><div>${
     l.length
       ? `<ul>${l.map((x) => `<li><span><b>${esc(bare(S.page!.url))}/${esc(x.code)}</b><small>${esc(bare(x.url))}</small></span><em>${x.n.toLocaleString()}</em><button data-cp="${esc(S.page!.url + '/' + x.code)}">Copy</button><button data-shd="${esc(x.code)}" aria-label="Remove ${esc(x.code)}">${svg(I.x, 18, 2.4)}</button></li>`).join('')}</ul>`
       : ''
@@ -173,5 +193,9 @@ export const handDraw = (first: boolean) => {
       if (i) i.src = eventCode();
     });
   }
-  if (S.step === 'code' && first) void getShorts();
+  if (S.step === 'code' && first) {
+    void getShorts();
+    void getParts();
+  }
+  if (S.step === 'home' && first) setTimeout(() => void partCards(8000), 2000);
 };

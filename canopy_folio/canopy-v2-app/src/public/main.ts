@@ -11,3 +11,5 @@ import './ask.ts';
 import './show.ts';
 import './review.ts';
 import './viewer.ts';
+import './part.ts';
+import './thanks.ts';

@@ -3,6 +3,8 @@ import { hit } from './dom.ts';
 
 const k = document.querySelector<HTMLElement>('.real .trk');
 const nav = document.querySelector<HTMLElement>('.real .tbs');
+/** Shows the card that something is on. False when this look has no cards. */
+export let card = (e: HTMLElement): boolean => !e;
 if (k) {
   const cs = [...k.children] as HTMLElement[];
   const ts = nav ? ([...nav.children] as HTMLElement[]) : [];
@@ -65,13 +67,17 @@ if (k) {
       x.setAttribute('aria-pressed', String(x === b));
     }
   });
+  card = (e) => {
+    const i = cs.findIndex((c) => c.contains(e));
+    if (i > 0) {
+      go(i, true);
+      show();
+    }
+    return i >= 0;
+  };
   /* the address of a card, or of a part inside one */
   const part = document.getElementById(location.hash.slice(1));
-  const s = cs.findIndex((c) => c === part || (part && c.contains(part)));
-  if (s > 0) {
-    go(s, true);
-    if (part !== cs[s]) {
-      part!.scrollIntoView({ block: 'start', inline: 'nearest' });
-    }
+  if (part && card(part) && !cs.includes(part)) {
+    part.scrollIntoView({ block: 'start', inline: 'nearest' });
   }
 }

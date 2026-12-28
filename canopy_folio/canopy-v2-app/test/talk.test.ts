@@ -136,7 +136,7 @@ test('a whole visit: a request with a file, a waiting list, the guest book and a
     'id="numbers"',
     'id="notes"',
     'id="thanks"',
-    '&#60;b&#62;x&#60;/b&#62;',
+    '<i class="k-tag">&#60;b</i>&#62;x<i class="k-tag">&#60;/b</i>&#62;',
   ])
     assert.ok(page.o.includes(w), w);
   assert.ok(!page.o.includes('casino'), 'the blocked words stay private');

@@ -12,6 +12,7 @@ import type { LiveRow, User } from './store.ts';
 import { LIM, log } from './settings.ts';
 import { enter, ENTRY } from './entry.ts';
 import { MORE } from './shorts.ts';
+import { PARTS } from './parts.ts';
 import { campOf, camefrom, from, keepMessage, lines, need, TALK, type Call } from './talk.ts';
 import { No, at, ip, lim, slow } from './web.ts';
 import {
@@ -65,6 +66,7 @@ export const API: Record<string, Call> = {
   ...TALK,
   ...ENTRY,
   ...MORE,
+  ...PARTS,
   'GET /api/me': (q, b, u) => state(u),
   async 'POST /api/signup'(q, b) {
     slow('up' + ip(q), 10, 60);
@@ -836,7 +838,43 @@ export const API: Record<string, Call> = {
       const k = x.t || 'Other';
       earned.set(k, (earned.get(k) || 0) + x.sum);
     }
+    /* what led to messages and bookings: the post or advert, or else the website */
+    const led = new Map<string, { views: number; msgs: number; books: number; sum: number }>();
+    const lead = (t: string) => {
+      const x = led.get(t) || { views: 0, msgs: 0, books: 0, sum: 0 };
+      led.set(t, x);
+      return x;
+    };
+    for (const x of s.all<{ t: string; n: number; sum: number }>(
+      "SELECT CASE WHEN camp<>'' THEN camp ELSE via END t,count(*) n,coalesce(sum(won),0) sum FROM messages WHERE page=? AND at>=? GROUP BY 1",
+      p.id,
+      t0,
+    )) {
+      const l = lead(x.t);
+      l.msgs += x.n;
+      l.sum += x.sum;
+    }
+    for (const x of cal?.sources?.(u.id, t0) || []) {
+      const l = lead(x.t);
+      l.books += x.n;
+      l.sum += x.sum;
+    }
+    if (led.size) {
+      for (const x of s.all<{ label: string; n: number }>(
+        "SELECT label,sum(n) n FROM hits WHERE page=? AND kind IN('from','camp') AND day>=? GROUP BY label",
+        p.id,
+        from,
+      )) {
+        const l = led.get(x.label);
+        if (l) l.views += x.n;
+      }
+    }
     return {
+      led: [...led]
+        .filter(([t]) => t)
+        .map(([t, x]) => ({ t, ...x, sum: Math.round(x.sum * 100) / 100 }))
+        .sort((a, b) => b.sum - a.sum || b.msgs + b.books - a.msgs - a.books)
+        .slice(0, 8),
       lines: {
         views: span.map((d) => e.get(d) || 0),
         taps: per("SELECT day,sum(n) n FROM hits WHERE page=? AND day>=? AND kind='tap' GROUP BY day"),

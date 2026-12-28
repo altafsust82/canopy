@@ -7,7 +7,7 @@ const pick = (b: HTMLElement) => {
     t.setAttribute('aria-selected', String(on));
     t.tabIndex = on ? 0 : -1;
   });
-  $$('[data-fc]').forEach((c) => (c.hidden = c.dataset.fc !== b.dataset.fn));
+  $$('[data-fc]').forEach((c) => (c.hidden = c.dataset.flc !== b.dataset.fn));
 };
 document.addEventListener('click', async (e) => {
   const b = hit(e).closest('button');

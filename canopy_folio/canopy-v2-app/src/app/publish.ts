@@ -7,6 +7,7 @@ import { go, landed } from './flow.ts';
 import { marks } from './forms/photo.ts';
 import { say } from './say.ts';
 import { shareCard } from './share/card.ts';
+import { partCards } from './share/parts.ts';
 
 /* publish: save the newest draft first, then put exactly that online */
 let live1 = false;
@@ -56,6 +57,8 @@ export const publish = async () => {
       took(await api('GET', '/api/me'));
       throw e;
     }
+    /* pictures for the single parts: a moment now, the rest when Canopy opens again */
+    await Promise.race([partCards(1500), new Promise((ok) => setTimeout(ok, 2000))]);
     keep(false);
     S.after = '';
     landed({

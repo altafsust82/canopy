@@ -12,6 +12,7 @@ import { label } from './label.ts';
 import { easy } from './easy.ts';
 import { health, statusPage } from './health.ts';
 import * as site from './pages.ts';
+import { partFor } from './parts.ts';
 import { shortOf } from './shorts.ts';
 import * as R from './render.ts';
 import type { LiveRow, Message } from './store.ts';
@@ -199,6 +200,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         }
         need(me);
         b = await body(q, 15e5);
+      } else if (p === '/api/partcard') {
+        if (t !== 'image/jpeg') {
+          throw new No(415, 'Send a JPG picture.');
+        }
+        need(me);
+        b = await body(q, 4e5);
       } else if (p === '/api/attach') {
         if (!/^(application\/pdf|image\/(jpeg|png))$/.test(t)) {
           throw new No(415, 'Choose a photo or a PDF.');
@@ -410,7 +417,17 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         csv(
           [
             ...['Start', 'End', 'Visit', 'Extras', 'With', 'People', 'Where', 'Name', 'Contact', 'Address'],
-            ...['Answers', 'Note', 'Your note', 'Status', 'Came', 'Price', 'Brought in'],
+            ...[
+              'Answers',
+              'Note',
+              'Your note',
+              'Status',
+              'Came',
+              'Price',
+              'Brought in',
+              'Came from',
+              'Post or advert',
+            ],
           ],
           (cal?.list(w.id) || []).map((b) => [
             when(b.start),
@@ -430,6 +447,8 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
             { came: 'Yes', missed: 'No', '': '' }[b.came],
             b.price || '',
             b.paid || '',
+            b.via || '',
+            b.camp || '',
           ]),
         ),
       ],
@@ -505,6 +524,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       ip: ip(q),
       base: at(),
       name: m ? JSON.parse(m.draft).name : '',
+      quiet: quiet(q),
     });
     if (!o) {
       return lost(q, r);
@@ -592,6 +612,33 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   }
   if (OPEN.test(p) || made.has(p)) {
     return asset(q, r, p, u.searchParams.get('v')) || lost(q, r);
+  }
+  /* the picture of one part. It never changes: a new picture has a new address */
+  const pc = p.match(/^\/c\/([0-9a-f]{32})\.jpg$/);
+  if (pc) {
+    const x = s.get<{ bytes: Uint8Array; live: string | null }>(
+      'SELECT c.bytes,g.live FROM cards c JOIN pages g ON g.id=c.page WHERE c.id=?',
+      pc[1]!,
+    );
+    const l: Public | null = x?.live ? JSON.parse(x.live) : null;
+    if (!l || l.adult) {
+      return lost(q, r);
+    }
+    if (l.shy && learns(q)) {
+      return send(
+        q,
+        r,
+        403,
+        TYPE['.txt'],
+        'The owner does not allow this picture to be used for AI training.\n',
+        QUIET,
+      );
+    }
+    return send(q, r, 200, 'image/jpeg', Buffer.from(x!.bytes), {
+      'cross-origin-resource-policy': 'cross-origin',
+      'cache-control': 'public, max-age=300',
+      ...(l.shy ? QUIET : {}),
+    });
   }
   const ph = p.match(/^\/p\/([0-9a-f]{32})\.jpg$/);
   if (ph) {
@@ -954,6 +1001,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       ...alive(x.id, JSON.parse(x.live)),
     };
     const l = kind<Public>(JSON.parse(x.live));
+    const part = g[2] ? undefined : partFor(x.id, l, u.searchParams.get('for'));
     const crumbs = q.headers.cookie || '';
     /* two choices of a visitor, kept in their own browser: the easier page, and being old enough */
     for (const [k, name] of [
@@ -996,10 +1044,17 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
           ...(l.shy ? QUIET : {}),
           ...(l.list ? {} : { 'x-robots-tag': l.shy ? 'noindex, noai, noimageai' : 'noindex' }),
         })
-      : send(q, r, 200, TYPE['.html'], /(^|;\s*)canopy-easy=1/.test(crumbs) ? easy(l, o) : R.html(l, o), {
-          ...(l.shy ? QUIET : {}),
-          ...(l.extra?.some((b) => b.k === 'video' || b.k === 'place' || b.lock) ? FILM : {}),
-        });
+      : send(
+          q,
+          r,
+          200,
+          TYPE['.html'],
+          /(^|;\s*)canopy-easy=1/.test(crumbs) ? easy(l, o) : R.html(l, { ...o, part }),
+          {
+            ...(l.shy ? QUIET : {}),
+            ...(l.extra?.some((b) => b.k === 'video' || b.k === 'place' || b.lock) ? FILM : {}),
+          },
+        );
   }
   return lost(q, r);
 };

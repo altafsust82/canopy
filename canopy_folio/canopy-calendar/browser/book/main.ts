@@ -18,6 +18,7 @@ import {
   type Ticket,
 } from './state.ts';
 import { poll } from './poll.ts';
+import { whence } from './whence.ts';
 import { drawTicket } from './ticket.ts';
 import { drawTypes } from './types.ts';
 import { drawWhen, load } from './when.ts';
@@ -68,6 +69,7 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
       o = await ask<Ticket & { key: string }>('POST', 'book', {
         ...S.form,
         ...{ who: S.who, lang: said },
+        ...whence(S.who),
         type: S.type!.id,
         start: dates[0] ?? S.time,
         ...(dates.length > 1 ? { starts: dates } : {}),
@@ -315,6 +317,8 @@ const start = async () => {
       title(() => t('Your booking'));
       return drawTicket(await ask<Ticket>('GET', 'booking?t=' + S.key));
     }
+    /* remembered now, because the address changes before the end */
+    whence(S.who);
     const q = new URLSearchParams({ who: S.who });
     for (const k of ['v', 'o']) if (url.get(k)) q.set(k, url.get(k)!);
     S.info = fromPage() || (await ask<Info>('GET', 'open?' + q));

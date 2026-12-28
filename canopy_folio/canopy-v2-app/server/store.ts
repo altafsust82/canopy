@@ -151,6 +151,12 @@ export const open = (dir: string) => {
     CREATE INDEX a_message ON attach(message);CREATE INDEX a_page ON attach(page);CREATE INDEX n_page ON notes(page,at);CREATE INDEX j_page ON joins(page,at);CREATE INDEX v_page ON reviews(page,at);CREATE INDEX t_feed ON thumbs(feed);CREATE INDEX k_user ON passkeys(user);
     PRAGMA user_version=9;COMMIT;`);
   }
+  /* 10: a picture for every part of a page, for when only that part is shared */
+  if (version() < 10) {
+    db.exec(`BEGIN;
+    CREATE TABLE cards(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,part TEXT NOT NULL,sign TEXT NOT NULL,bytes BLOB NOT NULL,at INTEGER NOT NULL,UNIQUE(page,part));
+    PRAGMA user_version=10;COMMIT;`);
+  }
   const c = new Map<string, StatementSync>();
   const q = (s: string) => {
     let p = c.get(s);

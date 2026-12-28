@@ -143,6 +143,9 @@ export type Booking = {
   /** The gift card that was used, and how much of it. */
   gift: string;
   gsum: number;
+  /** The post or advert, and the website, that led to it. */
+  camp: string;
+  via: string;
 };
 /** What a visitor told or added, kept as text so it stays true when the questions change. */
 export type More = {
@@ -188,6 +191,8 @@ export type Request = {
   ip?: string;
   base?: string;
   name?: string;
+  /** The visitor asks not to be followed: where they came from is not kept. */
+  quiet?: boolean;
 };
 export type Reply = {
   status: number;
@@ -207,6 +212,7 @@ export type Ask = {
   ip: string;
   name: string;
   base: string;
+  quiet?: boolean;
 };
 export type Api = Record<string, (a: Ask) => unknown>;
 

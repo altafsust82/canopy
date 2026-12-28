@@ -1,5 +1,5 @@
 // The words of the messages people get, in every language the booking pages speak.
-export const LANGS = ['en', 'fr', 'es', 'de', 'pt'] as const;
+export const LANGS = ['en', 'fr', 'es', 'de', 'pt', 'hi', 'id'] as const;
 export type Lang = (typeof LANGS)[number];
 export const isLang = (v: unknown): v is Lang => LANGS.includes(v as Lang);
 
@@ -160,6 +160,47 @@ export const WORDS: Record<Lang, Words> = {
     ...{ sOff: '{who}: cancelada. {what}, {when}.', sSoon: '{who}: lembrete. {what}, {when}.' },
     ...{ sGift: '{who}: o seu cartão-presente está pronto. Código {code}.' },
     ...{ sOpen: 'Mudar ou cancelar: {link}', event: '{what} com {who}' },
+  },
+  hi: {
+    ...{ hi: 'नमस्ते {name},', new: 'आपकी बुकिंग हो गई', ask: 'आपका अनुरोध भेज दिया गया' },
+    ...{ yes: 'आपकी बुकिंग पक्की हो गई', moved: 'आपकी बुकिंग का समय बदल गया' },
+    ...{ off: 'आपकी बुकिंग रद्द हो गई', soon: 'आपकी बुकिंग का रिमाइंडर' },
+    wait: '{who} को अभी हाँ कहना बाकी है। जवाब आपको एक और संदेश में मिलेगा।',
+    ...{ what: 'क्या', when: 'कब', with: 'किसके साथ', where: 'कहाँ', phone: 'फ़ोन पर', online: 'ऑनलाइन' },
+    ...{ yours: 'आपके पते पर', open: 'मेरी बुकिंग खोलें' },
+    pay: 'उस पेज पर आप कार्ड से भुगतान कर सकते हैं।',
+    keep: 'बदलने या रद्द करने के लिए यह लिंक इस्तेमाल करें। यह निजी है, कृपया इसे आगे न भेजें।',
+    talk: 'बदलने या रद्द करने के लिए {who} से संपर्क करें।',
+    why: 'यह संदेश आपको इसलिए मिला क्योंकि इस पते से {who} के साथ बुकिंग हुई थी।',
+    ...{ gift: 'आपका गिफ़्ट कार्ड तैयार है', giftFor: '{name} के लिए', code: 'कोड', worth: 'रकम' },
+    ...{ until: 'इससे पहले इस्तेमाल करें', giftOpen: 'गिफ़्ट कार्ड खोलें' },
+    ...{ sNew: '{who}: बुकिंग हो गई। {what}, {when}।' },
+    ...{ sAsk: '{who} को आपका अनुरोध मिला: {what}, {when}।' },
+    ...{ sYes: '{who}: पक्का। {what}, {when}।', sMoved: '{who}: नया समय। {what}, {when}।' },
+    ...{ sOff: '{who}: रद्द। {what}, {when}।', sSoon: '{who}: रिमाइंडर। {what}, {when}।' },
+    ...{ sGift: '{who}: आपका गिफ़्ट कार्ड तैयार है। कोड {code}।' },
+    ...{ sOpen: 'बदलें या रद्द करें: {link}', event: '{what}, {who} के साथ' },
+  },
+  id: {
+    ...{ hi: 'Halo {name},', new: 'Reservasi Anda berhasil', ask: 'Permintaan Anda sudah dikirim' },
+    ...{ yes: 'Reservasi Anda dikonfirmasi', moved: 'Waktu reservasi Anda berubah' },
+    ...{ off: 'Reservasi Anda dibatalkan', soon: 'Pengingat reservasi Anda' },
+    wait: '{who} masih harus menyetujui. Anda akan menerima pesan lain berisi jawabannya.',
+    ...{ what: 'Apa', when: 'Kapan', with: 'Dengan', where: 'Tempat' },
+    ...{ phone: 'Lewat telepon', online: 'Online' },
+    ...{ yours: 'Di alamat Anda', open: 'Buka reservasi saya' },
+    pay: 'Anda dapat membayar dengan kartu di halaman itu.',
+    keep: 'Gunakan tautan ini untuk mengubah atau membatalkan. Tautan ini pribadi, mohon jangan diteruskan.',
+    talk: 'Untuk mengubah atau membatalkan, hubungi {who}.',
+    why: 'Anda menerima ini karena alamat ini dipakai untuk reservasi dengan {who}.',
+    ...{ gift: 'Kartu hadiah Anda siap', giftFor: 'Untuk {name}', code: 'Kode', worth: 'Nilai' },
+    ...{ until: 'Gunakan sebelum', giftOpen: 'Buka kartu hadiah' },
+    ...{ sNew: '{who}: reservasi berhasil. {what}, {when}.' },
+    ...{ sAsk: '{who} menerima permintaan Anda: {what}, {when}.' },
+    ...{ sYes: '{who}: dikonfirmasi. {what}, {when}.', sMoved: '{who}: waktu baru. {what}, {when}.' },
+    ...{ sOff: '{who}: dibatalkan. {what}, {when}.', sSoon: '{who}: pengingat. {what}, {when}.' },
+    ...{ sGift: '{who}: kartu hadiah Anda siap. Kode {code}.' },
+    ...{ sOpen: 'Ubah atau batalkan: {link}', event: '{what} dengan {who}' },
   },
 };
 export const fill = (t: string, v: Record<string, string>): string =>

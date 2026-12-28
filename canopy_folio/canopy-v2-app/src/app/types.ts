@@ -233,6 +233,8 @@ export type Numbers = {
   /** Day by day, and what each service brought in. */
   lines?: { views: number[]; taps: number[]; touch: number[] };
   earned?: { t: string; sum: number }[];
+  /** What led to messages and bookings: a post, an advert or a website. */
+  led?: { t: string; views: number; msgs: number; books: number; sum: number }[];
   top: { label: string; n: number }[];
   from: { label: string; n: number }[];
   /** Adverts and posts, from the end of their addresses. */
@@ -400,6 +402,8 @@ export type State = {
   lock: { url?: string; secret?: string; spares?: string[] } | null;
   /** Short links, colours found in their pictures, and the event they are at. */
   shorts: { code: string; url: string; n: number }[] | null;
+  /** What can be shared on its own: every service and every part. */
+  parts: SharePart[] | null;
   pals: string[] | null;
   event: string;
   /** The page as assistants get it, and whether that list is open. */
@@ -488,3 +492,17 @@ declare global {
   var NDEFReader:
     (new () => { write(o: { records: { recordType: string; data: string }[] }): Promise<void> }) | undefined;
 }
+
+/** A service or a part of the page with an address and a picture of its own. */
+export type SharePart = {
+  key: string;
+  t: string;
+  small: string;
+  d: string;
+  w?: string;
+  id?: string;
+  sign: string;
+  /** Whether its picture is drawn and right. */
+  had: boolean;
+  card: string;
+};

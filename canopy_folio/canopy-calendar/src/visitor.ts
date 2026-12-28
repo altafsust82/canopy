@@ -312,7 +312,7 @@ export const visitor = (C: Core) => {
       };
     },
 
-    async 'POST book'({ body, ip, base }) {
+    async 'POST book'({ body, ip, base, quiet }) {
       if (body.site) return { key: '', start: 0 };
       const { w, c, r } = open(body.who),
         one = ticketOf(c.id, body.once),
@@ -330,6 +330,9 @@ export const visitor = (C: Core) => {
       const more: More = { answers: answers(plain, body.answers), extras: names };
       const by = typeof body.made === 'string' && body.made ? C.helper?.(c.owner, body.made) : '';
       if (by) more.by = by.slice(0, 40);
+      const camp = quiet ? '' : text(body.camp, 80).replace(/[^\p{L}\p{N} ._/+-]/gu, ''),
+        host = quiet ? '' : text(body.via, 120).toLowerCase(),
+        via = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? C.named(host).slice(0, 60) : '';
       if (r.policy && body.agree !== true)
         throw new No(400, 'Please accept the rules for bookings.', 'agree');
       slow('b' + ip, 10, 60);
@@ -395,6 +398,7 @@ export const visitor = (C: Core) => {
               ...{ staff: spot.staff, n, series, pass: pass?.id || '' },
               ...{ price, code: cut?.id || '', gift: used ? gift!.id : '', gsum: used },
               ...{ lang: isLang(body.lang) ? body.lang : '', due: first ? now + HOLD * 6e4 : 0 },
+              ...{ camp, via },
               more:
                 more.answers.length || more.extras.length || more.code || used || by
                   ? JSON.stringify(more)

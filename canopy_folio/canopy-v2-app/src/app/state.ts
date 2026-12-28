@@ -93,6 +93,7 @@ export const S: State = {
   spare: false,
   lock: null,
   shorts: null,
+  parts: null,
   pals: null,
   event: '',
   hint: '',

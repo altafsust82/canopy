@@ -58,7 +58,8 @@ Canopy uses it exactly this way, in `canopy-v2-app/server/calendar.ts`. Without 
 - **Messages**: people hear from you when they book, when something changes and before the visit, by email or text. From your own mailbox or Twilio number, or a shared one.
 - **Card payments** through the owner’s Invoice Optic account. A time is kept for 30 minutes while somebody pays.
 - **Gift cards**: a code with money on it that works until it is empty. Sold on the page, or made by you.
-- **Five languages** for visitors: English, French, Spanish, German and Portuguese. The phone decides, and people can switch.
+- **Seven languages** for visitors: English, French, Spanish, German, Portuguese, Hindi and Indonesian. No native speaker has read them yet. The phone decides, and people can switch.
+- **Where bookings come from**: the post, advert or website that led to each booking, from `?utm_source=…&utm_campaign=…` in the address. Nothing is kept for visitors who ask not to be tracked.
 - **Signals**: other software hears about new, moved and cancelled bookings.
 - **Desk**: week view, add, move, block time, came or missed, a reminder text to send from your own phone, clients with notes and history, numbers, a spreadsheet.
 

@@ -148,7 +148,7 @@ const DRAW: Record<FourId, (c: Page, h: Helpers) => string> = {
           `<div class="bs">${T(me.book, E(me.bookMain ? c.p.c : 'Book a time'), 'mb')}</div></div>`
         : '';
     return (
-      '<i class="or a"></i><i class="or b"></i><i class="or c"></i>' +
+      '<i class="or a"></i><i class="or bb"></i><i class="or c"></i>' +
       (top ? h.img(top, 'pc1') : '') +
       (c.face ? h.img(c.face, 'av1') : '') +
       h.nm(56, 346) +

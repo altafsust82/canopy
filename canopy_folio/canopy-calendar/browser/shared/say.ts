@@ -7,6 +7,8 @@ export const NAMES: Record<Lang, string> = {
   es: 'Español',
   de: 'Deutsch',
   pt: 'Português',
+  hi: 'हिन्दी',
+  id: 'Bahasa Indonesia',
 };
 const KEEP = 'cal-lang';
 let words: Record<string, string> = {},

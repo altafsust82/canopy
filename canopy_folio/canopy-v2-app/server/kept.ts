@@ -10,6 +10,7 @@ import { feeds } from './feeds.ts';
 import { pub, type Kept, type Public } from './clean.ts';
 import { providers } from './oidc.ts';
 import * as R from './render.ts';
+import { camefrom } from './sites.ts';
 import { open, type LiveRow, type PageRow, type User } from './store.ts';
 import { guard } from './unsafe.ts';
 import { LIM, base, env, log, secure, store } from './settings.ts';
@@ -138,6 +139,7 @@ export const cal =
       const p = s.get<{ id: string }>('SELECT id FROM pages WHERE user=?', owner);
       return (p && prepared(p.id, link)?.by) || '';
     },
+    named: camefrom,
     find: (name, owner) => {
       const p = owner
         ? s.get<PageRow>('SELECT * FROM pages WHERE user=?', owner)

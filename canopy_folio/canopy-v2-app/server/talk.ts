@@ -6,6 +6,7 @@ import { id } from './auth.ts';
 import { str, type Kept, type Public } from './clean.ts';
 import { Oops } from './import.ts';
 import { bySlug, mine, notesOf, posts, prepared, s, safe, state } from './kept.ts';
+import { camefrom } from './sites.ts';
 import type { PageRow, User } from './store.ts';
 import { No, at, ip, slow } from './web.ts';
 
@@ -19,24 +20,7 @@ export function need(u: User | null | undefined): asserts u is User {
 type Answer = object | [object, Heads];
 export type Call = (q: Req, b: any, u: User | null | undefined) => Answer | Promise<Answer>;
 
-/** The name of the website a visitor came from. Only known names are kept, never the address. */
-const SITES = {
-  Google: /(^|\.)google\./,
-  Bing: /(^|\.)bing\.com$/,
-  Instagram: /(^|\.)instagram\.com$/,
-  Facebook: /(^|\.)(facebook|fb)\.com$/,
-  TikTok: /(^|\.)tiktok\.com$/,
-  YouTube: /(^|\.)youtube\.com$/,
-  LinkedIn: /(^|\.)(linkedin\.com|lnkd\.in)$/,
-  X: /(^|\.)(t\.co|twitter\.com|x\.com)$/,
-  WhatsApp: /(^|\.)whatsapp\.com$/,
-  Pinterest: /(^|\.)pinterest\./,
-  ChatGPT: /(^|\.)(chatgpt|openai)\.com$/,
-  Perplexity: /(^|\.)perplexity\.ai$/,
-  Claude: /(^|\.)claude\.ai$/,
-};
-export const camefrom = (host: string): string =>
-  Object.entries(SITES).find((x) => x[1].test(host.toLowerCase()))?.[0] || 'Other websites';
+export { camefrom };
 
 /** Who writes, and where to answer. Both are needed. */
 export const from = (b: { name?: unknown; reply?: unknown }): [name: string, reply: string] => {

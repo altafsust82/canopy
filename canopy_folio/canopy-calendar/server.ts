@@ -244,6 +244,7 @@ export const server = http.createServer(async (q, r) => {
       }
     const o = await cal.handle({
       ...{ method: q.method || 'GET', path: p, query, body, base, name: me()?.name || '' },
+      quiet: q.headers.dnt === '1' || q.headers['sec-gpc'] === '1',
       ...{ ip: q.socket.remoteAddress || '', ...(inside(q) ? { owner: 'desk' } : {}) },
     });
     return o

@@ -376,6 +376,30 @@ while (Date.now() < end && !dead) {
         ]),
       }),
     );
+    jobs.push(rq('GET', '/api/parts'));
+    jobs.push(
+      rq(
+        'GET',
+        '/fuzzone?for=' +
+          encodeURIComponent(
+            String(R([...V, 'prices', 'notes', '__proto__']))
+              .slice(0, 300)
+              .toWellFormed(),
+          ),
+      ),
+    );
+    jobs.push(rq('GET', '/c/' + R(['', '0'.repeat(32), '../x', 'f'.repeat(32)]) + '.jpg'));
+    jobs.push(
+      rq(
+        'POST',
+        '/api/partcard?key=' +
+          R(['prices', 'x', '%00', '__proto__']) +
+          '&sign=' +
+          R(['', '0'.repeat(16), '%27']),
+        R(['\xff\xd8\xff' + 'a'.repeat(300), 'a'.repeat(5e5), '']),
+        { 'content-type': R(['image/jpeg', 'text/html', 'application/json']) },
+      ),
+    );
     jobs.push(
       rq('POST', '/api/shorts', {
         word: R(['fair', 'x', R(V)]),

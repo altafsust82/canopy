@@ -66,7 +66,7 @@ export const roomPage = (k: string): Reply =>
 /** A script, a style or the font. null when it is not one of ours. */
 export const webFile = (p: string, v?: string): Reply | null => {
   const f = p.match(
-    /^\/cal\/web\/((?:fr|es|de|pt)\.json|book\.js|desk\.js|crew\.js|room\.js|calendar\.css|room\.css|host-grotesk\.woff2)$/,
+    /^\/cal\/web\/((?:fr|es|de|pt|hi|id)\.json|book\.js|desk\.js|crew\.js|room\.js|calendar\.css|room\.css|host-grotesk\.woff2)$/,
   )?.[1];
   if (!f) return null;
   return {

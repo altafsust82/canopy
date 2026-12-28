@@ -55,7 +55,7 @@ export const numbersTab = (K: Desk): string => {
     [1, 2, 3, 4, 5, 6, 0].map((i) => ({ short: dayName(i, 'short'), long: dayName(i), n: N.week[i] || 0 })),
     true,
   )}</section>
-  ${N.kinds.length > 1 ? `<section class="cd-chart"><h2>By visit</h2>${lines(N.kinds)}</section>` : ''}${N.staff.length > 1 ? `<section class="cd-chart"><h2>By person</h2>${lines(N.staff)}</section>` : ''}</div>
+  ${N.kinds.length > 1 ? `<section class="cd-chart"><h2>By visit</h2>${lines(N.kinds)}</section>` : ''}${N.staff.length > 1 ? `<section class="cd-chart"><h2>By person</h2>${lines(N.staff)}</section>` : ''}${N.from.length ? `<section class="cd-chart"><h2>Where they came from</h2>${lines(N.from)}</section>` : ''}</div>
   <button type="button" class="cd-btn w" data-a="sheet">Download all bookings as a spreadsheet</button>
   <p class="cd-h">Counted here from your bookings. Not sent anywhere.</p>`;
 };

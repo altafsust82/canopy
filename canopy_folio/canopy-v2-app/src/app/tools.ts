@@ -102,7 +102,7 @@ const SHAPES: [key: 'shade' | 'round' | 'edge' | 'room', words: string, choices:
 ];
 
 const shapes = () =>
-  `<div class="adj">${SHAPES.filter(([k]) => newer() || ['shade', 'round'].includes(k))
+  `<div class="adj">${SHAPES.filter(([k]) => newer() || k !== 'edge')
     .map(
       ([k, t, l]) =>
         `<div class="ajr"><h2>${t}</h2><div class="seg" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-sh="${k}:${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`,

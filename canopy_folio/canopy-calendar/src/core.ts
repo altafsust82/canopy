@@ -55,6 +55,8 @@ export type Options = {
   invoices?: string;
   /** Which assistant prepared this link, or '' when it is not one of ours. */
   helper?(owner: string, link: string): string;
+  /** What to call the website somebody came from: Instagram for l.instagram.com. */
+  named?(host: string): string;
   mail?(b: Box, m: Letter): Promise<void>;
   call?(method: string, url: string, head: Record<string, string>, body?: string): Promise<Heard>;
 };
@@ -285,8 +287,8 @@ export const core = (o: Options) => {
     const key = id(24),
       k = id();
     run(
-      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person,code,lang,link,due,gift,gsum)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person,code,lang,link,due,gift,gsum,camp,via)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       k,
       c.id,
       sha(key),
@@ -321,6 +323,8 @@ export const core = (o: Options) => {
       b.due || 0,
       b.gift || '',
       b.gsum || 0,
+      b.camp || '',
+      b.via || '',
     );
     /* somebody who has to pay first has nothing yet */
     if (b.kind && !b.due) fresh(k, guest);
@@ -384,6 +388,7 @@ export const core = (o: Options) => {
       ...{ seen: !!b.seen, paid: b.paid, staff: b.staff, n: b.n, price: b.price, mark: b.mark },
       ...{ series: b.series, pass: !!b.pass, person: b.person, told: b.told },
       ...{ answers: m.answers, extras: m.extras, code: m.code || '', gift: b.gsum, helper: m.by || '' },
+      ...{ camp: b.camp, via: b.via },
       ...{ total: b.total, due: b.due, card: b.settled ? 'paid' : b.inv ? 'open' : '' },
     };
   };
@@ -482,6 +487,7 @@ export const core = (o: Options) => {
       video,
     },
     helper: o.helper,
+    named: o.named ?? ((host: string) => host.replace(/^(www|m|l|lm)\./, '')),
     ...{ near, refresh, find, fetch, home, ice, hooks: H, tell: H.tell },
   };
 };

@@ -4113,3 +4113,10 @@ button.cd-old {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
 }
+/* Hindi letters carry marks above and below, and hang from one line: more height, no tightening */
+:lang(hi) .cc-page * {
+  letter-spacing: 0 !important;
+}
+:lang(hi) .cc-page :is(h1, h2, h3) {
+  line-height: 1.28 !important;
+}

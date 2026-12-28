@@ -70,6 +70,7 @@ export const calendar = (o: Options) => {
         ip: q.ip || '',
         name: q.name || '',
         base: q.base || '',
+        quiet: !!q.quiet,
       };
       await before(k, a);
       return { status: 200, json: await f(a) };
@@ -336,6 +337,17 @@ export const calendar = (o: Options) => {
       return c
         ? all<{ t: string; sum: number }>(
             'SELECT kind t,sum(paid) sum FROM cal_bookings WHERE cal=? AND paid>0 AND start>=? GROUP BY kind',
+            c.id,
+            since,
+          )
+        : [];
+    },
+    /** Bookings by the post, advert or website that led to them, and what they brought in. */
+    sources(owner: string, since: number): { t: string; n: number; sum: number }[] {
+      const c = mine(owner);
+      return c
+        ? all<{ t: string; n: number; sum: number }>(
+            "SELECT CASE WHEN camp<>'' THEN camp ELSE via END t,count(*) n,sum(paid) sum FROM cal_bookings WHERE cal=? AND at>=? AND kind<>'' AND due=0 GROUP BY 1",
             c.id,
             since,
           )

@@ -47,6 +47,9 @@ export type Booking = {
   client: string;
   extras: string;
   answers: string;
+  /** The website, and the post or advert, that led to it. */
+  via?: string;
+  camp?: string;
 };
 export type Ice = { urls: string; username?: string; credential?: string };
 type Reply = {
@@ -78,6 +81,8 @@ export type Calendar = {
   /** Bookings that an assistant prepared, and the money they brought in. */
   /** Money by the kind of visit. Not in older calendars. */
   paidBy?(owner: string, since: number): { t: string; sum: number }[];
+  /** Bookings by what led to them. Not in older calendars. */
+  sources?(owner: string, since: number): { t: string; n: number; sum: number }[];
   helped(owner: string, since: number): { n: number; paid: number; sum: number };
   remove(owner: string): void;
   /** query: v shows a hidden visit, o is a link for one booking, embed is for inside another website. */
@@ -91,6 +96,7 @@ export type Calendar = {
     ip: string;
     base: string;
     name: string;
+    quiet?: boolean;
   }): Promise<Reply | null>;
 };
 type Module = {
@@ -107,6 +113,7 @@ type Module = {
     app: App;
     invoices?: string;
     helper(owner: string, link: string): string;
+    named?(host: string): string;
     find(name: string | null, owner?: string): Owner | null;
   }): Calendar;
 };

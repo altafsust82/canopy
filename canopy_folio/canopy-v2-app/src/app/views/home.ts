@@ -32,6 +32,22 @@ const earned = (l: Numbers['earned']): string => {
   return `<section class="cdx"><h2>What brings in the money</h2><div class="brs">${l.map((x) => `<div><span><b>${esc(x.t)}</b><em>${money(x.sum)}</em></span><i><s style="width:${((x.sum / l[0]!.sum) * 100).toFixed(1)}%"></s></i><small>${Math.round((x.sum / all) * 100)}% of it</small></div>`).join('')}</div><p class="hint">From what you wrote down. Costs are not taken off.</p></section>`;
 };
 
+/** Which posts, adverts and websites led to a message or a booking. */
+const led = (l: Numbers['led']): string => {
+  if (!l?.length) return '';
+  const most = Math.max(...l.map((x) => x.msgs + x.books));
+  const some = (n: number, one: string, many: string) =>
+    n ? `${n.toLocaleString()} ${n === 1 ? one : many}` : '';
+  return `<section class="cdx"><h2>What brings you customers</h2><div class="brs">${l
+    .map(
+      (x) =>
+        `<div><span><b>${esc(x.t)}</b><em>${x.sum ? money(x.sum) : (x.msgs + x.books).toLocaleString()}</em></span><i><s style="width:${(((x.msgs + x.books) / most) * 100).toFixed(1)}%"></s></i><small>${[some(x.books, 'booking', 'bookings'), some(x.msgs, 'message', 'messages'), x.views >= x.msgs + x.books ? 'from ' + some(x.views, 'visit', 'visits') : ''].filter(Boolean).join(', ')}</small></div>`,
+    )
+    .join(
+      '',
+    )}</div><p class="hint">Only where it is known. People who typed your address are not in this list.</p></section>`;
+};
+
 export const homeViews = {
   bring() {
     return `<header class="bar">${BACK}<span></span></header><main class="pub bri"><h1 tabindex="-1">Bring your page over</h1><p class="sub2">Paste a link to a page you already have. Up to 4 at once.</p>${S.bus.length ? `<ul class="bus">${S.bus.map((u, i) => `<li>${svg(I.link, 18, 2)}<span>${esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</span><button data-bd="${i}" aria-label="Remove ${esc(u)}">${svg(I.x, 18, 2.2)}</button></li>`).join('')}</ul>` : ''}<form id="bf" class="field" novalidate><input id="bu" aria-label="Link to your page" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="500" placeholder="${S.bus.length ? 'Another page' : 'linktr.ee/you'}" value="${esc(S.bu || '')}"><button class="go btn1" aria-label="Read this page">${svg(I.go, 26, 2.2)}</button></form><p class="err" id="bx" role="alert">${['google', 'cards'].includes(S.bk || '') ? '' : esc(S.word || '')}</p>${S.bus.length < 3 ? `<button class="txt pl1" data-a="plusone">${svg(I.plus, 18, 2.4)}Add another page</button>` : ''}<div class="tap">${[
@@ -148,7 +164,7 @@ export const homeViews = {
               )
               .join(
                 '',
-              )}</div><p class="erd"><b>${money(d.paid.sum)}</b>${d.paid.n ? `earned from ${d.paid.n} ${d.paid.n === 1 ? 'job' : 'jobs'} you wrote down` : 'Write down what a message or visit brought in, and it adds up here.'}</p></section>${earned(d.earned)}${helped(d.helped)}${bar(d.top, 'What people tapped')}${bar(d.from, 'Where they came from')}${bar(d.camps, 'Which post or advert')}</section></div>`
+              )}</div><p class="erd"><b>${money(d.paid.sum)}</b>${d.paid.n ? `earned from ${d.paid.n} ${d.paid.n === 1 ? 'job' : 'jobs'} you wrote down` : 'Write down what a message or visit brought in, and it adds up here.'}</p></section>${led(d.led)}${earned(d.earned)}${helped(d.helped)}${bar(d.top, 'What people tapped')}${bar(d.from, 'Where they came from')}${bar(d.camps, 'Which post or advert')}</section></div>`
     }<p class="hint cen">Numbers only. Canopy does not track or recognise anyone.</p></main>`;
   },
   home() {

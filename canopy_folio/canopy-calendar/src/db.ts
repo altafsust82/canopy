@@ -55,6 +55,8 @@ const LATER: Record<string, Record<string, string>> = {
     looked: 'INTEGER NOT NULL DEFAULT 0',
     gift: "TEXT NOT NULL DEFAULT ''",
     gsum: 'REAL NOT NULL DEFAULT 0',
+    camp: "TEXT NOT NULL DEFAULT ''",
+    via: "TEXT NOT NULL DEFAULT ''",
   },
   cal_links: { staff: "TEXT NOT NULL DEFAULT ''" },
 };

@@ -6,6 +6,7 @@ import { HR } from './html.ts';
 import { PILL, pill } from './lettering.ts';
 import { job, profiles, type Someone } from './library.ts';
 import { person, social, wayTo } from './person.ts';
+import { roomOlder } from './shape.ts';
 import type { Drawn, Me, Options } from './types.ts';
 
 /* two pictures for people who have none: their initials, and a quiet view */
@@ -116,6 +117,7 @@ export const drawOlder = (host: HTMLElement, id: string, name: string, me: Me, o
   const vars = set.length ? [...(auto ? [] : colours(v)), ...others(set, me.round)] : [];
   let out =
     (auto ? `<style>${both}</style>` : '') +
+    roomOlder(me.room) +
     `<div class="pf" style="${vars.join(';').replace(/"/g, "'")}">` +
     (front
       ? `<div class="fw">${front}${own ? `<div class="fd"><div class="x x-${id}">${own}</div></div>` : ''}</div>`

@@ -42,7 +42,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   const b = el(e).closest<HTMLElement>(
-    '[data-bd],[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-may],[data-cp],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],[data-pkd],[data-shd]',
+    '[data-bd],[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-may],[data-cp],[data-sh1],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],[data-pkd],[data-shd]',
   );
   if (!b) {
     return;
@@ -318,6 +318,8 @@ app.addEventListener('click', (e) => {
       () => (b.textContent = 'Copied'),
       () => say('Press and hold the address to copy it.'),
     );
+  } else if (d.sh1) {
+    navigator.share({ url: d.sh1 }).catch(() => {});
   } else if (d.ok1) {
     const m = S.msgs!.find((x) => x.id === d.ok1)!;
     api('POST', '/api/messages/done', { id: m.id, done: !m.done })

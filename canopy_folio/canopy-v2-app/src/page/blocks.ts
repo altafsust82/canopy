@@ -1,5 +1,6 @@
 /* The parts somebody can add to their page: prices, questions, video, request forms, latest posts, a guest book and more.
    They take their colours from the page around them, so one drawing fits every style. */
+import { code, CODE_CSS } from './code.ts';
 import * as Rules from '../rules.ts';
 import type { Bit, Block, BlockKind } from '../types.ts';
 import { HR, ICONS, L } from './html.ts';
@@ -307,7 +308,7 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
       return wrap(
         each(
           (x) =>
-            `<article class="nte">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${x.c ? `<pre tabindex="0"><code>${E(x.d!)}</code></pre>${real ? `<button type="button" class="bxb" data-copy>${COPY}Copy</button>` : `<div class="bxb">${COPY}Copy</div>`}` : `<p>${E(x.d!)}</p>`}</article>`,
+            `<article class="nte">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${x.c ? `<pre tabindex="0"><code>${code(E, x.d!)}</code></pre>${real ? `<button type="button" class="bxb" data-copy>${COPY}Copy</button>` : `<div class="bxb">${COPY}Copy</div>`}` : `<p>${E(x.d!)}</p>`}</article>`,
         ),
       );
     case 'tip':
@@ -329,7 +330,7 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
               return String(n);
             }
           };
-          return `<article class="tpj">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${
+          return `<article class="tpj" data-thx="${E(me.name || '')}">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${
             sums.length && Rules.tipTo(x.u!, 1)!.exact
               ? `<div class="tps">${sums.map((n) => a(Rules.tipTo(x.u!, n, money)!.u, say(n), 'tp1', out)).join('')}</div>`
               : a(to.u, 'Open ' + E(to.from), 'bxb', out)
@@ -387,7 +388,7 @@ export const BLOCKS_CSS = `.xs{scroll-margin-top:76px}.xs :is(ul,figure,blockquo
 .qa .gns{padding:4px 16px 18px}
 .nms{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:0}.nms.n1{grid-template-columns:1fr}.nms.n3{grid-template-columns:repeat(3,1fr)}.nms div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:3px;padding:16px 14px 14px;min-width:0;${CARD}}.nms dd{margin:0;font-size:33px;font-weight:600;letter-spacing:-.055em;line-height:1.05;overflow-wrap:anywhere}.nms.n3 dd{font-size:26px}.nms dt{font-size:15.500px;line-height:1.3;opacity:.9}
 .hls{display:flex;gap:15px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--xp,0px));padding:4px var(--xp,0px)}.fnt .hl{flex:none;width:84px;color:inherit;text-decoration:none;text-align:center}.hl>span{display:block;width:84px;height:84px;padding:3px;border-radius:50%;background:linear-gradient(135deg,var(--g1,#ff5c8a),var(--g2,#ffb26b))}.hl img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2.5px #fff}.hl b{display:block;margin:7px -6px 0;font-size:15px;font-weight:600;line-height:1.2;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis}
-.nte{margin-bottom:12px}.nte>b{display:block;margin-bottom:5px;font-size:19px;font-weight:600;letter-spacing:-.025em}.nte p{margin:0;font-size:17.500px;line-height:1.55;white-space:pre-line}.nte pre{margin:0;padding:17px 18px;max-height:420px;overflow:auto;border-radius:18px;color:#fff1f3;background:#1d1017;font:500 14.500px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;tab-size:2}
+${CODE_CSS}.nte{margin-bottom:12px}.nte>b{display:block;margin-bottom:5px;font-size:19px;font-weight:600;letter-spacing:-.025em}.nte p{margin:0;font-size:17.500px;line-height:1.55;white-space:pre-line}.nte pre{margin:0;padding:17px 18px;max-height:420px;overflow:auto;border-radius:18px;color:#fff1f3;background:#1d1017;font:500 14.500px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;tab-size:2}
 .tpj{margin-bottom:14px}.tpj>b{display:block;margin-bottom:9px;font-size:19px;font-weight:600;letter-spacing:-.025em}.tps{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:9px}.fnt .tp1{display:grid;place-items:center;min-height:62px;padding:6px;font-size:22px;font-weight:600;letter-spacing:-.035em;color:inherit;text-decoration:none;${CARD};box-shadow:inset 0 0 0 1.5px ${mix(40)}}.fnt .tpj .bxb{margin-top:0}.tpj small{display:block;margin-top:9px;font-size:15px;opacity:.88}
 .sy .ckd{display:flex;align-items:center;gap:6px}.ckd svg{width:16px;height:16px}
 .lkd{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:18px;${CARD}}.lkd>svg{width:30px;height:30px}.fnt .lkd :is(h2,h3){margin:0;font-size:19px;letter-spacing:-.025em;line-height:1.2;font-weight:600}.lkd label{font-size:15.500px}.lkd p{grid-column:1/-1;display:flex;gap:9px;margin:10px 0 0}.lkd input{flex:1;min-width:0;height:50px;padding:0 17px;border:0;border-radius:25px;font:inherit;font-size:18px;color:inherit;background:${mix(7)};box-shadow:inset 0 0 0 1.5px ${mix(45)}}.lkd button{min-height:50px;padding:0 22px;border:0;border-radius:25px;font:inherit;font-weight:600;color:inherit;background:${mix(16)};box-shadow:inset 0 0 0 1.5px ${mix(45)};cursor:pointer}.lkd .lke{grid-column:1/-1;font-size:15.500px;font-weight:600}.lkd .lke:empty{display:none}

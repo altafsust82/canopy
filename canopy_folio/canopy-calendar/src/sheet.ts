@@ -14,6 +14,7 @@ export const bookings = (C: Core, c: CalendarRow) => {
     return {
       ...{ start: b.start, end: b.end, kind: b.kind, place: b.place, name: b.name, reply: b.reply },
       ...{ addr: b.addr, note: b.note, status: b.status, paid: b.paid, people: b.n, price: b.price },
+      ...{ camp: b.camp, via: b.via },
       ...{ came: b.mark, staff: C.personIn(r, b.staff)?.name || '', client: b.client },
       extras: m.extras.join(', '),
       answers: m.answers.map(([q, a]) => q + ' ' + a).join('; '),
@@ -29,7 +30,7 @@ const cell = (x: unknown): string => {
 };
 const HEAD = [
   ...['Date', 'Start', 'End', 'Visit', 'Extras', 'With', 'People', 'Name', 'Contact', 'Address'],
-  ...['Answers', 'Note', 'Your note', 'Status', 'Came', 'Price', 'Brought in'],
+  ...['Answers', 'Note', 'Your note', 'Status', 'Came', 'Price', 'Brought in', 'Came from', 'Post or advert'],
 ];
 /** All bookings in the time zone of the calendar. Blocked time is left out. */
 export const sheet = (C: Core, c: CalendarRow): string => {
@@ -45,7 +46,7 @@ export const sheet = (C: Core, c: CalendarRow): string => {
       ...[b.name, b.reply, b.addr, b.answers, b.note, b.client],
       { ok: 'Confirmed', ask: 'Waiting for your answer', off: 'Cancelled' }[b.status],
       { came: 'Yes', missed: 'No' }[b.came as string] || '',
-      ...[b.price || '', b.paid || ''],
+      ...[b.price || '', b.paid || '', b.via, b.camp],
     ]);
   return '\ufeff' + [HEAD, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 };

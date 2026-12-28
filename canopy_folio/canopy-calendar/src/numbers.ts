@@ -3,13 +3,16 @@ import { DAY, type Core } from './core.ts';
 import { addDays, local, weekday } from './time.ts';
 import type { Booking, CalendarRow } from './types.ts';
 
-type Row = Pick<Booking, 'start' | 'end' | 'kind' | 'status' | 'mark' | 'paid' | 'person' | 'staff'>;
+type Row = Pick<
+  Booking,
+  'start' | 'end' | 'kind' | 'status' | 'mark' | 'paid' | 'person' | 'staff' | 'camp' | 'via'
+>;
 
 export const numbers = (C: Core, c: CalendarRow, days: number) => {
   const r = C.rules(c),
     now = Date.now(),
     all = C.all<Row>(
-      "SELECT start,end,kind,status,mark,paid,person,staff FROM cal_bookings WHERE cal=? AND kind<>'' AND start>? AND start<=? ORDER BY start",
+      "SELECT start,end,kind,status,mark,paid,person,staff,camp,via FROM cal_bookings WHERE cal=? AND kind<>'' AND start>? AND start<=? ORDER BY start",
       c.id,
       now - 2 * days * DAY,
       now,
@@ -62,6 +65,10 @@ export const numbers = (C: Core, c: CalendarRow, days: number) => {
     week,
     kinds: tally((x) => x.kind).slice(0, 12),
     staff: r.staff.length ? tally((x) => C.personIn(r, x.staff)?.name || '').filter((x) => x[0]) : [],
+    /* only what is known: people may ask not to be followed, or type the address themselves */
+    from: tally((x) => x.camp || x.via)
+      .filter((x) => x[0])
+      .slice(0, 12),
     ahead: C.count(
       "SELECT count(*) n FROM cal_bookings WHERE cal=? AND kind<>'' AND status<>'off' AND start>?",
       c.id,
