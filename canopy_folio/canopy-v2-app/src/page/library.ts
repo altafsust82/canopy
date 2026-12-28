@@ -1,5 +1,4 @@
-/* What tools/build.mjs makes: the kinds of work, the sample people, the networks and the older designs.
-   In the browser they are separate files, because the older designs are large and often not needed.
+/* What tools/build.mjs makes: the kinds of work, the sample people and the networks.
    The server hands them over once, when it starts. */
 
 export type Job = {
@@ -44,10 +43,6 @@ export type Someone = {
   audio?: unknown;
 };
 export type Network = { id: string; n: string; u: string; d: string };
-/** An older design. */
-export type Design = { id: string; name: string; css: string; html: (p: object) => string };
-
-type Front = { link?: string };
 export type Profiles = {
   PEOPLE: Someone[];
   /** Colours, corners and lettering of every design ever made, by name. */
@@ -55,21 +50,11 @@ export type Profiles = {
   SOC: Network[];
   address: (network: Network, typed: string) => string;
   reachBy: (way: string, typed: string) => string;
-  /* these come with the older designs */
-  D?: Design[];
-  E: (text: string) => string;
-  front: (p: object, m: object, x: Design, w: null, sample: number) => string;
-  frontIn: (html: string, p: object, m: object, x: Design, sample: number) => string | null;
-  frontOf: (m: object, x: Design) => Front;
-  linksOf: (p: object, m: object) => { links: unknown };
-  nearOf: (p: object, m: object, n: number) => string;
-  fitNames: (box: HTMLElement) => void;
 };
 
 declare global {
   var CANOPY: { groups: string[]; jobs: Job[] };
   var CanopyProfiles: Profiles;
-  var CANOPY_CSS: string;
 }
 
 export const jobs = (): Job[] => CANOPY.jobs;

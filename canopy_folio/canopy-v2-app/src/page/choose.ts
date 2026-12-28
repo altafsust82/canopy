@@ -22,6 +22,19 @@ const feels = (feel = ''): Three | undefined => (Object.hasOwn(FEEL, feel) ? FEE
 
 /* the drawn style made for this work */
 const MADE: [RegExp, string][] = [
+  [
+    /weld|metalwork|blacksmith|^(mechanic|bike mechanic|car detailer|fence builder|concrete finisher|appliance repairer|ev charger installer)$/i,
+    'cut-steel',
+  ],
+  [/tutor|^(virtual assistant|charity|driving instructor|book club)$/i, 'two-tabs'],
+  [
+    /^((basketball|football|tennis|running|golf) coach|personal trainer|running club|cycling club|podcaster|streamer|fitness creator)$/i,
+    'block-bento',
+  ],
+  [
+    /^(portrait photographer|fashion photographer|photo studio|personal stylist|model|creative director|wig maker|voice actor|fashion creator)$/i,
+    'small-site',
+  ],
   [/plumb|heating|boiler|drain|^(bathroom fitter|air conditioning technician|pool cleaner)$/i, 'pipe-run'],
   [
     /^(it support|web developer|app developer|coding teacher|ai consultant|.*software.*|.*programmer)$/i,

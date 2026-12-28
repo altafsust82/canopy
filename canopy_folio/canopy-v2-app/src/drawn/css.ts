@@ -1,4 +1,5 @@
 /* How the drawn styles look. The rules are kept short because every page carries its own copy. */
+import { LAST_CSS } from './last-css.ts';
 import { NEXT_CSS } from './next-css.ts';
 import type { DrawnId, SwipeId, TenId } from './types.ts';
 
@@ -37,4 +38,4 @@ const SWIPE_CSS: Record<SwipeId, string> = {
 
 /** Everything one style needs. `base` is what src/page shares with all newer styles. */
 export const css = (id: DrawnId, base: string): string =>
-  base + SHARED + { ...TEN_CSS, ...NEXT_CSS, ...SWIPE_CSS }[id];
+  base + SHARED + { ...TEN_CSS, ...NEXT_CSS, ...LAST_CSS, ...SWIPE_CSS }[id];

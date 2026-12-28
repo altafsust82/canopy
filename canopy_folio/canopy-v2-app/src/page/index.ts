@@ -2,9 +2,8 @@
    for published pages, so both always agree. */
 import { FONTS } from '../drawn/index.ts';
 import { job } from './library.ts';
-import { drawOlder } from './older.ts';
 import { drawPhoto } from './photo.ts';
-import { draw as drawStyle, IDS } from './styles.ts';
+import { draw as drawStyle } from './styles.ts';
 import type { Drawn, Me, Options } from './types.ts';
 
 /* booking is the main button when the job's own words ask for a time: "Book a visit", "Check my date" */
@@ -13,7 +12,7 @@ const TIMED = /\b(book|visit|hour|session|lesson|class|date|dates|viewing|table|
 export const draw = (host: HTMLElement, id: string, name: string, me: Me = {}, opt: Options = {}): Drawn => {
   if (me.book) me = { ...me, bookMain: TIMED.test(job(name)?.button || '') };
   if (id === 'photo') return drawPhoto(host, name, me, opt);
-  return (IDS.includes(id) ? drawStyle : drawOlder)(host, id, name, me, opt);
+  return drawStyle(host, id, name, me, opt);
 };
 
 /** Whether a page needs more lettering than Host Grotesk. */
@@ -21,7 +20,7 @@ export const needsFonts = (l: { look: string; font?: string }): boolean =>
   ['trade', 'linen', 'menu', ...(FONTS as readonly string[])].includes(l.look) || !!l.font;
 
 export { first, FOOD } from './choose.ts';
-export { hex, hue, pair, ratio } from './colour.ts';
+export { hex, hue, ratio } from './colour.ts';
 export { E, enc } from './html.ts';
 export { job } from './library.ts';
 export { person, wayTo } from './person.ts';

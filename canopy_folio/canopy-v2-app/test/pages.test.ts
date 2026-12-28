@@ -9,7 +9,7 @@ import type { About } from '../server/render.ts';
 loadLibrary(fileURLToPath(new URL('..', import.meta.url)));
 const { html, json } = await import('../server/render.ts');
 const { IDS } = await import('../src/page/index.ts');
-const LOOKS = ['photo', ...IDS, ...CanopyProfiles.D!.map((d) => d.id)];
+const LOOKS = ['photo', ...IDS];
 
 const about: About = {
   un: 'ines',

@@ -24,8 +24,8 @@ While the Google app is in "testing", only people you add as test users can sign
 - `auth.ts`: passwords and sessions. `oidc.ts`: Google and Microsoft. `store.ts`: the database. `backup.ts`: the daily copy. `clean.ts`: what may be saved. `render.ts`: published pages.
 - `import.ts`: reads a page someone brings over, with `src/google.ts` for old Google sites. `agent.ts`: what AI assistants may do. `export.ts`: the download of everything. `label.ts`: the "no AI training" label in pictures. `sources.ts`: GitHub, ORCID and several pages at once. `feeds.ts`: newest posts. `talk.ts`: messages, guest book, waiting lists and reviews. `entry.ts`, `codes.ts`: passkeys and codes. `locker.ts`: the key that locks things. `names.ts`: names that are kept back. `shorts.ts`: short links. `parts.ts`: a link and a picture for each service and part. `sites.ts`: the names of websites people come from. `easy.ts`: the easier page. `health.ts`: the status page. `unsafe.ts`: the list of harmful websites. `calendar.ts`: finds Canopy Calendar. `pages.ts`: the pages at `/switch`, `/privacy` and `/new`.
 - `src/app/`: the app. It starts in `main.ts`. `views/` holds the screens, `acts/` what buttons do, `events/` taps and typing, `forms/` the editing forms, `share/` the poster and picture. `road.ts` holds the places in the menu, what Back does and how one screen makes room for the next. `nav.ts` draws the menu: a bar on phones, a column on computers. Nothing sets a whole screen again: `src/page/patch.ts` compares the new HTML with what is there and changes only what differs. Mark an element with `data-hold` when something else fills it in.
-- `src/page/`: draws a page. The app and the server both use it, so they always agree. `photo.ts` is the photo page, `styles.ts` the seven styles Trade, Wall, Cinema, Linen, Menu, Cubist and Clinic, `older.ts` the 14 older looks, and `choose.ts` decides which three looks a job sees first.
-- `src/drawn/`: ten more full styles, such as Leafy gate, String lights and Coffee counter, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 34 looks in all.
+- `src/page/`: draws a page. The app and the server both use it, so they always agree. `photo.ts` is the photo page, `styles.ts` the seven styles Trade, Wall, Cinema, Linen, Menu, Cubist and Clinic, and `choose.ts` decides which three looks a job sees first.
+- `src/drawn/`: 24 more full styles, such as Leafy gate, Coffee counter and Tool chest, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 34 looks in all.
 - `src/public/`: the little that a published page needs in the browser, such as share, message and follow.
 - `src/rules.ts`: what a page may show. `src/qr.ts`: QR codes. The app and the server share both.
 
@@ -127,9 +127,9 @@ When an owner switches on "Not for AI training", `label.ts` writes the IPTC/PLUS
 
 Once a day Canopy fetches a public list of harmful websites (Phishing.Database, MIT licence) and compares links on this computer. No link, page or person is sent anywhere. Links on the list are hidden and cannot be published. A link behind a shortener cannot be judged.
 
-## After changing the profiles or older designs
+## After changing the profiles
 
-Run `node tools/build.mjs`. `KEEP` in that file lists the older looks that are used. It writes `build/profiles.js` (loaded at the start) and `build/designs.js` (loaded only when an older design is shown).
+Run `node tools/build.mjs`. It writes `build/profiles.js` (sample people, networks and colours), `build/data.js` (kinds of work) and `build/fonts.css`. The sources of the first 255 designs are still in `profiles/`, but no page uses them.
 
 Files are sent with a version in their address, so browsers keep them until they change. Restart Canopy after changing files on the server.
 

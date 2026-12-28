@@ -2,18 +2,18 @@
 import type { NextId } from './types.ts';
 
 /* a picture made of a few strokes, as an address inside a style */
-const pic = (box: string, x: string): string =>
+export const picture = (box: string, x: string): string =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='${box}' preserveAspectRatio='none'>${x}</svg>`).replace(/%20/g, ' ').replace(/%3D/g, '=').replace(/%27/g, "'").replace(/%2F/g, '/')}")`;
 /** The room the follow and share buttons need. Pages without them start sooner. */
-const TOP = '.fnt{--tp:26px}.fnt:has(>.ptop){--tp:76px}';
+export const TOP = '.fnt{--tp:26px}.fnt:has(>.ptop){--tp:76px}';
 const COPPER = '#6f3216,#d58351 26%,#fbd3b0 42%,#c26a39 62%,#6b2f14';
 const BRASS = '#6e4c14,#d3a748 28%,#fdeab1 44%,#bd8d31 64%,#64430f';
 /* one hole of a film, and film with a row of them above and below */
-const HOLE = pic(
+const HOLE = picture(
   '0 0 26 28',
   "<path fill-rule='evenodd' d='M0 0h26v28H0zM10 8a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-7a3 3 0 0 0-3-3z'/>",
 );
-const HOLE2 = pic(
+const HOLE2 = picture(
   '0 0 34 24',
   "<path fill-rule='evenodd' d='M0 0h34v24H0zM13 6a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-6a3 3 0 0 0-3-3z'/>",
 );
@@ -22,16 +22,16 @@ const FILM = mask(
   `${HOLE} 50% 0/26px 28px repeat-x,${HOLE} 50% 100%/26px 28px repeat-x,linear-gradient(#000 0 0) 50% 50%/100% calc(100% - 55px) no-repeat`,
 );
 /* a loop drawn with a wax pencil */
-const LOOP = pic(
+const LOOP = picture(
   '0 0 300 90',
   "<path d='M96 9C196-3 291 12 293 44c2 33-98 43-170 40C54 82 4 68 7 44 10 20 92 6 208 11' fill='none' stroke='#000' stroke-width='4.500' stroke-linecap='round' vector-effect='non-scaling-stroke'/><path d='M12 34C24 18 80 8 150 9' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' vector-effect='non-scaling-stroke'/>",
 );
-const TAIL = pic(
+const TAIL = picture(
   '0 0 34 30',
   "<path d='M6 0C8 14 6 22 1 28 16 25 26 16 30 0z' fill='#fff' stroke='#121212' stroke-width='3.500' stroke-linejoin='round'/><path d='M8-2h20v5H8z' fill='#fff'/>",
 );
 /* an outline around letters, made of shadows, so it works in every browser */
-const outline = (r: number, colour: string): string =>
+export const outline = (r: number, colour: string): string =>
   Array.from({ length: 16 }, (_, i) => {
     const a = (i * Math.PI) / 8;
     return `${(r * Math.cos(a)).toFixed(1)}px ${(r * Math.sin(a)).toFixed(1)}px 0 ${colour}`;

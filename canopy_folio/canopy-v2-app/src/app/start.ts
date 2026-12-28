@@ -9,6 +9,7 @@ import { follow, signed } from './ask.ts';
 import { go, load, pick } from './flow.ts';
 import { looks } from './page.ts';
 import { mark } from './road.ts';
+import { moveActs } from './acts/move.ts';
 import { say } from './say.ts';
 import { type Trouble } from './dom.ts';
 
@@ -93,6 +94,26 @@ const like = async (n: string) => {
 if (/^[a-z0-9_-]{3,40}$/.test(wantLike) && WEB && !who?.page && !now.kept?.job) {
   like(wantLike);
 }
+
+/* somebody who looked at a person and steps back finds the list of people again, not the start */
+const AT = 'canopy-at';
+addEventListener('pagehide', () => {
+  try {
+    if (S.step === 'people') sessionStorage.setItem(AT, S.tab);
+    else sessionStorage.removeItem(AT);
+  } catch {}
+});
+const again = () => {
+  let at = '';
+  try {
+    at = sessionStorage.getItem(AT) || '';
+    sessionStorage.removeItem(AT);
+  } catch {}
+  const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  if (!at || how?.type !== 'back_forward') return;
+  S.tab = at as typeof S.tab;
+  moveActs.people();
+};
 
 /* who is here comes inside the page itself, or is asked for. The app is usable before the answer comes. */
 if (WEB) {
@@ -198,6 +219,7 @@ if (WEB) {
       }
       S.job = '';
       draw();
+      again();
     })
     .catch(() => {});
 }

@@ -1,4 +1,4 @@
-/* Loads what tools/build.mjs made: kinds of work, sample people, networks and the older designs. They are written for
+/* Loads what tools/build.mjs made: kinds of work, sample people and networks. They are written for
    the browser, so they run in a small room of their own, and only their results come out. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,10 +15,9 @@ export const loadLibrary = (root: string): void => {
   };
   room.window = room;
   vm.createContext(room);
-  for (const f of ['build/data.js', 'build/profiles.js', 'build/designs.js']) {
+  for (const f of ['build/data.js', 'build/profiles.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), room, { filename: f });
   }
   globalThis.CANOPY = room.CANOPY;
   globalThis.CanopyProfiles = room.CanopyProfiles;
-  globalThis.CANOPY_CSS = room.CANOPY_CSS;
 };

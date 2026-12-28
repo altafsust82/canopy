@@ -1,11 +1,11 @@
 /* Builds a published page with the same code the app uses for its previews. */
-import { back, DARK, draw, E, hue, needsFonts, pair } from '../src/page/index.ts';
+import { back, DARK, draw, E, hue, needsFonts } from '../src/page/index.ts';
 import { job, jobs, network, profiles } from '../src/page/library.ts';
 import { amounts, asks, mailOk, risky, STATS, tipTo, videoOf } from '../src/rules.ts';
 import { block, PART } from '../src/page/blocks.ts';
 import type { Me } from '../src/page/types.ts';
 import type { Bit, Block, BlockKind, Note, Post, Said, Status } from '../src/types.ts';
-import { offered, safe, whole, type Public } from './clean.ts';
+import { offered, safe, type Public } from './clean.ts';
 
 /** What the server knows about a page besides what its owner wrote. */
 export type About = {
@@ -74,7 +74,7 @@ const about = (l: Public, o: About): Me => ({
 });
 /** One part that was opened with the code. */
 export const part = (l: Public, o: About, b: Block): string => block(E, about(l, o), b, true);
-/* a page can keep the name of an older design that is no longer offered */
+/* a page can keep the name of a design that is no longer offered */
 export const html = (l: Public, o: About): string => {
   if (!offered(l.look)) {
     l = { ...l, look: 'photo' };
@@ -86,26 +86,16 @@ export const html = (l: Public, o: About): string => {
     getAnimations: () => [],
   };
   const host = { dataset: {}, shadowRoot: { innerHTML: '', querySelector: () => box } };
-  const place = Math.max(0, (job(l.job)?.looks || []).indexOf(l.look));
   draw(host as unknown as HTMLElement, l.look, l.job, about(l, o), {
-    n: place,
     real: true,
     url: o.url,
     top: `<div class="ptop"><a data-follow="${o.un}" href="/?follow=${o.un}">Follow</a><button data-share data-who="${E(l.name)}" aria-label="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500L12 3.500l4 4M6 11.500v7.500h12v-7.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>`,
   });
-  const own = whole(l.look);
   const dark =
-    (!own && l.shade === 'dark') ||
-    (own &&
-      (l.shade === 'dark' ||
-        (l.shade !== 'light' && (l.look === 'photo' ? !l.services.length : !!DARK[l.look]))));
+    l.shade === 'dark' || (l.shade !== 'light' && (l.look === 'photo' ? !l.services.length : !!DARK[l.look]));
   const auto = l.shade === 'auto';
-  const fv = own ? [] : profiles().FV[l.look] || [];
-  const bk = own
-    ? back(l.look, l.job, l)
-    : [pair(fv, 'light')[0] || '#180b12', pair(fv, 'dark')[0] || '#180b12'];
-  const now = l.shade === 'dark' ? bk[1] : l.shade === 'light' ? bk[0] : fv[0] || '#180b12';
-  const body = own ? host.shadowRoot.innerHTML : '<div class="w">' + box.innerHTML + '</div>';
+  const bk = back(l.look, l.job, l);
+  const body = host.shadowRoot.innerHTML;
   const tone = hue(l.job, l.tone);
   const say = `${l.name}, ${at(l)}.${l.line ? ' ' + l.line : ''}${l.services.length ? ' ' + l.services.join(', ') + '.' : ''}`;
   const ld = {
@@ -152,7 +142,7 @@ export const html = (l: Public, o: About): string => {
   const shot = part?.card || o.card;
   const data = (o: object) =>
     `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${E(words)} (@${o.un}), ${E(at(l))}</title><meta name="description" content="${E(more)}"><link rel="canonical" href="${E(o.url)}">${l.list && !l.adult ? '' : '<meta name="robots" content="noindex">'}${l.adult ? '<meta name="rating" content="adult">' : ''}${auto ? `<meta name="theme-color" content="${bk[0]}" media="(prefers-color-scheme:light)"><meta name="theme-color" content="${bk[1]}" media="(prefers-color-scheme:dark)">` : `<meta name="theme-color" content="${l.look === 'photo' ? tone.c : own ? bk[dark ? 1 : 0] : now}">`}<meta property="og:type" content="profile"><meta property="og:title" content="${E(words)}"><meta property="og:description" content="${E(more)}"><meta property="og:url" content="${E(link)}"><meta property="og:site_name" content="Canopy"><meta property="profile:username" content="${o.un}">${l.adult ? '' : shot ? `<meta property="og:image" content="${E(o.base + shot)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : l.photo ? `<meta property="og:image" content="${E(o.base + l.photo)}">` : ''}${l.ai === false ? '' : `<link rel="alternate" type="application/json" href="${E(o.url)}.json"><link rel="alternate" type="text/markdown" title="For assistants" href="${E(o.url)}/llms.txt">`}${l.shy ? '<meta name="robots" content="noai, noimageai"><meta name="tdm-reservation" content="1">' : ''}<link rel="icon" href="/${o.un}/icon.svg" type="image/svg+xml">${own ? (needsFonts(l) ? '<link rel="stylesheet" href="/build/fonts.css">' : '') : '<link rel="stylesheet" href="/build/fonts.css"><link rel="stylesheet" href="/build/page.css">'}<link rel="stylesheet" href="/public.css">${data(ld)}${faq ? data(faq) : ''}</head><body class="v-${own ? (l.look === 'photo' ? 'photo' : 'photo v-' + l.look) : 'front'}${auto ? ' au' : dark ? ' dk' : ''}${own && !dark && l.look !== 'photo' && l.look !== 'cinema' ? ' lt' : ''}"${own ? ` style="${auto ? `--pl:${bk[0]};--pd:${bk[1]}` : `--pg:${bk[dark ? 1 : 0]}`};--g1:${tone.g1};--g2:${tone.g2}"` : l.shade ? ` style="${auto ? `--pl:${bk[0]};--pd:${bk[1]}` : `--pg:${now}`};--g1:${tone.g1};--g2:${tone.g2}"` : ''}${part ? ` data-part="${E(part.t)}"${part.id ? ` data-part-id="${part.id}"` : ''}` : ''}><main class="pubp">${body}</main>${l.msg ? form(l, o) : ''}${open(l, 'file').some((x) => x.b) ? gate(l, o) : ''}${l.extra?.some((b) => ['form', 'wall', 'count', 'pack'].includes(b.k)) || l.bye ? tell(l) : ''}<dialog id="report" aria-labelledby="rh"><form novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="rh" tabindex="-1">What is wrong with this page?</h2>${[
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${E(words)} (@${o.un}), ${E(at(l))}</title><meta name="description" content="${E(more)}"><link rel="canonical" href="${E(o.url)}">${l.list && !l.adult ? '' : '<meta name="robots" content="noindex">'}${l.adult ? '<meta name="rating" content="adult">' : ''}${auto ? `<meta name="theme-color" content="${bk[0]}" media="(prefers-color-scheme:light)"><meta name="theme-color" content="${bk[1]}" media="(prefers-color-scheme:dark)">` : `<meta name="theme-color" content="${l.look === 'photo' ? tone.c : bk[dark ? 1 : 0]}">`}<meta property="og:type" content="profile"><meta property="og:title" content="${E(words)}"><meta property="og:description" content="${E(more)}"><meta property="og:url" content="${E(link)}"><meta property="og:site_name" content="Canopy"><meta property="profile:username" content="${o.un}">${l.adult ? '' : shot ? `<meta property="og:image" content="${E(o.base + shot)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : l.photo ? `<meta property="og:image" content="${E(o.base + l.photo)}">` : ''}${l.ai === false ? '' : `<link rel="alternate" type="application/json" href="${E(o.url)}.json"><link rel="alternate" type="text/markdown" title="For assistants" href="${E(o.url)}/llms.txt">`}${l.shy ? '<meta name="robots" content="noai, noimageai"><meta name="tdm-reservation" content="1">' : ''}<link rel="icon" href="/${o.un}/icon.svg" type="image/svg+xml">${needsFonts(l) ? '<link rel="stylesheet" href="/build/fonts.css">' : ''}<link rel="stylesheet" href="/public.css">${data(ld)}${faq ? data(faq) : ''}</head><body class="v-photo${l.look === 'photo' ? '' : ' v-' + l.look}${auto ? ' au' : dark ? ' dk' : ''}${!dark && l.look !== 'photo' && l.look !== 'cinema' ? ' lt' : ''}" style="${auto ? `--pl:${bk[0]};--pd:${bk[1]}` : `--pg:${bk[dark ? 1 : 0]}`};--g1:${tone.g1};--g2:${tone.g2}"${part ? ` data-part="${E(part.t)}"${part.id ? ` data-part-id="${part.id}"` : ''}` : ''}><main class="pubp">${body}</main>${l.msg ? form(l, o) : ''}${open(l, 'file').some((x) => x.b) ? gate(l, o) : ''}${l.extra?.some((b) => ['form', 'wall', 'count', 'pack'].includes(b.k)) || l.bye ? tell(l) : ''}<dialog id="report" aria-labelledby="rh"><form novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="rh" tabindex="-1">What is wrong with this page?</h2>${[
     ['fake', 'It pretends to be someone else'],
     ['harm', 'It is harmful or against the law'],
     ['scam', 'It tries to trick people'],
@@ -423,5 +413,3 @@ export const out = (l: Pick<Public, 'links' | 'more' | 'extra' | 'bye'>): [words
         ]),
     ),
   ].filter((x) => x[1]);
-/** The older designs' shared rules, for published pages. */
-export const css = (): string => CANOPY_CSS.replaceAll(':host', '.pubp');

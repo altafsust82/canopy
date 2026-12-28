@@ -55,12 +55,8 @@ export type Public = Omit<Shown, 'extra' | 'bye'> &
     bye?: Bye;
   };
 
-/** The photo page and the full styles. The others are older designs. */
-export const whole = (look: string): boolean => look === 'photo' || IDS.includes(look);
-let known: Set<string> | undefined;
-/** A page can keep the name of an older design that is no longer offered. */
-export const offered = (look: string): boolean =>
-  (known ??= new Set(['photo', ...IDS, ...profiles().D!.map((d) => d.id)])).has(look);
+/** A page can keep the name of a design that is no longer offered. */
+export const offered = (look: string): boolean => look === 'photo' || IDS.includes(look);
 
 /** A web address for an account, or nothing when it does not lead to that network. */
 export const safe = (net: string, typed: string): string => {

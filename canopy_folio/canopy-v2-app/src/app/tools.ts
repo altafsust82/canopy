@@ -1,5 +1,4 @@
 /* The bar with colour, letters and shape. */
-import { IDS } from '../page/index.ts';
 import type { Message } from './types.ts';
 
 import { patch } from '../page/patch.ts';
@@ -9,8 +8,6 @@ import { S } from './state.ts';
 import { kind, looks, page } from './page.ts';
 import { letters, nameBox, own1, pic, tones } from './frame.ts';
 import { words } from './sheet.ts';
-
-export const newer = () => ['photo', ...IDS].includes(looks()[S.look]!);
 
 export const lv = (h: string) => (own1() ? h.replace('data-look', 'data-live="1" data-look') : h);
 
@@ -102,12 +99,10 @@ const SHAPES: [key: 'shade' | 'round' | 'edge' | 'room', words: string, choices:
 ];
 
 const shapes = () =>
-  `<div class="adj">${SHAPES.filter(([k]) => newer() || k !== 'edge')
-    .map(
-      ([k, t, l]) =>
-        `<div class="ajr"><h2>${t}</h2><div class="seg" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-sh="${k}:${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`,
-    )
-    .join('')}<p class="hint">Auto is light or dark to match each visitor’s phone.</p></div>`;
+  `<div class="adj">${SHAPES.map(
+    ([k, t, l]) =>
+      `<div class="ajr"><h2>${t}</h2><div class="seg" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-sh="${k}:${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`,
+  ).join('')}<p class="hint">Auto is light or dark to match each visitor’s phone.</p></div>`;
 
 /* a reminder with the words ready. The owner reads it, changes it and sends it from their own phone or email. */
 export const nudge = (m: Message) => {

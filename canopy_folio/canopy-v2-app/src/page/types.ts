@@ -57,8 +57,6 @@ export type Options = {
   real?: boolean;
   /** A small card, loaded late. */
   card?: boolean;
-  /** Its place in the three looks of a job. Only the older designs use it. */
-  n?: number;
   min?: number;
   url?: string;
   /** Finished HTML above the page: follow and share. */

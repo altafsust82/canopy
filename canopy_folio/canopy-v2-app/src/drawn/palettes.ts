@@ -1,6 +1,7 @@
 /* The colours of each style, light and dark. A colour the owner picked (me.tone) turns the whole set to that hue. */
+import { LAST_PALETTES } from './last-palettes.ts';
 import { NEXT_PALETTES } from './next-palettes.ts';
-import type { DrawnId, Mixer, NextId, Palettes, SwipeId, TenId } from './types.ts';
+import type { DrawnId, LastId, Mixer, NextId, Palettes, SwipeId, TenId } from './types.ts';
 
 export const TEN: readonly TenId[] = [
   'leafy-gate',
@@ -26,9 +27,10 @@ export const NEXT: readonly NextId[] = [
   'ledger-lines',
   'panel-grid',
 ];
+export const LAST: readonly LastId[] = ['two-tabs', 'small-site', 'cut-steel', 'block-bento'];
 export const SWIPE: readonly SwipeId[] = ['cards', 'deck'];
 /** Every style in this folder, in the order people see them. */
-export const IDS: readonly DrawnId[] = [...TEN, ...NEXT, ...SWIPE];
+export const IDS: readonly DrawnId[] = [...TEN, ...NEXT, ...LAST, ...SWIPE];
 
 /** 1: the version drawn in Figma is the dark one, so a page starts dark until its owner says otherwise. */
 export const DARK: Readonly<Record<DrawnId, 0 | 1>> = {
@@ -52,6 +54,10 @@ export const DARK: Readonly<Record<DrawnId, 0 | 1>> = {
   'veg-crate': 0,
   'ledger-lines': 0,
   'panel-grid': 0,
+  'two-tabs': 0,
+  'small-site': 0,
+  'cut-steel': 1,
+  'block-bento': 0,
   cards: 0,
   deck: 0,
 };
@@ -73,6 +79,9 @@ export const FONTS: readonly DrawnId[] = [
   'veg-crate',
   'ledger-lines',
   'panel-grid',
+  'two-tabs',
+  'small-site',
+  'cut-steel',
 ];
 
 /* the glow behind a swipe card */
@@ -408,6 +417,7 @@ export const PALETTES: Record<DrawnId, Palettes> = {
     ];
   },
   ...NEXT_PALETTES,
+  ...LAST_PALETTES,
   cards: swipe,
   deck: swipe,
 };

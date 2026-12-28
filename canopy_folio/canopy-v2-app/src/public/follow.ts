@@ -1,6 +1,7 @@
 /* Follow: only people with a Canopy account can, so others are taken to sign in first. */
 import { post, say } from './dom.ts';
 import type { Refused } from './dom.ts';
+import { door } from './back.ts';
 import { owner } from './owner.ts';
 
 const fb = document.querySelector<HTMLAnchorElement>('[data-follow]');
@@ -25,6 +26,7 @@ if (fb) {
         owner(fb, o);
       } else {
         show();
+        if (signed) door();
       }
     })
     .catch(() => {});

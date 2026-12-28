@@ -1,35 +1,18 @@
 /* Showing that page inside the app, at the right size. */
-import { IDS, draw as drawPage, hue } from '../page/index.ts';
+import { draw as drawPage, hue } from '../page/index.ts';
 import { job } from '../page/library.ts';
 import { patch } from '../page/patch.ts';
 import * as Rules from '../rules.ts';
 import { $, $$, calm, el, esc, kids, narrow, norm } from './dom.ts';
 import { BACK, I, svg } from './icons.ts';
 import { HOME, J, S } from './state.ts';
-import { about1, kind, looks, nth, page, phoneOk } from './page.ts';
+import { about1, kind, looks, page, phoneOk } from './page.ts';
 import { face } from './forms/photo.ts';
 import { linked } from './nets.ts';
-import { newer } from './tools.ts';
 import { hueName, ownColours } from './colours.ts';
 import { rank } from './search.ts';
 import { say } from './say.ts';
 import { see, ticks, words } from './sheet.ts';
-
-/* the older designs are a large file, so they come only when one is about to be seen */
-let dT: Promise<unknown> | null = null;
-
-const designs = () =>
-  (dT ||= new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = document.body.dataset.designs || 'build/designs.js';
-    s.onload = ok;
-    s.onerror = () => {
-      dT = null;
-      s.remove();
-      no(Error('no designs'));
-    };
-    document.head.append(s);
-  }));
 
 /* once there is something of your own, every look shows your page and not the example */
 export const own1 = () =>
@@ -68,18 +51,11 @@ export const fill = (only?: boolean) => {
       delete h.dataset.ok;
       return;
     }
-    if (!CanopyProfiles.D && id !== 'photo' && !IDS.includes(id)) {
-      h.closest<HTMLElement>('.page')!.classList.add('wait');
-      designs().catch(() => say('Some designs did not load. Check your connection.'));
-      return;
-    }
-    h.closest<HTMLElement>('.page')!.classList.remove('wait');
     h.dataset.ok = '1';
     const live = h.dataset.live === '1';
     const v = h.closest<HTMLElement>('.pv') || st;
     const me = about1(j, live);
     const o = {
-      n: nth(j, id),
       card: !!h.dataset.card,
       min: v && !(st && fit) ? Math.ceil((v.clientHeight * 390) / v.clientWidth) : 0,
     };
@@ -157,13 +133,8 @@ export const front = () => {
   const h = e.querySelector<HTMLElement>('[data-look]')!;
   const id = looks()[S.look]!;
   const live = S.step !== 'look' || own1();
-  if (!CanopyProfiles.D && id !== 'photo' && !IDS.includes(id)) {
-    designs().catch(() => say('This design did not load. Check your connection.'));
-    return;
-  }
   const k = h.shadowRoot!.querySelector<HTMLElement>('.trk')?.scrollLeft || 0;
   const o = drawPage(h, id, S.job, about1(S.job, live), {
-    n: nth(S.job, id),
     real: true,
     min: 0,
     put: patch,
@@ -321,10 +292,6 @@ const TN: Record<string, string> = {
 
 const FN: Record<string, string> = { '': 'Simple', serif: 'Classic', poster: 'Bold', mono: 'Typed' };
 
-/* colour and lettering work on the photo page and the full styles. The older designs bring their own. */
-const no4 = (t: string) =>
-  `<p class="hint cen">This design brings its own ${t}. The looks at the start of the list can change it.</p>`;
-
 /** Colours from their own pictures, from a logo, or any other. */
 const mine = () => {
   void ownColours();
@@ -333,19 +300,15 @@ const mine = () => {
 };
 
 export const tones = () =>
-  !newer()
-    ? no4('colours')
-    : `<div class="tns" role="group" aria-label="Colour"><button data-tn="" aria-pressed="${!S.tone}" aria-label="Colour that suits the job"><i class="any"></i><span>Suits you</span></button>${Rules.TONES.map((k) => `<button data-tn="${k}" aria-pressed="${S.tone === k}"><i class="t-${k}"></i><span>${TN[k]}</span></button>`).join('')}${mine()}</div><p class="note tnn">Words stay easy to read in every colour.</p>`;
+  `<div class="tns" role="group" aria-label="Colour"><button data-tn="" aria-pressed="${!S.tone}" aria-label="Colour that suits the job"><i class="any"></i><span>Suits you</span></button>${Rules.TONES.map((k) => `<button data-tn="${k}" aria-pressed="${S.tone === k}"><i class="t-${k}"></i><span>${TN[k]}</span></button>`).join('')}${mine()}</div><p class="note tnn">Words stay easy to read in every colour.</p>`;
 
 export const letters = () =>
-  !newer()
-    ? no4('lettering')
-    : `<div class="lts" role="group" aria-label="Lettering">${Object.entries(FN)
-        .map(
-          ([k, t]) =>
-            `<button data-fn2="${k}" aria-pressed="${S.font === k}"><b class="f-${k || 'plain'}">Aa</b><span>${t}</span></button>`,
-        )
-        .join('')}</div>`;
+  `<div class="lts" role="group" aria-label="Lettering">${Object.entries(FN)
+    .map(
+      ([k, t]) =>
+        `<button data-fn2="${k}" aria-pressed="${S.font === k}"><b class="f-${k || 'plain'}">Aa</b><span>${t}</span></button>`,
+    )
+    .join('')}</div>`;
 
 export const sizer = () => `${svg(I.fit, 18, 2.2)}<span>${S.fit ? 'Full size' : 'Whole page'}</span>`;
 

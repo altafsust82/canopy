@@ -37,7 +37,6 @@ import {
   learns,
   load,
   lost,
-  made,
   near,
   ours,
   plain,
@@ -304,7 +303,6 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       .map((b) => (b.k === 'file' ? { ...b, l: b.l.filter((y) => !y.b) } : b));
     let h = R.html(plainly, { base: at(), url, at: g.live_at || Date.now(), un: g.slug || 'page' });
     const fonts = [...h.matchAll(/href="\/build\/fonts\.css"/g)].length > 0;
-    const css = /build\/page\.css/.test(h);
     h = h
       .replace(/<script src="\/public\.js"[^>]*><\/script>/, '')
       .replace(/<dialog[^]*?<\/dialog>/g, '')
@@ -334,9 +332,6 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     }
     if (h.includes('impasto')) {
       files.push(['profiles/img/impasto.webp', rd('profiles/img/impasto.webp')]);
-    }
-    if (css) {
-      files.push(['build/page.css', made.get('/build/page.css')!]);
     }
     for (const k of keep) {
       const f = s.get('SELECT bytes FROM photos WHERE id=? AND user=?', k.slice(3, 35), w.id);
@@ -610,7 +605,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   if (p === '/canopy-v2-app' || p === '/canopy-v2-app/') {
     return go(r, '/');
   }
-  if (OPEN.test(p) || made.has(p)) {
+  if (OPEN.test(p)) {
     return asset(q, r, p, u.searchParams.get('v')) || lost(q, r);
   }
   /* the picture of one part. It never changes: a new picture has a new address */

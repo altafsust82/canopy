@@ -101,7 +101,7 @@ export const website = (me: Me): string => {
 };
 
 export type Social = {
-  /** Networks with an icon, as the older designs want them. */
+  /** Networks with an icon. */
   links: Record<string, { v: string }>;
   /** Their website and the links they named. */
   site: Row[];

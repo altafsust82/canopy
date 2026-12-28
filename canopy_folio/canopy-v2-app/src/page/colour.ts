@@ -87,8 +87,6 @@ export const hue = (work: string, picked = ''): Tint => {
   return tint(h > 0.85 && h < 2.1 ? 0.85 : h, 1); // yellow turns to mud when it is dark, so it leans to amber
 };
 
-/* ---- light and dark for the older designs: the same hue, turned over, and every colour moved until it is easy to read ---- */
-
 const brightness = (colour: string): number => {
   const [r, g, b] = parts(colour).map(toLight) as RGB;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -98,43 +96,4 @@ export const ratio = (a: string, b: string): number => {
   const x = brightness(a);
   const y = brightness(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-};
-/* makes a colour lighter or darker, a little at a time, until it stands out enough */
-const reach = (colour: string, behind: string, enough: number, lighter: boolean): string => {
-  let [l, c, h] = lch(colour);
-  let out = colour;
-  for (let i = 0; i < 60 && ratio(out, behind) < enough; i++) {
-    l = Math.max(0, Math.min(1, l + (lighter ? 0.015 : -0.015)));
-    out = hex(l, c * (l > 0.93 || l < 0.12 ? 0.4 : 1), h);
-  }
-  return out;
-};
-
-/** The colours of an older design in light or dark: [page, words, panel, accent, words on the accent, …]. */
-export const pair = (v: string[], mode?: string): string[] => {
-  if (!v.length || (mode !== 'light' && mode !== 'dark')) return v;
-  const [page, words, , accent] = v as [string, string, string, string];
-  const dark = mode === 'dark';
-  if (brightness(page) < 0.2 === dark) return v;
-  const [, strength, pageHue] = lch(page);
-  const [, wordStrength, wordHue] = lch(words);
-  const h = strength > 0.02 ? pageHue : wordStrength > 0.02 ? wordHue : lch(accent)[2];
-  const some = Math.max(strength, wordStrength * 0.5);
-  const back = dark ? hex(0.17, Math.min(0.045, some * 0.5), h) : hex(0.968, Math.min(0.022, some * 0.25), h);
-  const text = dark
-    ? hex(0.95, Math.min(0.03, wordStrength), wordHue)
-    : hex(0.24, Math.min(0.07, wordStrength), wordHue);
-  const panel = dark
-    ? hex(0.235, Math.min(0.05, some * 0.55), h)
-    : hex(0.925, Math.min(0.03, some * 0.35), h);
-  const button = reach(accent, back, 3.2, dark);
-  const onButton = ratio('#ffffff', button) >= 4.5 ? '#ffffff' : '#0c0c0c';
-  return [
-    back,
-    reach(text, back, 9, dark),
-    panel,
-    ratio(onButton, button) < 4.5 ? reach(button, onButton, 4.5, onButton === '#0c0c0c') : button,
-    onButton,
-    ...v.slice(5),
-  ];
 };

@@ -9,7 +9,6 @@ import zlib from 'node:zlib';
 import { E } from '../src/page/index.ts';
 import { CanopyQR } from '../src/qr.ts';
 import { limiter } from './auth.ts';
-import * as R from './render.ts';
 import { HOME, LIM, LOCAL, base, env, root, secure } from './settings.ts';
 
 export const lim = limiter();
@@ -151,9 +150,7 @@ export const go = (r: Res, to: string, h: Heads = {}): void => {
 
 /* files anyone may fetch. Nothing else in this folder is ever served. */
 export const OPEN =
-  /^\/(?:(?:index\.html|app\.css|public\.css|icon\.svg)|build\/(?:app|public|data|profiles|designs|cv)\.js|build\/fonts\.css|fonts\/[\w-]+\.woff2|profiles\/(?:img|fonts)\/[\w-]+\.(?:webp|woff2))$/;
-
-export const made = new Map([['/build/page.css', Buffer.from(R.css())]]);
+  /^\/(?:(?:index\.html|app\.css|public\.css|icon\.svg)|build\/(?:app|public|data|profiles|cv)\.js|build\/fonts\.css|fonts\/[\w-]+\.woff2|profiles\/(?:img|fonts)\/[\w-]+\.(?:webp|woff2))$/;
 
 type Ready = { tag: string; b: Buffer; type: string; z: Buffer | null; br: Buffer | null };
 
@@ -162,20 +159,17 @@ const cache = new Map<string, Ready>();
 /* each file keeps its smallest form ready. An address with ?v= names one exact version, so a browser may keep it for good. */
 export const load = (p: string): Ready | null => {
   const had = cache.get(p);
-  let st: fs.Stats | undefined;
-  const m = made.get(p);
-  if (!m) {
-    try {
-      st = fs.statSync(path.join(root, p));
-    } catch {
-      return null;
-    }
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(path.join(root, p));
+  } catch {
+    return null;
   }
-  const tag = m ? m.length.toString(36) : st!.size.toString(36) + '-' + Math.round(st!.mtimeMs).toString(36);
+  const tag = st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36);
   if (had?.tag === tag) {
     return had;
   }
-  const b = m || fs.readFileSync(path.join(root, p));
+  const b = fs.readFileSync(path.join(root, p));
   const type = TYPE[path.extname(p) as keyof typeof TYPE];
   const words = /text|javascript|svg/.test(type);
   const c: Ready = { tag, b, type, z: words ? zlib.gzipSync(b) : null, br: null };
@@ -194,7 +188,7 @@ export const load = (p: string): Ready | null => {
 
 const stamp = (t: string) =>
   t.replace(
-    /((?:src|href|data-designs)=")(\/?)((?:build\/)?[\w-]+\.(?:js|css))"/g,
+    /((?:src|href)=")(\/?)((?:build\/)?[\w-]+\.(?:js|css))"/g,
     (m, a: string, l: string, f: string) => {
       const c = OPEN.test('/' + f) && load('/' + f);
       return c ? `${a}${l}${f}?v=${c.tag}"` : m;
@@ -237,9 +231,7 @@ for (const f of [
   'build/public.js',
   'build/data.js',
   'build/profiles.js',
-  'build/designs.js',
   'build/fonts.css',
-  'build/page.css',
 ]) {
   load('/' + f);
 }
@@ -323,7 +315,7 @@ export const plain = (q: Req, r: Res, code: number, title: string, inner: string
     r,
     code,
     TYPE['.html'],
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${E(title)}</title>${code === 200 ? '' : '<meta name="robots" content="noindex">'}${more}<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/public.css"></head><body class="v-plain"><header><a href="/">Canopy</a></header><main>${inner}</main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${E(title)}</title>${code === 200 ? '' : '<meta name="robots" content="noindex">'}${more}<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/public.css"></head><body class="v-plain"><header><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.500L8 12l6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Canopy</a></header><main>${inner}</main></body></html>`,
   );
 
 export const lost = (q: Req, r: Res, code = 404) =>

@@ -7,7 +7,7 @@ import type { Helpers, Page, Row, TenId } from './types.ts';
 export const centred = (html: string): string => `<div class="ctr">${html}</div>`;
 const letters = (word: string): string[] => [...word]; // whole letters, so an accent or emoji is never cut
 /** A poster name: one line under another, as big as fits. */
-const poster = ({ E, n, tag, lines, px }: Page, width: number, largest: number): string => {
+export const poster = ({ E, n, tag, lines, px }: Page, width: number, largest: number): string => {
   const { l, s } = lines(n.toLocaleUpperCase(), width, largest);
   return `<${tag} class="nm" style="${px(s)}">${l.map((x) => `<span>${E(x)} </span>`).join('')}</${tag}>`;
 };
