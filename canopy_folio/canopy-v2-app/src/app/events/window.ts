@@ -66,13 +66,23 @@ addEventListener('popstate', (e) => {
       'meet',
       'rename',
       'cal',
+      'auto',
+      'news',
+      'write',
+      'mailbox',
+      'copies',
+      'events',
+      'event',
     ].includes(S.step) &&
       !S.job) ||
     (S.user && ['account', 'which'].includes(S.step)) ||
     (!S.user &&
-      ['me', 'which', 'rename', 'inbox', 'people', 'code', 'meet', 'cal', 'stats', 'ai'].includes(S.step)) ||
+      [
+        ...['me', 'which', 'rename', 'inbox', 'people', 'code', 'meet', 'cal', 'stats', 'ai'],
+        ...['auto', 'news', 'write', 'mailbox', 'copies', 'events', 'event'],
+      ].includes(S.step)) ||
     (['bringing', 'keep'].includes(S.step) && !S.got) ||
-    (['code', 'meet', 'rename', 'cal', 'ai'].includes(S.step) && !S.page?.live)
+    (['code', 'meet', 'rename', 'cal', 'ai', 'events', 'event'].includes(S.step) && !S.page?.live)
   ) {
     S.step = 'ask';
   }

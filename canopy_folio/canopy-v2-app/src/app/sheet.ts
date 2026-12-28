@@ -14,6 +14,7 @@ import { formUI, mine3, tables } from './forms/fields.ts';
 import { linked, read, rowOf } from './nets.ts';
 import { mid } from './search.ts';
 import { note1 } from './say.ts';
+import { tones } from './tone.ts';
 import { save } from './api.ts';
 import { social } from './forms/social.ts';
 import { blockOf, extraTab, isKind } from './extra.ts';
@@ -29,9 +30,24 @@ export const part = () =>
           ? extraTab()
           : `<h2 id="st" tabindex="-1">What do you offer?</h2><p class="hint">${job(S.job) ? 'Tap what you do. Only those show on your page.' : 'Add the first thing you offer.'}</p>${chips()}`;
 
+/** How many photos say what is on them. */
+const described = (): string => {
+  const n = S.work.filter((w) => S.pics[w]?.d).length;
+  return S.work.length > 1 && n ? ` ${n} of ${S.work.length} described.` : '';
+};
+/** The same line, short, warm or bold. Made from what is already there, so nothing is invented. */
+const ways = (): string => {
+  const l = tones({
+    ...{ line: S.line, job: S.job, town: S.town, name: S.name },
+    ...{ services: S.seen ? S.on : [], us: kind() === 'business' },
+  });
+  return S.job && l.length
+    ? `<details class="pss tns3"><summary>${svg(I.let, 22, 1.9)}<b>${S.line.trim() ? 'Say it another way' : 'Ideas for this line'}</b></summary>${l.map(([n, t]) => `<button class="sug" data-tw="${esc(t)}"><small>${n}</small>${esc(t)}</button>`).join('')}<p class="hint">Made from your own words. Change anything you like.</p></details>`
+    : '';
+};
 const about = () => {
   const l = job(S.job)?.line;
-  return `<h2 id="st" tabindex="-1">${kind() === 'business' ? 'About your business' : 'About you'}</h2><div class="two ab${kind() === 'business' && !S.photo ? ' nologo' : ''}">${pic(true)}${nameBox()}</div><label class="nf hr"><span>One line about your work</span><input id="ln" data-f="line" maxlength="140" autocapitalize="sentences" value="${esc(S.line)}" placeholder="What you do best"></label>${l && !S.line && !/\d/.test(l) ? `<button class="sug" data-a="sug"><small>Example. Tap to use it, then make it yours</small>${esc(l)}</button>` : ''}<label class="nf hr"><span>Hours or reply time</span><input data-f="hours" maxlength="60" value="${esc(S.hours)}" placeholder="Mon to Fri, 9 to 5"></label><h3>Status on your page</h3><div class="chips sts" role="group" aria-label="Status">${[['', 'None'], ...(S.page?.cal?.on ? [['auto', 'Open or closed']] : []), ...Object.entries(Rules.STATS).filter(([k]) => !TABLES.includes(k) || tables())].map(([k, t]) => `<button data-st="${k}" aria-pressed="${S.stat === k}">${k ? `<i class="d-${k}"></i>` : ''}<span>${t}</span></button>`).join('')}</div><h3>Photos of your work</h3><div class="wk">${S.work.map((w, i) => `<div><img alt="Work photo ${i + 1}" src="${esc(w)}"><button data-w="${i}" aria-label="Remove photo ${i + 1}">${svg(I.x, 18, 2.4)}</button></div>`).join('')}${S.work.length < 6 ? `<label>${svg(I.plus, 24, 2.2)}<b>Add${S.work.length ? '' : ' photos'}</b><input type="file" accept="image/*" multiple data-f6 aria-label="Add photos of your work"></label>` : ''}</div>${S.work.length ? `<label class="tg ms"><span><b>Put my name on these pictures</b><small>${S.user || !WEB ? 'Visitors see the copy with your name. The clean ones stay private.' : 'Your name goes on when you publish.'}</small></span><input type="checkbox" role="switch" data-c="mark"${S.mark ? ' checked' : ''}></label><label class="tg ms"><span><b>Not for AI training</b><small>Each picture carries a label that says so, and training robots that say who they are get nothing. Nobody can stop every copy.</small></span><input type="checkbox" role="switch" data-c="shy"${S.shy ? ' checked' : ''}></label>` : ''}${mine3()}`;
+  return `<h2 id="st" tabindex="-1">${kind() === 'business' ? 'About your business' : 'About you'}</h2><div class="two ab${kind() === 'business' && !S.photo ? ' nologo' : ''}">${pic(true)}${nameBox()}</div>${S.photo ? `<button class="txt adj1" data-pi="-1">Move what shows, or describe it</button>` : ''}<label class="nf hr"><span>One line about your work</span><input id="ln" data-f="line" maxlength="140" autocapitalize="sentences" value="${esc(S.line)}" placeholder="What you do best"></label>${l && !S.line && !/\d/.test(l) ? `<button class="sug" data-a="sug"><small>Example. Tap to use it, then make it yours</small>${esc(l)}</button>` : ''}${ways()}<label class="nf hr"><span>Hours or reply time</span><input data-f="hours" maxlength="60" value="${esc(S.hours)}" placeholder="Mon to Fri, 9 to 5"></label><h3>Status on your page</h3><div class="chips sts" role="group" aria-label="Status">${[['', 'None'], ...(S.page?.cal?.on ? [['auto', 'Open or closed']] : []), ...Object.entries(Rules.STATS).filter(([k]) => !TABLES.includes(k) || tables())].map(([k, t]) => `<button data-st="${k}" aria-pressed="${S.stat === k}">${k ? `<i class="d-${k}"></i>` : ''}<span>${t}</span></button>`).join('')}</div><h3>Photos of your work</h3><div class="wk">${S.work.map((w, i) => `<div><button class="wko" data-pi="${i}" aria-label="${esc(S.pics[w]?.d || 'Photo ' + (i + 1))}. Change what shows"><img alt="" src="${esc(w)}"${S.pics[w]?.at ? ` style="object-position:${S.pics[w].at.split(' ').join('% ')}%"` : ''}>${S.pics[w]?.d ? '<i>ALT</i>' : ''}</button><button data-w="${i}" aria-label="Remove photo ${i + 1}">${svg(I.x, 18, 2.4)}</button></div>`).join('')}${S.work.length < 6 ? `<label>${svg(I.plus, 24, 2.2)}<b>Add${S.work.length ? '' : ' photos'}</b><input type="file" accept="image/*" multiple data-f6 aria-label="Add photos of your work"></label>` : ''}</div>${S.work.length ? `<p class="hint">Tap a photo to say what is on it and what must stay in sight.${described()}</p><label class="tg ms"><span><b>Put my name on these pictures</b><small>${S.user || !WEB ? 'Visitors see the copy with your name. The clean ones stay private.' : 'Your name goes on when you publish.'}</small></span><input type="checkbox" role="switch" data-c="mark"${S.mark ? ' checked' : ''}></label><label class="tg ms"><span><b>Not for AI training</b><small>Each picture carries a label that says so, and training robots that say who they are get nothing. Nobody can stop every copy.</small></span><input type="checkbox" role="switch" data-c="shy"${S.shy ? ' checked' : ''}></label>` : ''}${mine3()}`;
 };
 
 /* the one button under the sheet always says what it will do next */

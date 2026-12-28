@@ -7,6 +7,9 @@ import { website } from './person.ts';
 import type { Escape, Maker, Me } from './types.ts';
 
 const OK = L('M5 12.500l4.500 4.500L19 7.500', 3);
+const HAND = L(
+  'M7 12.500V7.200a1.500 1.500 0 0 1 3 0V11M10 10.500V5a1.500 1.500 0 0 1 3 0v5.500M13 10.500V6.200a1.500 1.500 0 0 1 3 0v5.300M16 11.500V9a1.500 1.500 0 0 1 3 0v5.500a6 6 0 0 1-6 6h-1.200a6 6 0 0 1-4.600-2.200L4 14.300a1.500 1.500 0 0 1 2.300-1.900L7.500 14',
+);
 const DOWN = L('M6 9.500l6 6 6-6');
 
 export type ServiceLook = { mk: Maker; cls?: string; name: string; arrow?: string };
@@ -26,10 +29,11 @@ export const service = (E: Escape, me: Me, o: { t: string; u: string }, look: Se
 
 /** Proof and certificates. Nothing shows until there are some. */
 export const badges = (E: Escape, me: Me): string => {
-  if (!me.live || (!me.badge?.length && !me.sure)) return '';
+  if (!me.live || (!me.badge?.length && !me.sure && !me.hand)) return '';
   const site = me.sure ? website(me) : '';
   const proof = site ? [site + (me.sure === 'mail' ? ' email, verified' : ', verified')] : [];
   const all = [...proof, ...(me.badge || [])].map((b) => `<li>${OK}${E(b)}</li>`);
+  if (me.hand) all.push(`<li class="hnd">${HAND}Made by people, not AI</li>`);
   return `<ul class="bdg">${all.join('')}</ul>`;
 };
 

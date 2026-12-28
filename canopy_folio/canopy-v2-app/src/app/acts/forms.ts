@@ -15,6 +15,7 @@ import { fill, sizer, wide } from '../frame.ts';
 import { go, load, pick, take } from '../flow.ts';
 import { netName, soc } from '../icons.ts';
 import { photo, works } from '../forms/photo.ts';
+import { savePic } from '../forms/pic.ts';
 import { read, workSite } from '../nets.ts';
 import { res } from '../forms/social.ts';
 import { say } from '../say.ts';
@@ -33,6 +34,11 @@ export const formActs = {
     const F = S.form!;
     if (isKind(F.k)) {
       return saveRow(F.k);
+    }
+    if (F.k === 'pic') {
+      savePic();
+      say('Saved');
+      return endForm();
     }
     const c = FORMS[F.k];
     const v: Record<string, string> = {};
@@ -76,7 +82,7 @@ export const formActs = {
       delete S.info[F.i];
     } else if (isKind(F.k)) {
       dropRow(F.k, F.i);
-    } else {
+    } else if (F.k !== 'pic') {
       S[F.k].splice(F.i, 1);
     }
     say('Removed. Undo is at the top.');
@@ -352,12 +358,15 @@ export const formActs = {
       S.posts[x.u] = x.posts;
     }
     const own = (g!.own || []).filter((_, i) => k('s:' + i));
-    const pics = (g!.pics || []).filter((_, i) => k('i:' + i));
+    const pics = (g!.pics || []).map((u, i) => ({ u, n: g!.names?.[i] || '' })).filter((_, i) => k('i:' + i));
     const fe = S.feel;
     const go2 = async () => {
       if (pics.length) {
         S.work = [];
-        await works(await Promise.all(pics.map((x) => blob(x))));
+        /* what a picture is called there is offered as its description */
+        await works(
+          await Promise.all(pics.map(async (x) => new File([await blob(x.u)], `${x.n || 'photo'}.jpg`))),
+        );
       }
       /* the services of the page start again with what they really do */
       S.brought = own.length ? own : null;

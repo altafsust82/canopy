@@ -10,6 +10,26 @@ import { say } from '../say.ts';
 
 export const face = () => `profiles/img/${(job(S.job) || {}).face || 'camila-reyemar'}-face.webp`;
 
+/* The name a file had often says what is on it: "red-bowl-2.jpg". Names that a camera gives say nothing. */
+const names = new Map<string, string>();
+const named = (f: Blob): string => {
+  const n = ('name' in f ? String(f.name) : '')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[_\-.]+/g, ' ')
+    .replace(/\s*\(?\d+\)?$/, '')
+    .trim();
+  return /^(img|dsc|dscf|pxl|photo|image|screenshot|whatsapp|signal|picture|untitled|unnamed|download|file)\b|\d{4,}|^[\da-f ]{12,}$/i.test(
+    n,
+  ) || !/\p{L}{3}/u.test(n)
+    ? ''
+    : n.charAt(0).toUpperCase() + n.slice(1, 80);
+};
+export const called = (u: string): string => names.get(u) || '';
+export const renamed = (was: string, now: string): void => {
+  const n = names.get(was);
+  if (n) names.set(now, n);
+};
+
 export const photo = async (f?: Blob) => {
   if (!f) {
     return;
@@ -27,6 +47,7 @@ export const photo = async (f?: Blob) => {
       b.width * z,
       b.height * z,
     );
+    delete S.pics[S.photo];
     S.photo = c.toDataURL('image/jpeg', 0.84);
     const im = $('.pic img');
     if (im) {
@@ -66,7 +87,9 @@ export const works = async (l: Blob[]) => {
       x.fillStyle = '#fff';
       x.fillRect(0, 0, c.width, c.height);
       x.drawImage(b, 0, 0, c.width, c.height);
-      S.work.push(c.toDataURL('image/jpeg', 0.82));
+      const u = c.toDataURL('image/jpeg', 0.82);
+      S.work.push(u);
+      if (named(f)) names.set(u, named(f));
     } catch {
       bad++;
     }

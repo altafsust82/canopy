@@ -2,6 +2,7 @@
 import { hit, post } from './dom.ts';
 import type { Refused } from './dom.ts';
 import { about as who, E, prepared } from './sheet.ts';
+import { forget, half, keepHalf } from './later.ts';
 import { came, camp, event } from './visits.ts';
 
 const box = document.getElementById('message') as HTMLDialogElement | null;
@@ -23,6 +24,9 @@ if (box) {
     const m = box.querySelector<HTMLElement>('.ma')!;
     m.hidden = !about;
     m.textContent = about ? 'About: ' + about : '';
+    const old = half();
+    const words = field('body')!;
+    if (old && !old.form && !words.value) words.value = old.got[0] || '';
     if (!box.open) {
       box.showModal();
     }
@@ -68,8 +72,10 @@ if (box) {
         via: came(),
         camp: camper || camp(),
         made,
+        news: !!field('news')?.checked,
       });
       sent = true;
+      forget();
       const to = v('reply').trim();
       const n = box.querySelector('h2')!.textContent.replace(/^Message /, '');
       f.innerHTML =
@@ -98,7 +104,10 @@ if (box) {
       btn.disabled = false;
     }
   });
-  f.addEventListener('input', () => (err.textContent = ''));
+  f.addEventListener('input', (e) => {
+    err.textContent = '';
+    if (hit(e) === field('body')) keepHalf('', [field('body')!.value]);
+  });
   if (location.hash === '#message') {
     open();
   }

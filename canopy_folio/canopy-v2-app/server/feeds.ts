@@ -157,7 +157,7 @@ export const fetchPosts = async (u: string, known = ''): Promise<{ feed: string;
     const g = await get(x, { accept: ACCEPT, ms: 8000 });
     return { t: g.body.toString('utf8'), url: g.url };
   };
-  /* GitHub and ORCID have no list to follow, but they do say what is newest */
+  /* GitHub, ORCID, Apple Music and Dribbble have no list to follow, but they do say what is newest */
   const own = await later(u);
   if (own) {
     return { feed: u, posts: own };
@@ -182,7 +182,7 @@ export const fetchPosts = async (u: string, known = ''): Promise<{ feed: string;
     }
   }
   throw new Oops(
-    'That address does not share a list of its posts. YouTube channels, podcasts, blogs, Bluesky, Mastodon, GitHub and ORCID do. Instagram and TikTok do not.',
+    'That address does not share a list of its posts. YouTube channels, podcasts, blogs, Bluesky, Mastodon, GitHub, ORCID, Apple Music and Dribbble do. Instagram and TikTok do not.',
   );
 };
 

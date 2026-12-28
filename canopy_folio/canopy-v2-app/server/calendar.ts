@@ -52,6 +52,21 @@ export type Booking = {
   camp?: string;
 };
 export type Ice = { urls: string; username?: string; credential?: string };
+/** One letter that Canopy asks the calendar to send through the owner's mailbox. */
+export type Letter = {
+  to: string;
+  subject: string;
+  title: string;
+  hello?: string;
+  words?: string;
+  rows?: [string, string][];
+  link?: string;
+  button?: string;
+  foot?: string[];
+  leave?: [string, string];
+  how?: 'auto' | 'answer' | 'news';
+  short?: string;
+};
 type Reply = {
   status: number;
   json?: object;
@@ -80,13 +95,18 @@ export type Calendar = {
   paid(owner: string, since: number): { n: number; sum: number };
   /** Bookings that an assistant prepared, and the money they brought in. */
   /** Money by the kind of visit. Not in older calendars. */
-  paidBy?(owner: string, since: number): { t: string; sum: number }[];
+  paidBy?(owner: string, since: number): { t: string; sum: number; n?: number }[];
   /** Bookings by what led to them. Not in older calendars. */
   sources?(owner: string, since: number): { t: string; n: number; sum: number }[];
   helped(owner: string, since: number): { n: number; paid: number; sum: number };
+  /** The mailbox and text account the owner chose. Not in older calendars. */
+  ways?(
+    owner: string,
+  ): { mail: '' | 'app' | 'own'; from: string; text: '' | 'app' | 'own'; me: string } | null;
+  send?(owner: string, m: Letter): Promise<{ ok: true } | { ok: false; why: string; again: boolean }>;
   remove(owner: string): void;
   /** query: v shows a hidden visit, o is a link for one booking, embed is for inside another website. */
-  page(of: Owner, query?: Record<string, string>): Reply;
+  page(of: Owner, query?: Record<string, string>, me?: string): Reply;
   handle(q: {
     method: string;
     path: string;

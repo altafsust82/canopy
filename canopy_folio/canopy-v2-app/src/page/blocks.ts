@@ -26,6 +26,10 @@ export const PART: Readonly<Record<BlockKind, string>> = {
   high: 'highlights',
   note: 'notes',
   tip: 'thanks',
+  news: 'news',
+  give: 'donate',
+  rate: 'ratings',
+  kit: 'media-kit',
 };
 export const TITLE: Readonly<Record<BlockKind, string>> = {
   price: 'Prices',
@@ -44,10 +48,15 @@ export const TITLE: Readonly<Record<BlockKind, string>> = {
   high: 'Highlights',
   note: 'Good to know',
   tip: 'Say thanks',
+  news: 'Stay in touch',
+  give: 'Support this',
+  rate: 'Rated elsewhere',
+  kit: 'Working with brands',
 };
 
 const TICK = L('M5 12.500l4.500 4.500L19 7.500', 2.6);
 const PLUS = L('M12 5v14M5 12h14');
+const MINUS = L('M5 12h14');
 const LOCK = L(
   'M7.500 10.500V8a4.500 4.500 0 0 1 9 0v2.500M8 10.500h8a2.500 2.500 0 0 1 2.500 2.500v4.500A2.500 2.500 0 0 1 16 20H8a2.500 2.500 0 0 1-2.500-2.500V13A2.500 2.500 0 0 1 8 10.500z',
 );
@@ -113,6 +122,23 @@ export const ticking = (at: string): string =>
     .map(([n, w]) => `<span><b>${n}</b>${w}</span>`)
     .join('');
 
+/** 12500 as "12.5K", for numbers that people compare. */
+const brief = (v: string): string =>
+  Rules.crowd(v).toLocaleString('en', { notation: 'compact', maximumFractionDigits: 1 });
+/** An amount in the money of the owner. */
+const sum = (n: number, money = ''): string => {
+  try {
+    return n.toLocaleString('en', {
+      style: 'currency',
+      currency: /^[A-Z]{3}$/.test(money) ? money : 'USD',
+      minimumFractionDigits: n % 1 ? 2 : 0,
+    });
+  } catch {
+    return String(n);
+  }
+};
+const OUT = ' data-post target="_blank" rel="noopener"';
+
 /** One part, with its title. A locked one shows only a box for the code. */
 export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
   const h = real ? 'h2' : 'h3';
@@ -122,7 +148,7 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
       ? 'Where to find us'
       : b.k === 'form' && me.kind === 'business'
         ? 'Tell us what you need'
-        : ['form', 'note', 'tip'].includes(b.k) && li.length === 1 && li[0]!.t
+        : ['form', 'note', 'tip', 'news', 'give'].includes(b.k) && li.length === 1 && li[0]!.t
           ? li[0]!.t
           : b.k === 'feed' && li.length === 1 && li[0]!.t && me.posts?.[li[0]!.u!]?.[0]?.s
             ? li[0]!.t
@@ -160,10 +186,13 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
             )
             .join('')}</div>`
         : '';
+      /* on WhatsApp when the owner shows it, or else as a message */
+      const wa = me.wa ? 'https://wa.me/' + (me.links?.whatsapp || '').replace(/\D/g, '') : '';
+      const buy = !!me.order && (!!wa || !!me.msg);
       return wrap(
-        `${tabs}<ul class="pls">${each(
+        `${tabs}<ul class="pls${buy ? ' ord' : ''}"${buy ? ` data-order="${E(wa)}"` : ''}>${each(
           (x) =>
-            `<li${rest ? ` data-g="${at(x)}"` : ''}><p><b>${E(x.t!)}${x.n ? ` <span class="ptg">${E(x.n)}</span>` : ''}</b><i></i>${x.p ? `<em>${E(x.p)}</em>` : ''}</p>${x.d ? `<small>${E(x.d)}</small>` : ''}</li>`,
+            `<li${rest ? ` data-g="${at(x)}"` : ''}${buy ? ` data-od="${E(x.t!)}" data-pr="${E(x.p || '')}"` : ''}>${buy ? '<div>' : ''}<p><b>${E(x.t!)}${x.n ? ` <span class="ptg">${E(x.n)}</span>` : ''}</b><i></i>${x.p ? `<em>${E(x.p)}</em>` : ''}</p>${x.d ? `<small>${E(x.d)}</small>` : ''}${buy ? `</div><span class="odq"><button type="button" data-on="-1" aria-label="One less: ${E(x.t!)}" hidden>${MINUS}</button><output hidden></output><button type="button" data-on="1" aria-label="Add ${E(x.t!)}">${PLUS}</button></span>` : ''}</li>`,
         )}</ul>`,
       );
     }
@@ -311,32 +340,88 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
             `<article class="nte">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${x.c ? `<pre tabindex="0"><code>${code(E, x.d!)}</code></pre>${real ? `<button type="button" class="bxb" data-copy>${COPY}Copy</button>` : `<div class="bxb">${COPY}Copy</div>`}` : `<p>${E(x.d!)}</p>`}</article>`,
         ),
       );
+    case 'news':
+      return wrap(
+        each(
+          (x) =>
+            `<form class="nwf" data-nwf novalidate>${x.d ? `<p>${E(x.d)}</p>` : ''}<div><label class="vh1" for="nwr">Your email</label><input id="nwr" name="reply" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="Your email"><button${real ? '' : ' type="button"'}>Sign up</button></div><label class="nwt" aria-hidden="true">Leave this empty<input name="site" tabindex="-1" autocomplete="off"></label><small role="status">You confirm by email first. Stop at any time.</small></form>`,
+        ),
+      );
     case 'tip':
       return wrap(
         each((x) => {
           const to = Rules.tipTo(x.u!);
           if (!to) return '';
-          const money = /^[A-Z]{3}$/.test(x.m || '') ? x.m! : 'USD';
           const sums = Rules.amounts(x.a);
-          const out = ' data-post target="_blank" rel="noopener"';
-          const say = (n: number): string => {
-            try {
-              return n.toLocaleString('en', {
-                style: 'currency',
-                currency: money,
-                minimumFractionDigits: n % 1 ? 2 : 0,
-              });
-            } catch {
-              return String(n);
-            }
-          };
           return `<article class="tpj" data-thx="${E(me.name || '')}">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${
             sums.length && Rules.tipTo(x.u!, 1)!.exact
-              ? `<div class="tps">${sums.map((n) => a(Rules.tipTo(x.u!, n, money)!.u, say(n), 'tp1', out)).join('')}</div>`
-              : a(to.u, 'Open ' + E(to.from), 'bxb', out)
+              ? `<div class="tps">${sums.map((n) => a(Rules.tipTo(x.u!, n, x.m || 'USD')!.u, sum(n, x.m), 'tp1', OUT)).join('')}</div>`
+              : a(to.u, 'Open ' + E(to.from), 'bxb', OUT)
           }<small>Goes straight to ${E(me.name || 'the owner')} on ${E(to.from)}.</small></article>`;
         }),
       );
+    case 'give':
+      return wrap(
+        each((x) => {
+          const to = Rules.tipTo(x.u!);
+          if (!to) return '';
+          const goal = Rules.amount(x.g);
+          const got = Rules.amount(x.r);
+          const sums = Rules.amounts(x.a);
+          const part = Math.min(100, Math.round((got / goal) * 100));
+          const month = x.y && Rules.tipTo(x.y);
+          const does = (x.i || '')
+            .split('\n')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 4);
+          return `<article class="gvj" data-thx="${E(me.name || '')}">${li.length > 1 ? `<b class="gvt">${E(x.t!)}</b>` : ''}${x.d ? `<p>${E(x.d)}</p>` : ''}${
+            goal
+              ? `<div class="gvp"><p><b>${sum(got, x.m)}</b> of ${sum(goal, x.m)}</p><i role="img" aria-label="${part}% of the goal"><s style="width:${part}%"></s></i></div>`
+              : ''
+          }${
+            sums.length && Rules.tipTo(x.u!, 1)!.exact
+              ? `<div class="tps">${sums.map((n) => a(Rules.tipTo(x.u!, n, x.m || 'USD')!.u, sum(n, x.m), 'tp1', OUT)).join('')}</div>`
+              : a(to.u, 'Give on ' + E(to.from), 'bxb gvb', OUT)
+          }${month ? a(month.u, 'Give every month', 'bxb', OUT) : ''}${does.length ? `<ul>${does.map((s) => `<li>${TICK}<span>${E(s)}</span></li>`).join('')}</ul>` : ''}<small>Goes straight to ${E(me.name || 'the owner')} on ${E(to.from)}. Canopy takes nothing.</small></article>`;
+        }),
+      );
+    case 'rate':
+      return wrap(
+        `<div class="rts">${each((x) => {
+          const v = Rules.stars(x.v);
+          const n = Rules.crowd(x.n);
+          return a(
+            x.u && !Rules.risky(x.u) ? (/^https?:/i.test(x.u) ? x.u : 'https://' + x.u) : '',
+            `<b>${v.toFixed(1)}</b><span><i class="srs sr2" role="img" aria-label="${v} out of 5"><u>${STAR.repeat(5)}</u><s style="width:${v * 20}%">${STAR.repeat(5)}</s></i><small>${n ? `${n.toLocaleString('en')} ${n === 1 ? 'review' : 'reviews'} on ` : 'On '}${E(x.s!)}</small></span>${ICONS.GO}`,
+            'rt1',
+            ' data-tap="Reviews elsewhere" target="_blank" rel="noopener"',
+          );
+        })}</div><p class="xsm">Written down by ${E(me.name || 'the owner')}. Open one to see it there.</p>`,
+      );
+    case 'kit': {
+      const last = li
+        .map((x) => x.m || '')
+        .sort()
+        .at(-1);
+      const when = last
+        ? new Date(last + '-15').toLocaleDateString('en-GB', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC',
+          })
+        : '';
+      return wrap(
+        `<div class="kts">${each((x) => {
+          const d = [
+            ['Followers', brief(x.f!)],
+            ['Usual views', x.v ? brief(x.v) : ''],
+            ['Engagement', x.e ? x.e.replace(/\s?%?$/, '%') : ''],
+          ].filter((y) => y[1]);
+          return `<div class="kt1"><b>${E(x.s!)}</b><dl>${d.map(([t, v]) => `<div><dt>${t}</dt><dd>${E(v!)}</dd></div>`).join('')}</dl>${x.w ? `<p>${E(x.w)}</p>` : ''}</div>`;
+        })}</div>${ask('Working together', 'Ask about working together')}<p class="xsm">Numbers${when ? ' from ' + when : ''}, written down by ${E(me.name || 'the owner')}.</p>`,
+      );
+    }
   }
 };
 
@@ -370,7 +455,7 @@ const G = [1, 2, 3, 4, 5, 6]
 export const BLOCKS_CSS = `.xs{scroll-margin-top:76px}.xs :is(ul,figure,blockquote){margin:0;padding:0;list-style:none}.xs em{font-style:normal}.xs :is(b,p,span,small,blockquote){overflow-wrap:anywhere}
 .fnt .bxb{display:flex;align-items:center;justify-content:center;min-height:50px;margin-top:14px;padding:8px 20px;border-radius:25px;font-size:17px;font-weight:600;text-decoration:none;color:inherit;background:${mix(12)};box-shadow:inset 0 0 0 1.5px ${mix(45)}}
 .pgr{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--xp,0px)) 8px;padding:3px var(--xp,0px)}.pgr label{position:relative;flex:none;cursor:pointer}.pgr input{position:absolute;inset:0;opacity:0;cursor:pointer}.pgr span{display:flex;align-items:center;min-height:44px;padding:0 17px;border-radius:22px;font-size:16px;font-weight:500;box-shadow:inset 0 0 0 1px ${mix(28)}}.pgr :checked+span{background:${mix(18)};box-shadow:inset 0 0 0 2px currentColor;font-weight:600}.pgr :focus-visible+span{outline:3px solid currentColor;outline-offset:2px}${G}{display:none}
-.pls li{padding:13px 0;border-bottom:1px solid ${mix(14)}}.pls li:last-child{border:0}.pls p{display:flex;align-items:baseline;gap:9px;margin:0}.pls b{font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.25}.pls i{flex:1;min-width:14px;border-bottom:2px dotted ${mix(38)};translate:0 -4px}.pls em{font-size:18px;font-weight:600;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}.ptg{display:inline-block;margin-left:5px;padding:2px 9px;border-radius:11px;font-size:13.500px;font-weight:600;letter-spacing:0;vertical-align:2px;background:${mix(14)}}.pls small{display:block;margin-top:3px;font-size:15.500px;line-height:1.4;opacity:.86}
+.pls li{padding:13px 0;border-bottom:1px solid ${mix(14)}}.pls li:last-child{border:0}.pls p{display:flex;align-items:baseline;gap:9px;margin:0}.pls b{font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.25}.pls i{flex:1;min-width:14px;border-bottom:2px dotted ${mix(38)};translate:0 -4px}.pls em{font-size:18px;font-weight:600;flex:0 0 auto;white-space:nowrap;max-width:58%;overflow:hidden;text-overflow:ellipsis}.ptg{display:inline-block;margin-left:5px;padding:2px 9px;border-radius:11px;font-size:13.500px;font-weight:600;letter-spacing:0;vertical-align:2px;background:${mix(14)}}.ord li{display:flex;align-items:center;gap:14px}.ord li>div{flex:1;min-width:0}.odq{display:flex;align-items:center;flex:none}.fnt .odq button{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;color:inherit;background:${mix(13)};box-shadow:inset 0 0 0 1.5px ${mix(42)};cursor:pointer}.fnt .odq button[hidden],.odq output[hidden]{display:none}.odq svg{width:20px;height:20px}.odq output{min-width:34px;text-align:center;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}.pls small{display:block;margin-top:3px;font-size:15.500px;line-height:1.4;opacity:.86}
 .pkg{position:relative;padding:18px;margin-bottom:12px;${CARD}}.pkg.best{box-shadow:inset 0 0 0 2.5px var(--xa,currentColor);padding-top:16px}.pkg>p{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0;font-size:22px;letter-spacing:-.03em;font-weight:600}.pkg>p b{font-weight:600}.pkg>p em{white-space:nowrap}.fnt .mc{display:flex;width:fit-content;align-items:center;min-height:28px;margin-bottom:10px;padding:3px 12px;border-radius:14px;font-size:14px;font-weight:600;background:${mix(16)};box-shadow:inset 0 0 0 1px ${mix(40)}}.pkg li{display:flex;gap:10px;padding:5px 0;font-size:16.500px;line-height:1.35}.pkg ul{margin-top:10px}.pkg li svg{width:19px;height:19px;flex:none;margin-top:2px}
 .qa{margin-bottom:9px;${CARD}}.qa summary{display:flex;align-items:center;gap:14px;min-height:58px;padding:11px 18px;font-size:17.500px;font-weight:600;letter-spacing:-.015em;line-height:1.3;list-style:none;cursor:pointer}.qa summary::-webkit-details-marker{display:none}.qa summary span{flex:1}.qa summary svg{width:21px;height:21px;flex:none;transition:rotate .2s}.qa[open] summary svg{rotate:45deg}.qa p{margin:0;padding:0 18px 17px;font-size:16.500px;line-height:1.5;white-space:pre-line}
 .fnt .vd{position:relative;display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:16/9;margin-bottom:12px;padding:16px;overflow:hidden;color:#fff;text-decoration:none;border-radius:22px;background:radial-gradient(circle at 84% 8%,color-mix(in srgb,var(--g2,#ffb26b) 78%,transparent),transparent 56%),radial-gradient(circle at 6% 96%,color-mix(in srgb,var(--g1,#ff5c8a) 72%,transparent),transparent 60%),#25060f}.vd .ply{position:absolute;left:50%;top:37%;translate:-50% -50%;width:66px;height:66px;border-radius:50%;display:grid;place-items:center;background:#ffffff2e;box-shadow:inset 0 0 0 1.5px #ffffff80;backdrop-filter:blur(8px)}.vd .ply svg{width:29px;height:29px}.vt b{display:block;font-size:18px;font-weight:600;letter-spacing:-.02em;line-height:1.25;text-shadow:0 1px 10px #0009}.vt small{font-size:14.500px;text-shadow:0 1px 8px #0009}.vf{display:block;width:100%;aspect-ratio:16/9;border:0;margin-bottom:12px;border-radius:22px;background:#000}
@@ -390,6 +475,10 @@ export const BLOCKS_CSS = `.xs{scroll-margin-top:76px}.xs :is(ul,figure,blockquo
 .hls{display:flex;gap:15px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--xp,0px));padding:4px var(--xp,0px)}.fnt .hl{flex:none;width:84px;color:inherit;text-decoration:none;text-align:center}.hl>span{display:block;width:84px;height:84px;padding:3px;border-radius:50%;background:linear-gradient(135deg,var(--g1,#ff5c8a),var(--g2,#ffb26b))}.hl img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2.5px #fff}.hl b{display:block;margin:7px -6px 0;font-size:15px;font-weight:600;line-height:1.2;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis}
 ${CODE_CSS}.nte{margin-bottom:12px}.nte>b{display:block;margin-bottom:5px;font-size:19px;font-weight:600;letter-spacing:-.025em}.nte p{margin:0;font-size:17.500px;line-height:1.55;white-space:pre-line}.nte pre{margin:0;padding:17px 18px;max-height:420px;overflow:auto;border-radius:18px;color:#fff1f3;background:#1d1017;font:500 14.500px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;tab-size:2}
 .tpj{margin-bottom:14px}.tpj>b{display:block;margin-bottom:9px;font-size:19px;font-weight:600;letter-spacing:-.025em}.tps{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:9px}.fnt .tp1{display:grid;place-items:center;min-height:62px;padding:6px;font-size:22px;font-weight:600;letter-spacing:-.035em;color:inherit;text-decoration:none;${CARD};box-shadow:inset 0 0 0 1.5px ${mix(40)}}.fnt .tpj .bxb{margin-top:0}.tpj small{display:block;margin-top:9px;font-size:15px;opacity:.88}
+.nwf{padding:18px;${CARD}}.nwf p{margin:0 0 13px;font-size:17px;line-height:1.45}.nwf div{display:flex;gap:9px}.nwf .vh1,.nwf .nwt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.fnt .nwf div input{flex:1;width:100%;min-width:0;height:52px;padding:0 18px;border:0;border-radius:26px;font:inherit;font-size:17px;color:inherit;background:${mix(7)};box-shadow:inset 0 0 0 1.5px ${mix(45)}}.nwf input::placeholder{color:inherit;opacity:.8}.fnt .nwf button{flex:none;min-height:52px;padding:0 21px;border:0;border-radius:26px;font:inherit;font-size:17px;font-weight:600;color:inherit;background:${mix(18)};box-shadow:inset 0 0 0 1.5px ${mix(50)};cursor:pointer}.nwf small{display:block;margin-top:11px;font-size:15px;line-height:1.4;opacity:.9}.nwf small.bad{font-weight:600;opacity:1}
+.gvj{margin-bottom:12px;padding:18px;${CARD}}.gvt{display:block;margin-bottom:6px;font-size:21px;font-weight:600;letter-spacing:-.03em;line-height:1.2}.gvj>p{margin:0 0 14px;font-size:17px;line-height:1.45}.gvp{margin-bottom:16px}.gvp p{margin:0 0 9px;font-size:17px}.gvp p b{font-size:31px;font-weight:600;letter-spacing:-.05em}.gvp i{display:block;height:12px;border-radius:6px;overflow:hidden;background:${mix(15)}}.gvp s{display:block;height:100%;min-width:12px;border-radius:6px;background:var(--xa,currentColor)}.gvj .tp1{background:${mix(6)}}.fnt .gvj .gvb{margin-top:0}.gvj li{display:flex;gap:10px;padding:5px 0;font-size:16.500px;line-height:1.35}.gvj ul{margin-top:14px}.gvj li svg{width:19px;height:19px;flex:none;margin-top:2px}.gvj>small{display:block;margin-top:12px;font-size:15px;line-height:1.4;opacity:.88}
+.rts{display:grid;gap:9px}.fnt .rt1{display:flex;align-items:center;gap:15px;min-height:76px;padding:11px 16px 11px 18px;color:inherit;text-decoration:none;${CARD}}.rt1>b{min-width:58px;font-size:35px;font-weight:600;letter-spacing:-.06em;line-height:1;font-variant-numeric:tabular-nums}.rt1>span{flex:1;min-width:0}.rt1 small{display:block;font-size:15.500px;opacity:.9}.fnt .sr2{position:relative;display:block;width:107px;height:19px;margin:0 0 5px}.sr2 :is(u,s){position:absolute;inset:0;display:flex;gap:3px;overflow:hidden;text-decoration:none}.sr2 u{opacity:.26}.sr2 svg{flex:none}.fnt .xsm{margin:11px 0 0;font-size:15px;line-height:1.4;opacity:.86}
+.kts{display:grid;gap:10px}.kt1{padding:17px 18px;${CARD}}.kt1>b{display:block;font-size:19px;font-weight:600;letter-spacing:-.025em}.fnt .kt1 dl{display:flex;gap:8px 26px;flex-wrap:wrap;margin:9px 0 0}.kt1 div{display:flex;flex-direction:column-reverse}.fnt .kt1 dd{margin:0;font-size:29px;font-weight:600;letter-spacing:-.055em;line-height:1.1}.fnt .kt1 dt{font-size:15px;color:inherit;opacity:.88}.fnt .kt1 p{margin:11px 0 0;font-size:16.500px;line-height:1.4}
 .sy .ckd{display:flex;align-items:center;gap:6px}.ckd svg{width:16px;height:16px}
 .lkd{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:18px;${CARD}}.lkd>svg{width:30px;height:30px}.fnt .lkd :is(h2,h3){margin:0;font-size:19px;letter-spacing:-.025em;line-height:1.2;font-weight:600}.lkd label{font-size:15.500px}.lkd p{grid-column:1/-1;display:flex;gap:9px;margin:10px 0 0}.lkd input{flex:1;min-width:0;height:50px;padding:0 17px;border:0;border-radius:25px;font:inherit;font-size:18px;color:inherit;background:${mix(7)};box-shadow:inset 0 0 0 1.5px ${mix(45)}}.lkd button{min-height:50px;padding:0 22px;border:0;border-radius:25px;font:inherit;font-weight:600;color:inherit;background:${mix(16)};box-shadow:inset 0 0 0 1.5px ${mix(45)};cursor:pointer}.lkd .lke{grid-column:1/-1;font-size:15.500px;font-weight:600}.lkd .lke:empty{display:none}
 `;

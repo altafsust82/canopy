@@ -1,6 +1,18 @@
 /* What the app holds while somebody works on their page, and what the server tells it. */
 import type { Kind } from '../page/library.ts';
-import type { Block, BlockKind, Bye, Detail, Moment, Note, OwnLink, Post, Project, Said } from '../types.ts';
+import type {
+  Block,
+  BlockKind,
+  Bye,
+  Detail,
+  Moment,
+  Note,
+  OwnLink,
+  Pic,
+  Post,
+  Project,
+  Said,
+} from '../types.ts';
 
 /** The screens. */
 export type Step =
@@ -24,7 +36,78 @@ export type Step =
   | 'meet'
   | 'rename'
   | 'ai'
-  | 'cal';
+  | 'cal'
+  | 'auto'
+  | 'news'
+  | 'write'
+  | 'mailbox'
+  | 'copies'
+  | 'events'
+  | 'event';
+
+/** An event with badges, and one guest. `own`: the private link, until the badge leads to a page. */
+export type Event1 = { id: string; name: string; day: string; place: string; n: number; claimed: number };
+export type Seat1 = {
+  code: string;
+  name: string;
+  job: string;
+  firm: string;
+  claimed: boolean;
+  slug: string;
+  badge: string;
+  own: string;
+};
+/** A page somebody put aside, to use again. */
+export type Copy1 = {
+  id: string;
+  name: string;
+  at: number;
+  auto: boolean;
+  same: boolean;
+  look: string;
+  job: string;
+  photo: string;
+  line: string;
+};
+export type NewsDraft = { subject: string; body: string; url: string; label: string };
+/** Everything about letters: what they leave with, what leaves by itself, who wants news, and what was sent. */
+export type Post1 = {
+  can: boolean;
+  ways: { mail: '' | 'app' | 'own'; from: string; text: '' | 'app' | 'own'; me: string } | null;
+  auto: {
+    hello: boolean;
+    words: string;
+    texts: boolean;
+    tell: boolean;
+    sure: boolean;
+    week: boolean;
+    place: string;
+  };
+  /** The first answer when somebody wrote none of their own. */
+  said: string;
+  err: string;
+  draft: NewsDraft | null;
+  most: number;
+  subs: {
+    id: string;
+    reply: string;
+    name: string;
+    state: 'wait' | 'yes' | 'no' | 'bad';
+    via: string;
+    at: number;
+    asked: number;
+    yes: number;
+    no: number;
+  }[];
+  letters: (NewsDraft & {
+    id: string;
+    at: number;
+    state: 'send' | 'done' | 'stop';
+    total: number;
+    sent: number;
+    bad: number;
+  })[];
+};
 
 /** A page as it is saved. Pages saved by older versions of Canopy may miss some of it. */
 export type Saved = {
@@ -54,6 +137,11 @@ export type Saved = {
   round: string;
   edge: string;
   room: string;
+  skin: string;
+  top: string;
+  pics: Record<string, Pic>;
+  order: boolean;
+  hand: boolean;
   extra: Block[];
   pin: string;
   bye: Bye;
@@ -232,7 +320,8 @@ export type Numbers = {
   helped: { msgs: number; books: number; sum: number };
   /** Day by day, and what each service brought in. */
   lines?: { views: number[]; taps: number[]; touch: number[] };
-  earned?: { t: string; sum: number }[];
+  /** n: how many jobs. cost: what one of them costs the owner. */
+  earned?: { t: string; sum: number; n: number; cost: number }[];
   /** What led to messages and bookings: a post, an advert or a website. */
   led?: { t: string; views: number; msgs: number; books: number; sum: number }[];
   top: { label: string; n: number }[];
@@ -261,12 +350,14 @@ export type Found = {
   hours?: string;
   own?: { t: string; p?: string }[];
   pics?: string[];
+  /** What each of those pictures is called. */
+  names?: string[];
   /** When the copy of an old site was saved. */
   saved?: number;
   path?: { y: string; t: string }[];
   badge?: string[];
   story?: { t: string; b: string }[];
-  /** Lists that keep themselves up to date: projects at GitHub, published work at ORCID. */
+  /** Lists that keep themselves up to date: projects at GitHub, published work at ORCID, new music. */
   feeds?: { u: string; t: string; posts: Post[] }[];
   /** The pages it was read from, and which of them gave each item. */
   src?: string[];
@@ -290,12 +381,14 @@ export type Like = {
   round: string;
   edge: string;
   room: string;
+  skin: string;
+  top: string;
   services: string[];
   books: boolean;
 };
 
 /** The small forms: details of a service, a project, a moment, a badge. */
-export type FormKind = 'info' | 'story' | 'path' | 'badge' | BlockKind;
+export type FormKind = 'info' | 'story' | 'path' | 'badge' | 'pic' | BlockKind;
 /** Which one is open, for which row, and what is typed so far. */
 type Typed = Record<string, string | undefined>;
 export type Form = { k: 'info'; i: string; v: Typed } | { k: Exclude<FormKind, 'info'>; i: number; v: Typed };
@@ -380,6 +473,10 @@ export type State = {
   people: People | null;
   tab: 'following' | 'followers' | 'lists' | 'notes' | 'reviews';
   crowd: Crowd | null;
+  /** News and letters that leave by themselves. */
+  post: Post1 | null;
+  /** The news somebody is writing. */
+  nw: NewsDraft;
   /** Messages: only those with this tag. */
   mt1: string;
   chg: boolean;
@@ -439,6 +536,14 @@ export type State = {
   round: string;
   edge: string;
   room: string;
+  skin: string;
+  top: string;
+  pics: Record<string, Pic>;
+  order: boolean;
+  hand: boolean;
+  copies: Copy1[] | null;
+  evs: Event1[] | null;
+  evt: { event: Event1; seats: Seat1[] } | null;
   /** The parts they added, the code for private ones, and which part is open in the editor. */
   extra: Block[];
   pin: string;

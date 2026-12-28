@@ -109,6 +109,16 @@ export const archive = async (f: File) => {
   return null;
 };
 
+/** What a list that keeps itself up to date is made of. */
+export const kindOf = (u: string): string =>
+  /orcid/.test(u)
+    ? 'published works'
+    : /music\.apple/.test(u)
+      ? 'releases'
+      : /dribbble/.test(u)
+        ? 'pieces of work'
+        : 'projects';
+
 /* old sites often hold one photo twice, as the cover and in the album. Keep the first of each. */
 const once = async (l: string[]) => {
   const seen: Uint8ClampedArray[] = [];
@@ -195,7 +205,9 @@ const found = async (get: () => Promise<Found>, paste = false) => {
       } catch {}
     }
     if (o.pics && S.bk !== 'cards') {
+      const n = new Map(o.pics.map((x, i) => [x, o.names?.[i] || '']));
       o.pics = await once(o.pics);
+      o.names = o.pics.map((x) => n.get(x)!);
     }
     if (S.step !== 'bringing') {
       return;
@@ -206,7 +218,7 @@ const found = async (get: () => Promise<Found>, paste = false) => {
       o.photo && 'Found your photo',
       o.line && 'Found a line about you',
       o.feeds?.length &&
-        `Found ${o.feeds.map((x) => x.posts.length).reduce((a, x) => a + x, 0)} ${/orcid/.test(o.feeds[0]!.u) ? 'published works' : 'projects'}`,
+        `Found ${o.feeds.map((x) => x.posts.length).reduce((a, x) => a + x, 0)} ${kindOf(o.feeds[0]!.u)}`,
       o.path?.length && `Found ${o.path.length} moment${o.path.length === 1 ? '' : 's'} for your timeline`,
       o.own?.length && `Found ${o.own.length} ${o.cv ? 'skill' : 'service'}${o.own.length === 1 ? '' : 's'}`,
       o.hours && 'Found your opening hours',
@@ -224,6 +236,8 @@ const found = async (get: () => Promise<Found>, paste = false) => {
     S.got = o;
     S.feel = S.tapb ? 'tap' : o.feel || '';
     S.drop = { mail: 1, tel: 1 };
+    /* the same work as photos and as a list is once too often. The list waits for a tick. */
+    o.feeds?.forEach((x, i) => /dribbble/.test(x.u) && o.pics?.length && (S.drop['f:' + i] = 1));
     o.more.slice(12).forEach((m: any, i: number) => (S.drop['m:' + (i + 12)] = 1));
     S.step = 'keep';
     mark('replace', 'keep');

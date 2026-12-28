@@ -2410,7 +2410,7 @@ button.cd-old {
     0 0 0 1px #180b120d,
     0 18px 34px -24px #7a0e3c80;
 }
-.cd-rows button {
+.cd-rows :is(button, .cd-try) {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -2439,7 +2439,7 @@ button.cd-old {
 .cd-rows svg {
   color: #7a6670;
 }
-.cd-rows button:focus-visible {
+.cd-rows :is(button, .cd-try):focus-visible {
   outline-offset: -4px;
 }
 .cd-rows i {
@@ -4119,4 +4119,118 @@ button.cd-old {
 }
 :lang(hi) .cc-page :is(h1, h2, h3) {
   line-height: 1.28 !important;
+}
+
+/* practice: the owner books as a client would, and nothing is kept */
+.cc-try {
+  max-width: 480px;
+  margin: 0 auto 18px;
+  padding: 12px 18px;
+  border-radius: 18px;
+  color: #4a2600;
+  background: #ffe2c2;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.cc-try b {
+  margin-right: 6px;
+}
+.cc-let {
+  margin: 0 0 8px;
+  padding: 20px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #180b1214,
+    0 18px 38px -22px #7a0e3c59;
+  overflow-wrap: anywhere;
+}
+.cc-let > b {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+.cc-let p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+.cc-let p:only-child {
+  margin: 0;
+}
+.cc-let dl {
+  margin: 0 0 4px;
+}
+.cc-let dl div {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid #180b1214;
+}
+.cc-let dt {
+  color: #5d4f57;
+}
+.cc-let dd {
+  margin: 0;
+  font-weight: 600;
+}
+.cc-let small {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #5d4f57;
+}
+.cc-end .cc-then {
+  margin: 12px 0 0;
+  padding: 20px 20px 18px;
+  border-radius: 26px;
+  text-align: left;
+  color: #180b12;
+  background: #fffaf7;
+}
+.cc-end .cc-then h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: #180b12;
+}
+.cc-then h2 i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: #7d0b36;
+  background: #ffe6ec;
+}
+.cc-then h2 svg {
+  width: 21px;
+  height: 21px;
+}
+.cc-then > p {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: #5d4f57;
+}
+.cc-then .cc-let {
+  margin: 14px 0 0;
+  color: #180b12;
+}
+.cc-then + .cc-btn {
+  margin-top: 20px;
+}
+.cd-try {
+  color: inherit;
+  text-decoration: none;
+}
+.cc-tick:has(+ .cc-then) {
+  filter: none;
 }

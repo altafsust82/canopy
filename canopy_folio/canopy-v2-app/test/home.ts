@@ -41,7 +41,7 @@ export const start = async (more: Record<string, string> = {}) => {
       await fetch(base + '/robots.txt');
       break;
     } catch {
-      if (i > 300) throw Error('did not start: ' + out);
+      if (i > 300 || run.exitCode !== null) throw Error('did not start: ' + out);
       await new Promise((r) => setTimeout(r, 100));
     }
   }

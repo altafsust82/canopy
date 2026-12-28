@@ -99,14 +99,15 @@ const three = (k: 'mail' | 'text', v: Where, app: boolean, home: string, own: st
     .map(([x, t]) => `<button type="button" data-pen="${k},${x}" aria-pressed="${v === x}">${t}</button>`)
     .join('')}</div>`;
 
-export const messages = (K: Desk): string => {
+/** `only`: just the mailbox and the text account, for a product around this one that sends letters of its own. */
+export const messages = (K: Desk, only?: boolean): string => {
   const r = K.S.D.reach,
     p = pen(K),
     b = BOXES[p.box]!,
     live = (r.mail !== 'off' || r.text !== 'off') && !K.S.penned,
     mail =
       p.mail === 'app'
-        ? '<p class="cd-h">Sent from the shared address of this calendar, with your name on it. Answers go to your own email below.</p>'
+        ? '<p class="cd-h">Sent from a shared address, with your name on it. Answers go to your own email below.</p>'
         : p.mail === 'own'
           ? `<div class="cd-tabs cd-small" role="group" aria-label="Which mailbox?">${Object.keys(BOXES)
               .map((k) => `<button type="button" data-box="${k}" aria-pressed="${p.box === k}">${k}</button>`)
@@ -126,11 +127,11 @@ export const messages = (K: Desk): string => {
           : '',
     text =
       p.text === 'app'
-        ? '<p class="cd-h">Sent from the shared number of this calendar.</p>'
+        ? '<p class="cd-h">Sent from a shared number.</p>'
         : p.text === 'own'
           ? `<p class="cd-h">Texts go through your own Twilio account, and Twilio charges you for each one. Both codes are on the first page of its console. In the USA and Canada, Twilio asks you to register before texting.</p>${field('sid', 'Account SID', r.sid, `${plain} placeholder="AC…"`)}${secret('token', 'Auth Token', r.token)}${field('num', 'Your Twilio number', r.num, `${plain} inputmode="tel" placeholder="+1 416 555 0100"`)}`
           : '';
-  return `<h2 tabindex="-1">Messages and reminders</h2><p class="cd-p">People hear from you when they book, when something changes, and before the visit. In their own language.</p>
+  return `${only ? '<h1 tabindex="-1">Your mailbox</h1><p class="cd-p">Your letters leave from here: automatic answers, news, and messages about bookings.</p>' : '<h2 tabindex="-1">Messages and reminders</h2><p class="cd-p">People hear from you when they book, when something changes, and before the visit. In their own language.</p>'}
   ${r.err ? `<p class="cd-warn">${icon.bell}<span><b>The last message was not sent</b>${E(r.err)}${r.waiting ? ' It is tried again.' : ''}</span></p>` : ''}
   <form data-f="reach" class="cd-form"><h3>Email</h3>${three('mail', p.mail, r.app.mail, 'Shared address', 'My own mailbox')}${mail}
   <h3>Text messages</h3>${three('text', p.text, r.app.text, 'Shared number', 'My own account')}${text}${
@@ -141,8 +142,8 @@ export const messages = (K: Desk): string => {
   ${
     p.mail === 'off' && p.text === 'off'
       ? ''
-      : `<h3>Reminders</h3><div class="cd-2"><label><span>First</span><select name="first">${opts(HOURS, r.first)}</select></label><label><span>Second</span><select name="second">${opts(SECOND, r.second)}</select></label></div>${K.S.D.sample ? `<div class="cd-bubble"><small>They read</small><p>${E(K.S.D.sample)}</p></div>` : ''}
-  <h3>For you</h3>${field('me', 'Your own email', r.me, `${plain} type="email"`)}<label class="cd-tg"><span><b>Tell me about new bookings</b></span><input type="checkbox" role="switch" name="news"${r.news ? ' checked' : ''}></label>`
+      : `${only && !K.S.R.on ? '' : `<h3>Reminders</h3><div class="cd-2"><label><span>First</span><select name="first">${opts(HOURS, r.first)}</select></label><label><span>Second</span><select name="second">${opts(SECOND, r.second)}</select></label></div>${K.S.D.sample ? `<div class="cd-bubble"><small>They read</small><p>${E(K.S.D.sample)}</p></div>` : ''}`}
+  <h3>For you</h3>${field('me', 'Your own email', r.me, `${plain} type="email"`)}${only && !K.S.R.on ? '' : `<label class="cd-tg"><span><b>Tell me about new bookings</b></span><input type="checkbox" role="switch" name="news"${r.news ? ' checked' : ''}></label>`}`
   }<p class="cd-err" role="alert"></p><button class="cd-btn">Save</button></form>
   ${live ? `<form data-f="tryreach" class="cd-form"><h3>Send a test</h3><div class="cd-one"><label><span>${r.mail === 'off' ? 'Phone number' : r.text === 'off' ? 'Email' : 'Email or phone number'}</span><input name="to" value="${E(r.mail === 'off' ? '' : r.me)}" ${plain}></label><button class="cd-btn w">Send</button></div><p class="cd-err" role="alert"></p></form><p class="cd-h">${r.ok ? `Last sent ${K.short(r.ok)}, ${K.clock(r.ok)}.` : 'Nothing sent yet.'}</p>` : ''}`;
 };

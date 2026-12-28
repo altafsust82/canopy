@@ -7,6 +7,11 @@ export type Shade = 'light' | 'dark' | 'auto';
 export type Round = 'square' | 'soft' | 'round';
 export type Edge = 'thin' | 'bold';
 export type Room = 'tight' | 'airy';
+/** What the cards are made of, and how the top of a photo page is laid out. */
+export type Skin = 'matte' | 'glass' | 'paper' | 'wire';
+export type Top = 'split' | 'poster' | 'card' | 'rail';
+/** A picture: the point that always stays in sight ("40 25", in percent), and what is on it, for people who cannot see it. */
+export type Pic = { at?: string; d?: string };
 
 /** A link of the owner's own: the words on the button and where it goes. `until`: the last day it shows, 2027-01-31. */
 export type OwnLink = { t: string; u: string; until?: string };
@@ -34,7 +39,11 @@ export type BlockKind =
   | 'num'
   | 'high'
   | 'note'
-  | 'tip';
+  | 'tip'
+  | 'news'
+  | 'give'
+  | 'rate'
+  | 'kit';
 /** One row of a part: only words, under the short names that rules.ts lists. */
 export type Bit = Record<string, string>;
 /** `lock`: only people with the code can open it. */
@@ -85,6 +94,14 @@ export type Draft = {
   /** "Put my name on my pictures", and the copy with the name for each picture. */
   mark: boolean;
   marked: Record<string, string>;
+  skin: string;
+  top: string;
+  /** For each picture, under its address. */
+  pics: Record<string, Pic>;
+  /** Visitors can put prices together and send them as an order. */
+  order: boolean;
+  /** The owner says: everything shown here was made by people. */
+  hand: boolean;
 };
 
 /** The part of a draft that visitors may see. */
@@ -111,4 +128,9 @@ export type Shown = {
   room: Room | '';
   extra: Block[];
   bye: Bye;
+  skin: Skin | '';
+  top: Top | '';
+  pics: Record<string, Pic>;
+  order: boolean;
+  hand: boolean;
 };

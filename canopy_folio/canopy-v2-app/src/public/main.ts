@@ -13,3 +13,5 @@ import './review.ts';
 import './viewer.ts';
 import './part.ts';
 import './thanks.ts';
+import './news.ts';
+import './order.ts';

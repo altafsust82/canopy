@@ -112,6 +112,74 @@ export const lookLinks = async () => {
   if (e) patch(e, checkList());
 };
 
+/* ---- can an assistant recommend this page? ---- */
+
+/** What an assistant needs before it can name somebody, from what the page says. Nothing here asks an assistant. */
+const readiness = (): { good: string[]; bad: Check[] } => {
+  const good: string[] = [];
+  const bad: Check[] = [];
+  const p = S.page!;
+  const row = (ok: boolean, words: string, t: string, s: string, go: string) =>
+    ok ? good.push(words) : bad.push({ how: 'add', t, s, go, word: 'Fix' });
+  const n = S.on.length;
+  const asks = S.extra.find((b) => b.k === 'ask' && !b.lock)?.l.length || 0;
+  const proof =
+    S.badge.length > 0 || has('say') || has('rate') || has('seen') || has('num') || !!p.alive?.said?.length;
+  row(
+    S.list && !S.adult,
+    'can be found',
+    'You are not in the directory',
+    'Assistants search there',
+    'publish',
+  );
+  row(!!S.town.trim(), 'town', 'No town', 'Most people ask for somebody nearby', 'social');
+  row(
+    n >= 3,
+    'services',
+    n ? 'Only ' + n + (n === 1 ? ' service' : ' services') : 'No services',
+    'Three or more, in the words people use',
+    'offer',
+  );
+  row(
+    S.line.trim().length >= 40,
+    'about you',
+    S.line.trim() ? 'A short line about you' : 'No line about you',
+    'Say who it is for and what is different',
+    'about',
+  );
+  row(priced(), 'prices', 'No prices', '“From 40” is enough to be compared', 'part:price');
+  row(
+    asks >= 3,
+    'answers',
+    asks ? 'Few answers to questions' : 'No answers to questions',
+    'Three that people often ask you',
+    'part:ask',
+  );
+  row(
+    !!S.hours.trim() || !!p.cal?.on,
+    'when you are open',
+    'No hours',
+    'Or switch on your calendar',
+    p.cal ? 'cal' : 'about',
+  );
+  row(proof, 'proof', 'Nothing that proves it', 'A certificate, a review or a number', 'about');
+  row(way(), 'a way to reach you', 'No way to reach you', 'Then nobody can be sent to you', 'social');
+  return { good, bad };
+};
+export const readyCard = (): string => {
+  const { good, bad } = readiness();
+  const all = good.length + bad.length;
+  return `<section class="rdy"><h2>Can they recommend you?</h2><p>What your page tells an assistant. The more it says, the easier you are to name.</p><div class="rdm" role="img" aria-label="${good.length} of ${all} ready">${Array.from({ length: all }, (_, i) => `<i${i < good.length ? ' class="on"' : ''}></i>`).join('')}<b>${good.length} of ${all}</b></div><ul class="chk">${bad
+    .slice(0, 3)
+    .map(
+      (c) =>
+        `<li class="add"><i>${svg(I.plus, 18, 2.8)}</i><span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></span><button data-fx="${c.go}">${c.word}</button></li>`,
+    )
+    .join(
+      '',
+    )}${good.length ? `<li class="ok"><i>${svg(I.ok, 18, 3)}</i><span><b>${bad.length ? 'Ready' : 'Everything is ready'}</b><small>${esc(good.join(', ').replace(/^./, (c) => c.toUpperCase()))}</small></span></li>` : ''}</ul><p>${bad.length > 3 ? `${bad.length - 3} more after these. ` : ''}Canopy does not ask ChatGPT or others what they say about you, so this is no promise.</p></section>`;
+};
+
 /* ---- one next step at home ---- */
 
 const KEY = 'canopy-later';

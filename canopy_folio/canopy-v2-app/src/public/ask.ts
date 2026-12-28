@@ -2,6 +2,7 @@
 import { asks, dayWords, type Ask } from '../rules.ts';
 import { hit, post, type Refused } from './dom.ts';
 import { about, done, E, field, HIDDEN, NAME, prepared, REPLY, sheet, to, type Sheet } from './sheet.ts';
+import { forget, half, keepHalf } from './later.ts';
 import { camp, came } from './visits.ts';
 
 const today = () => {
@@ -54,15 +55,17 @@ const request = (a: HTMLElement, from?: Filled) => {
   const title = a.dataset.form!;
   const list = asks(a.dataset.q!);
   const files = 'files' in a.dataset;
+  const old = from ? null : half();
+  const had = old?.form === title && old.got.length === list.length ? old : null;
   const got: string[] = list.map((q, n) => {
-    const v = from?.got[n] || '';
+    const v = from?.got[n] || had?.got[n] || '';
     return q.k === 'pick' && !q.l.includes(v) ? '' : v;
   });
   const mine: { id: string; name: string }[] = [];
   const me = { name: from?.name || '', reply: from?.reply || '' };
   /* somebody checks what was filled in on one screen, and answers only what is still open */
   const open = () => list.findIndex((q, n) => q.need && !got[n]);
-  let i = from ? (open() < 0 ? list.length : open()) : 0;
+  let i = from ? (open() < 0 ? list.length : open()) : had ? Math.min(had.i, list.length) : 0;
   let sure = false;
   const s = sheet('<div class="aq"></div>', 'ask', () => removeEventListener('beforeunload', stay));
   const stay = (e: BeforeUnloadEvent) => {
@@ -108,6 +111,7 @@ const request = (a: HTMLElement, from?: Filled) => {
       me.name = val(s, 'name');
       me.reply = val(s, 'reply');
     }
+    if (!from) keepHalf(title, got, i);
   };
   const err = (t: string): void => {
     box.querySelector('.me')!.textContent = t;
@@ -158,6 +162,7 @@ const request = (a: HTMLElement, from?: Filled) => {
     err('');
     const q = list[i];
     if (q && !q.need) box.querySelector('.b')!.textContent = val(s, 'v').trim() ? 'Next' : 'Skip';
+    keep();
   });
   box.addEventListener('change', async (e) => {
     const u = hit(e) as HTMLInputElement;
@@ -210,6 +215,7 @@ const request = (a: HTMLElement, from?: Filled) => {
           made: from?.made,
         });
         sure = true;
+        forget();
         done(s, 'Sent', `${about().n} has your answers, and can reply to ${me.reply.trim()}.`, true);
       },
       /* a question the server did not accept: go back to it */

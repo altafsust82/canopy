@@ -35,6 +35,26 @@ export type Texter = { sid: string; token: string; num: string };
 /** The accounts of the product around this. */
 export type App = { mail?: Box; text?: Texter };
 export type Say = 'new' | 'yes' | 'moved' | 'off' | 'soon' | 'gift' | 'mine';
+/** A letter from the product around this. It leaves through the account the owner chose. */
+export type Own = {
+  to: string;
+  subject: string;
+  title: string;
+  hello?: string;
+  /** Paragraphs, with an empty line between them. */
+  words?: string;
+  rows?: [string, string][];
+  link?: string;
+  button?: string;
+  foot?: string[];
+  /** Words and address of the link that stops these letters. */
+  leave?: [string, string];
+  how?: 'auto' | 'answer' | 'news';
+  /** The same as a text message, for phone numbers. Nothing leaves without it. */
+  short?: string;
+};
+/** again: another try may work. */
+export type Sent = { ok: true } | { ok: false; why: string; again: boolean };
 type Row = { id: number; cal: string; say: Say; refs: string; at: number; tries: number };
 type Saved = { cal: string; data: string; locks: string; ok: number; err: string };
 type Locks = { pass?: string; token?: string };
@@ -190,6 +210,8 @@ export const reaching = (o: {
     button: string;
     foot: string[];
     short: string;
+    leave?: [string, string];
+    how?: 'auto' | 'answer' | 'news';
   };
   const day = (t: number) => new Date(t).toISOString().slice(0, 10);
   const when = (r: Rules, t: number, lang: string, short = false) => {
@@ -337,7 +359,14 @@ export const reaching = (o: {
     };
   };
   const html = (m: Made, colour: string) =>
-    `<!doctype html><html><body style="margin:0;background:#f6eeec;padding:24px 12px;font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#180b12"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;overflow:hidden"><tr><td style="background:${colour};color:#ffffff;padding:28px 28px 26px;font-size:26px;line-height:1.2;font-weight:700">${E(m.title)}</td></tr><tr><td style="padding:24px 28px 28px">${m.hello ? `<p style="margin:0 0 12px">${E(m.hello)}</p>` : ''}${m.lead ? `<p style="margin:0 0 16px">${E(m.lead)}</p>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${m.rows.map(([k, v]) => `<tr><td style="padding:10px 16px 10px 0;border-top:1px solid #f0e3e2;color:#6d5560;vertical-align:top;width:84px">${E(k)}</td><td style="padding:10px 0;border-top:1px solid #f0e3e2;font-weight:600">${E(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>${m.link ? `<p style="margin:22px 0 6px"><a href="${E(m.link)}" style="display:inline-block;background:${colour};color:#ffffff;text-decoration:none;font-weight:700;padding:14px 24px;border-radius:999px">${E(m.button)}</a></p>` : ''}${m.foot.map((x) => `<p style="margin:14px 0 0;color:#6d5560;font-size:14px">${E(x)}</p>`).join('')}</td></tr></table></td></tr></table></body></html>`;
+    `<!doctype html><html><body style="margin:0;background:#f6eeec;padding:24px 12px;font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#180b12"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;overflow:hidden"><tr><td style="background:${colour};color:#ffffff;padding:28px 28px 26px;font-size:26px;line-height:1.2;font-weight:700">${E(m.title)}</td></tr><tr><td style="padding:24px 28px 28px">${m.hello ? `<p style="margin:0 0 12px">${E(m.hello)}</p>` : ''}${
+      m.lead
+        ? m.lead
+            .split(/\n{2,}/)
+            .map((p) => `<p style="margin:0 0 16px">${E(p).replace(/\n/g, '<br>')}</p>`)
+            .join('')
+        : ''
+    }<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${m.rows.map(([k, v]) => `<tr><td style="padding:10px 16px 10px 0;border-top:1px solid #f0e3e2;color:#6d5560;vertical-align:top;width:84px">${E(k)}</td><td style="padding:10px 0;border-top:1px solid #f0e3e2;font-weight:600">${E(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>${m.link ? `<p style="margin:22px 0 6px"><a href="${E(m.link)}" style="display:inline-block;background:${colour};color:#ffffff;text-decoration:none;font-weight:700;padding:14px 24px;border-radius:999px">${E(m.button)}</a></p>` : ''}${m.foot.map((x) => `<p style="margin:14px 0 0;color:#6d5560;font-size:14px">${E(x)}</p>`).join('')}${m.leave ? `<p style="margin:14px 0 0;font-size:14px"><a href="${E(m.leave[1])}" style="color:#6d5560">${E(m.leave[0])}</a></p>` : ''}</td></tr></table></td></tr></table></body></html>`;
   const plain = (m: Made) =>
     [
       m.title,
@@ -349,6 +378,7 @@ export const reaching = (o: {
       '',
       ...(m.link ? [`${m.button}: ${m.link}`, ''] : []),
       ...m.foot,
+      ...(m.leave ? ['', m.leave.join(': ')] : []),
     ].join('\n');
 
   /* ---- sending ---- */
@@ -377,6 +407,8 @@ export const reaching = (o: {
         html: html(m, colour),
         name: w.name,
         back: m.to === r.me ? '' : r.me,
+        ...(m.how ? { how: m.how } : {}),
+        ...(m.leave ? { leave: m.leave[1] } : {}),
       });
       return true;
     }
@@ -607,6 +639,60 @@ export const reaching = (o: {
       when: when(R, ten, 'en', true),
     });
   };
-  return { shown, save, tell, tick, flush, test, put, on, sample };
+  /** What letters of the product around this can leave with. '' is not at all. */
+  const ways = (cal: string) => {
+    const x = row(cal),
+      r = of(x),
+      k = locks(x),
+      b = boxOf(r, k);
+    return {
+      mail: b ? (r.mail as 'app' | 'own') : ('' as const),
+      from: b?.from || '',
+      text: texterOf(r, k) ? (r.text as 'app' | 'own') : ('' as const),
+      me: r.me,
+    };
+  };
+  const send = async (c: { id: string; owner: string }, m: Own): Promise<Sent> => {
+    const x = row(c.id),
+      w = whoOf(c.owner);
+    if (!w) return { ok: false, why: 'There is no page to send from.', again: false };
+    try {
+      const left = await deliver(c.id, of(x), locks(x), w, {
+        ...{ to: m.to, subject: m.subject, title: m.title, hello: m.hello || '', lead: m.words || '' },
+        ...{ rows: m.rows || [], link: m.link || '', button: m.button || '', foot: m.foot || [] },
+        ...{ short: m.short || '' },
+        ...(m.leave ? { leave: m.leave } : {}),
+        ...(m.how ? { how: m.how } : {}),
+      });
+      if (!left) return { ok: false, why: 'Enough for today to this address.', again: false };
+      run("UPDATE cal_reach SET ok=?,err='' WHERE cal=?", Date.now(), c.id);
+      return { ok: true };
+    } catch (e) {
+      const why = e instanceof Oops ? e.message : 'It could not be sent.';
+      if (!(e instanceof Never)) run('UPDATE cal_reach SET err=? WHERE cal=?', why, c.id);
+      return { ok: false, why, again: !(e instanceof Never) };
+    }
+  };
+  /** What would leave for a new booking, without sending it. */
+  const would = (c: { id: string; owner: string; rules: string }, l: Booking[]) => {
+    const r = of(row(c.id)),
+      R = rules(c),
+      w = whoOf(c.owner)!,
+      mailed = l[0]!.reply.includes('@'),
+      words = ({ title, hello, lead, rows, foot, short }: Made) => ({
+        title,
+        hello,
+        lead,
+        rows,
+        foot,
+        short,
+      });
+    return {
+      by: mailed ? (r.mail !== 'off' ? 'mail' : '') : r.text !== 'off' ? 'text' : '',
+      client: words(visit(R, w, 'new', l, false)),
+      own: r.mail !== 'off' && r.news && r.me ? words(mine(R, r.me, l, 'new')) : null,
+    };
+  };
+  return { shown, save, tell, tick, flush, test, put, on, sample, ways, send, would };
 };
 export type Reaching = ReturnType<typeof reaching>;

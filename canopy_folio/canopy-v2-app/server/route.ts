@@ -7,6 +7,7 @@ import * as agent from './agent.ts';
 import * as concierge from './concierge.ts';
 import { id } from './auth.ts';
 import { pub, type Kept, type Public } from './clean.ts';
+import { badge, cv, idea, ideas, picks } from './club.ts';
 import { csv, zip } from './export.ts';
 import { label } from './label.ts';
 import { easy } from './easy.ts';
@@ -15,6 +16,8 @@ import * as site from './pages.ts';
 import { partFor } from './parts.ts';
 import { shortOf } from './shorts.ts';
 import * as R from './render.ts';
+import type { Sub } from './letters.ts';
+import { signed } from './locker.ts';
 import type { LiveRow, Message } from './store.ts';
 import { API } from './api.ts';
 import { need, quiet } from './talk.ts';
@@ -104,6 +107,26 @@ const lists = (page: string) =>
       ]),
   );
 
+const when1 = (t: number) => (t ? new Date(t).toISOString() : '');
+/** Who said yes to what, when and where: the proof some countries ask for. */
+const subs = (page: string) =>
+  csv(
+    [
+      ...['Email', 'Name', 'State', 'What they agreed to', 'Where'],
+      ...['Signed up', 'Asked', 'Said yes', 'Stopped'],
+    ],
+    s
+      .all<Sub>('SELECT * FROM subs WHERE page=? ORDER BY at', page)
+      .map((x) => [
+        ...[
+          x.reply,
+          x.name,
+          { wait: 'Not confirmed', yes: 'Yes', no: 'Stopped', bad: 'Address does not work' }[x.state],
+        ],
+        ...[x.words, x.via, when1(x.at), when1(x.asked), when1(x.yes), when1(x.no)],
+      ]),
+  );
+
 /* any website's assistant may ask, because this only reads what is public and never uses a sign-in */
 const FREE = {
   'access-control-allow-origin': '*',
@@ -172,7 +195,10 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   const u = new URL('http://x' + q.url);
   const p = u.pathname;
   const M = q.method || 'GET';
-  if (!['GET', 'HEAD'].includes(M) && !/^\/(mcp|[\w-]{3,40}\/(mcp|llms\.txt|canopy\.json))$/.test(p)) {
+  if (
+    !['GET', 'HEAD'].includes(M) &&
+    !/^\/(mcp|[\w-]{3,40}\/(mcp|llms\.txt|canopy\.json)|news\/(yes|no)\/[\w-]{16,40}\/[\w-]{27})$/.test(p)
+  ) {
     const o = q.headers.origin;
     if (
       !o ||
@@ -394,6 +420,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         ),
       ],
       ['waiting lists.csv', lists(g.id)],
+      ['news list and consent.csv', subs(g.id)],
       [
         'guest book and reviews.csv',
         csv(
@@ -469,6 +496,18 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       'cache-control': 'no-store',
     });
   }
+  if (p === '/api/news.csv') {
+    need(me);
+    const g = mine(me);
+    if (!g || !['GET', 'HEAD'].includes(M)) {
+      throw new No(400, 'There is no list yet.');
+    }
+    slow('ex' + me.id, 10, 60);
+    return send(q, r, 200, 'text/csv; charset=utf-8', subs(g.id), {
+      'content-disposition': 'attachment; filename="news-list.csv"',
+      'cache-control': 'no-store',
+    });
+  }
   if (p === '/api/numbers.csv') {
     need(me);
     const g = mine(me);
@@ -529,7 +568,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   if (p.startsWith('/api/')) {
     throw new No(404, 'Nothing here.');
   }
-  if (!['GET', 'HEAD'].includes(M)) {
+  if (!['GET', 'HEAD'].includes(M) && !(M === 'POST' && (p.startsWith('/news/') || p === '/ideas'))) {
     throw new No(405, 'Not allowed.');
   }
   const a = p.match(/^\/auth\/([a-z]+)(\/callback)?$/);
@@ -720,6 +759,52 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       },
     );
   }
+  /* a link from an email: yes to news, or no more of it. Programs that look at links first change nothing, because only the
+     button counts. Mail programs with their own "unsubscribe" button send the same. */
+  const nw = p.match(/^\/news\/(yes|no)\/([\w-]{16,40})\/([\w-]{27})$/);
+  if (nw) {
+    slow('nw' + ip(q), 60, 10);
+    const [, how, k, sig] = nw as unknown as [string, 'yes' | 'no', string, string];
+    const x =
+      signed('news ' + how, k, sig) &&
+      s.get('SELECT b.state,g.slug,g.live,g.draft FROM subs b JOIN pages g ON g.id=b.page WHERE b.id=?', k);
+    if (!x) {
+      return lost(q, r);
+    }
+    if (M === 'POST') {
+      await body(q, 2e3);
+      /* a yes counts only while they are asked. After a "no" they sign up again on the page. */
+      if (how === 'yes') {
+        s.run("UPDATE subs SET state='yes',yes=? WHERE id=? AND state='wait'", Date.now(), k);
+      } else {
+        s.run("UPDATE subs SET state='no',no=? WHERE id=? AND state<>'no'", Date.now(), k);
+      }
+      x.state = s.get('SELECT state FROM subs WHERE id=?', k)!.state;
+    }
+    const l: Public = JSON.parse(x.live || x.draft);
+    const name = E(l.name);
+    const face = l.photo ? `<img alt="" src="${E(l.photo)}">` : '';
+    const open = x.live ? `<p><a class="b" href="/${x.slug}">Open the page</a></p>` : '';
+    r.setHeader('x-robots-tag', 'noindex');
+    r.setHeader('referrer-policy', 'no-referrer');
+    return plain(
+      q,
+      r,
+      200,
+      'News from ' + l.name,
+      `<div class="nws2">${face}${
+        how === 'yes'
+          ? x.state === 'yes'
+            ? `<h1>You are in</h1><p>You get news from ${name} by email. Every one has a link to stop.</p>${open}`
+            : x.state === 'wait'
+              ? `<h1>News from ${name}</h1><p>One tap, and you get it by email. Every one has a link to stop.</p><form method="post"><button class="b">Yes, I want news</button></form>`
+              : `<h1>This link is not in use any more</h1><p>You can sign up again on the page.</p>${open}`
+          : x.state === 'no'
+            ? `<h1>No more news</h1><p>${name} cannot send you news any more. Answers to your own messages and bookings still reach you.</p>${open}`
+            : `<h1>No more news from ${name}?</h1><p>Your address then stays off the list for good, unless you sign up again.</p><form method="post"><button class="b">Stop the news</button></form>`
+      }</div>`,
+    );
+  }
   const rv = p.match(/^\/review\/([\w-]{16,40})$/);
   if (rv) {
     slow('rw' + ip(q), 60, 10);
@@ -881,6 +966,26 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       ? plain(q, r, 200, 'Is Canopy working?', statusPage(now))
       : json(q, r, 200, now, { 'access-control-allow-origin': '*' });
   }
+  if (p === '/ideas') {
+    if (M === 'POST') {
+      return go(r, await idea(q, ses.who(q)));
+    }
+    return plain(q, r, 200, 'What should come next?', ideas(ses.who(q), u.searchParams.has('sent')));
+  }
+  if (p === '/picks') {
+    return plain(q, r, 200, 'Picked this week', picks());
+  }
+  /* the code on a badge. Many people scan from one Wi-Fi, so the limit is wide. */
+  const eb = p.match(/^\/e\/([a-z0-9]{10})$/);
+  if (eb) {
+    slow('bd' + ip(q), 1500, 10);
+    const o = badge(eb[1]!, (u.searchParams.get('k') || '').slice(0, 40), ses.who(q));
+    if (!o) {
+      return lost(q, r);
+    }
+    r.setHeader('x-robots-tag', 'noindex, noai');
+    return 'to' in o ? go(r, o.to) : plain(q, r, 200, o.title, o.html);
+  }
   if (site.PAGES[p]) {
     const x = site.PAGES[p];
     return plain(q, r, 200, x.title, typeof x.html === 'function' ? x.html(Date.now()) : x.html);
@@ -910,7 +1015,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       r,
       200,
       'Find someone',
-      '<h1>Find someone</h1><form action="/directory"><input name="q" aria-label="Job, name or town" placeholder="Job or town" maxlength="80" value="' +
+      '<h1>Find someone</h1><p class="lead"><a href="/picks">Picked this week</a></p><form action="/directory"><input name="q" aria-label="Job, name or town" placeholder="Job or town" maxlength="80" value="' +
         E(w) +
         '"><button>Search</button></form>' +
         (x.length
@@ -931,7 +1036,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     if (p !== `/${slug}/book`) {
       return go(r, `/${slug}/book${u.search}`);
     }
-    if (!cal.about(x.user).on) {
+    const me = u.searchParams.has('try') ? ses.who(q)?.id : '';
+    /* the owner may practise a booking before anybody else can book */
+    if (!cal.about(x.user).on && me !== x.user) {
       return go(r, '/' + slug);
     }
     const l: Public = JSON.parse(x.live);
@@ -947,8 +1054,36 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       back: '/' + slug,
       book: `/${slug}/book`,
     };
-    const o = cal.page(of, Object.fromEntries(u.searchParams));
+    const o = cal.page(of, Object.fromEntries(u.searchParams), me);
     return send(q, r, o.status, o.type!, o.text!, { ...o.head, ...(o.frame ? FRAMED : {}) });
+  }
+  /* the page as a CV, for somebody who has to print or file it */
+  const vi = p.match(/^\/@?([\w-]{3,40})\/cv\/?$/);
+  if (vi) {
+    const x = bySlug(vi[1]);
+    const l: Public | null = x?.live ? JSON.parse(x.live) : null;
+    if (!l) {
+      return lost(q, r);
+    }
+    if (p !== `/${x!.slug}/cv`) {
+      return go(r, `/${x!.slug}/cv`);
+    }
+    if (l.shy && learns(q)) {
+      return send(
+        q,
+        r,
+        403,
+        TYPE['.txt'],
+        'The owner does not allow this page to be used for AI training.\n',
+        QUIET,
+      );
+    }
+    const o = cv(x!.slug!);
+    if (!o) {
+      return go(r, '/' + x!.slug);
+    }
+    r.setHeader('x-robots-tag', l.shy ? 'noindex, noai, noimageai' : 'noindex');
+    return plain(q, r, 200, o.title, o.html);
   }
   /* the page's own small picture */
   const ic = p.match(/^\/([\w-]{3,40})\/icon\.svg$/);

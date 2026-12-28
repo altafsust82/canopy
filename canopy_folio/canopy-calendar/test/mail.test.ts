@@ -60,6 +60,21 @@ test('a letter carries no line somebody slipped in', () => {
   assert.ok(l.split('\r\n').every((x) => x.length < 200));
 });
 
+test('news can be stopped from the mail program, and never says it is automatic', () => {
+  const head = (o: Partial<Letter>) =>
+    letter({ host: '', port: 465, user: '', pass: '', from: 'me@a.example' }, { ...m, ...o }).split(
+      '\r\n\r\n',
+    )[0]!;
+  assert.match(head({}), /^Auto-Submitted: auto-generated$/m);
+  assert.match(head({ how: 'answer' }), /^Auto-Submitted: auto-replied$/m);
+  const n = head({ how: 'news', leave: 'https://c.example/news/no/a/b' });
+  assert.ok(!n.includes('Auto-Submitted'));
+  assert.match(n, /^List-Unsubscribe: <https:\/\/c\.example\/news\/no\/a\/b>$/m);
+  assert.match(n, /^List-Unsubscribe-Post: List-Unsubscribe=One-Click$/m);
+  assert.ok(!head({ leave: 'http://localhost:1/x' }).includes('One-Click'));
+  assert.ok(!head({ leave: 'https://a.example/>\r\nBcc: x' }).includes('List-'));
+});
+
 test('signs in both ways and sends', async () => {
   for (const login of [false, true]) {
     const s = await serve({ login });

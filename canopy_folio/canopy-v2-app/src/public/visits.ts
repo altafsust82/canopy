@@ -90,7 +90,8 @@ if (me && !hush) {
       const u = a.getAttribute('href') || '';
       const d = a.dataset;
       let l =
-        'share' in d
+        d.tap ||
+        ('share' in d
           ? 'Share'
           : 'vcf' in d
             ? 'Save contact'
@@ -113,8 +114,10 @@ if (me && !hush) {
                             : 'post' in d
                               ? a.closest('.bx-tip')
                                 ? 'A tip'
-                                : 'A new post'
-                              : '';
+                                : a.closest('.bx-give')
+                                  ? 'A donation'
+                                  : 'A new post'
+                              : '');
       if (!l && /^https?:/.test(u)) {
         l =
           a.getAttribute('aria-label') ||

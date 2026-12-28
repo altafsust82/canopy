@@ -167,6 +167,8 @@ export type Options = {
   cash?(n: number): string;
   amount?(typed: string): number;
   changed?(d: Data): void;
+  /** Shows only the screen with the owner's mailbox and text account. */
+  only?: 'reach';
 };
 
 export const PLACE: Record<Place, string> = {

@@ -10,6 +10,7 @@ import { S, TABLES } from '../state.ts';
 import { api, took } from '../api.ts';
 import { draw } from '../draw.ts';
 import { esc } from '../dom.ts';
+import { picForm } from './pic.ts';
 import { rowOf, type Row } from '../nets.ts';
 
 export const waNo = (v: string) => {
@@ -33,7 +34,7 @@ export const tables = () => FOOD.test(S.job) || TABLES.includes(S.stat);
 type Field = [key: string, words: string, longest: number, example: string, big?: 1];
 
 export const FORMS: Record<
-  Exclude<FormKind, BlockKind>,
+  Exclude<FormKind, BlockKind | 'pic'>,
   { h: string; add?: string; list?: string; f: Field[]; max?: number }
 > = {
   info: {
@@ -86,6 +87,7 @@ export const formUI = () => {
   if (isKind(F.k)) {
     return rowForm(F.k);
   }
+  if (F.k === 'pic') return picForm();
   const c = FORMS[F.k];
   return `<h2 id="st" tabindex="-1">${F.k === 'info' ? esc(F.i) : F.i < 0 ? 'Add a ' + c.h.toLowerCase() : 'Change this ' + c.h.toLowerCase()}</h2>${
     F.k === 'badge'
@@ -115,4 +117,6 @@ export const mine3 = () =>
     .join('')}<div class="plus">${(['story', 'path', 'badge'] as const)
     .filter((k) => S[k].length < FORMS[k].max!)
     .map((k) => `<button data-fa="${k}">${svg(I.plus, 17, 2.6)}${FORMS[k].add}</button>`)
-    .join('')}</div>`;
+    .join(
+      '',
+    )}</div><label class="tg ms"><span><b>Made by people, not AI</b><small>A badge on your page, in your own words: nothing you show was made by AI. Switch it on only when that is true.</small></span><input type="checkbox" role="switch" data-c="hand"${S.hand ? ' checked' : ''}></label>`;

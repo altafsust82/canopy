@@ -1,19 +1,10 @@
-/* Places where people keep their work: code at GitHub and research at ORCID. Both answer anybody, without a key.
-   The same reading feeds the "latest" part of a page, so what shows there keeps itself up to date. */
+/* Places where people keep their work: code at GitHub and research at ORCID, and through folio.ts music and design.
+   They answer anybody, without a key. The same reading feeds the "latest" part of a page, so what shows there keeps itself
+   up to date. */
 import { get, Oops, read, text as tidy, type Found } from './import.ts';
-import type { Post } from '../src/types.ts';
+import { newest, studio } from './folio.ts';
 import type { Help } from './render.ts';
-
-export type Raw = Post & { pic: string };
-/* tests ask a small server of their own instead */
-const host = (h: string): string => {
-  const t = process.env.CANOPY_URL ? '' : process.env.CANOPY_IMPORT_TEST;
-  return t ? `http://${t}/${h}` : 'https://' + h;
-};
-const inTest = (u: URL): string =>
-  u.host === process.env.CANOPY_IMPORT_TEST && !process.env.CANOPY_URL
-    ? u.pathname.slice(1)
-    : u.hostname.replace(/^www\./, '') + u.pathname;
+import { host, inTest, type Raw } from './where.ts';
 
 /* parts of GitHub that are not somebody's name */
 const TAKEN =
@@ -313,7 +304,7 @@ const recordOf = async (id: string): Promise<Record1> => {
   }
 };
 
-/** A page at GitHub or ORCID: who it is, and a list that keeps itself up to date. null: it is some other page. */
+/** A page at GitHub, ORCID, Apple Music, Dribbble or Bandcamp: who it is, and a list that keeps itself up to date. null: it is some other page. */
 export const known = async (u: string, h: Help): Promise<Found | null> => {
   const who = coder(u);
   if (who) {
@@ -365,14 +356,14 @@ export const known = async (u: string, h: Help): Promise<Found | null> => {
       ...(posts.length ? { feeds: [{ u: at, t: 'Published work', posts }] } : {}),
     };
   }
-  return null;
+  return studio(u, h);
 };
 /** The same list later on: pinned projects with their stars, or the newest published work. */
 export const later = async (u: string): Promise<Raw[] | null> => {
   const who = coder(u);
   if (who) return (await told(pins(await pageOf(who)))).map(repoPost);
   const id = scholar(u);
-  return id ? works(await recordOf(id), id) : null;
+  return id ? works(await recordOf(id), id) : newest(u);
 };
 
 /** Several pages of one person as one. The first that says something wins, and every item knows where it came from. */
@@ -420,10 +411,11 @@ export const together = (
         (to as unknown[]).push(x);
       }
     }
-    for (const x of r.pics || []) {
+    for (const [j, x] of (r.pics || []).entries()) {
       o.pics ||= [];
       if (o.pics.length < 6) {
         from['i:' + o.pics.length] = i;
+        (o.names ||= [])[o.pics.length] = r.names?.[j] || '';
         o.pics.push(x);
       }
     }

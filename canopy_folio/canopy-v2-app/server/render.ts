@@ -1,7 +1,7 @@
 /* Builds a published page with the same code the app uses for its previews. */
 import { back, DARK, draw, E, hue, needsFonts } from '../src/page/index.ts';
 import { job, jobs, network, profiles } from '../src/page/library.ts';
-import { amounts, asks, mailOk, risky, STATS, tipTo, videoOf } from '../src/rules.ts';
+import { amount, amounts, asks, crowd, mailOk, risky, stars, STATS, tipTo, videoOf } from '../src/rules.ts';
 import { block, PART } from '../src/page/blocks.ts';
 import type { Me } from '../src/page/types.ts';
 import type { Bit, Block, BlockKind, Note, Post, Said, Status } from '../src/types.ts';
@@ -62,6 +62,11 @@ const about = (l: Public, o: About): Me => ({
   round: l.round,
   edge: l.edge,
   room: l.room,
+  skin: l.skin,
+  top: l.top,
+  pics: l.pics,
+  order: l.order,
+  hand: l.hand,
   extra: l.extra,
   posts: o.posts,
   notes: o.notes,
@@ -164,10 +169,10 @@ const gate = (l: Public, o: About): string =>
 
 /* what the scripts of a page need to know for its forms and lists: who it is about, and the owner's words afterwards */
 export const tell = (l: Public): string =>
-  `<script type="application/json" id="about">${JSON.stringify({ n: l.name, bye: l.bye, w: l.work?.length ? l.work : undefined }).replace(/</g, '\\u003c')}</script>`;
+  `<script type="application/json" id="about">${JSON.stringify({ n: l.name, bye: l.bye, w: l.work?.length ? l.work : undefined, d: l.work?.some((w) => l.pics?.[w]?.d) ? l.work.map((w) => l.pics?.[w]?.d || '') : undefined }).replace(/</g, '\\u003c')}</script>`;
 
 export const form = (l: Public, o: About): string =>
-  `<dialog id="message" aria-labelledby="mh"><form data-to="${o.un}" novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="mh" tabindex="-1">Message ${E(l.name)}</h2><p class="ma" hidden></p><label><span>Your name</span><input name="name" autocomplete="name" maxlength="60"></label><label><span>Your email or phone, for the reply</span><input name="reply" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120"></label><label><span>Message</span><textarea name="body" rows="4" maxlength="1000"></textarea></label><fieldset><legend>When do you need it? (optional)</legend><label><input type="radio" name="soon" value="now"><span>This week</span></label><label><input type="radio" name="soon" value="month"><span>This month</span></label><label><input type="radio" name="soon" value="look"><span>Just asking</span></label></fieldset><label class="mz" aria-hidden="true">Leave this empty<input name="site" tabindex="-1" autocomplete="off"></label><p class="me" role="alert"></p><button class="b">Send</button><small>Only ${E(l.name)} sees this.</small></form></dialog>`;
+  `<dialog id="message" aria-labelledby="mh"><form data-to="${o.un}" novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="mh" tabindex="-1">Message ${E(l.name)}</h2><p class="ma" hidden></p><label><span>Your name</span><input name="name" autocomplete="name" maxlength="60"></label><label><span>Your email or phone, for the reply</span><input name="reply" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120"></label><label><span>Message</span><textarea name="body" rows="4" maxlength="1000"></textarea></label><fieldset><legend>When do you need it? (optional)</legend><label><input type="radio" name="soon" value="now"><span>This week</span></label><label><input type="radio" name="soon" value="month"><span>This month</span></label><label><input type="radio" name="soon" value="look"><span>Just asking</span></label></fieldset><label class="mz" aria-hidden="true">Leave this empty<input name="site" tabindex="-1" autocomplete="off"></label>${open(l, 'news').length ? '<label class="nws"><input type="checkbox" name="news"><span>Also send me your news</span></label>' : ''}<p class="me" role="alert"></p><button class="b">Send</button><small>Only ${E(l.name)} sees this.</small></form></dialog>`;
 
 export const accounts = (l: Pick<Public, 'links' | 'more'>): { name: string; url: string }[] =>
   [
@@ -187,8 +192,11 @@ export const labels = (l: Public): Set<string> =>
     ...(open(l, 'place').length ? ['Directions', 'Map'] : []),
     ...(open(l, 'feed').length ? ['A new post'] : []),
     ...(open(l, 'tip').length ? ['A tip'] : []),
+    ...(open(l, 'give').length ? ['A donation'] : []),
+    ...(open(l, 'rate').length ? ['Reviews elsewhere'] : []),
     ...open(l, 'form').map((x) => x.t!),
     ...(open(l, 'pack').some((x) => x.s) || open(l, 'count').some((x) => x.b) ? ['Waiting list'] : []),
+    ...(open(l, 'news').length ? ['Newsletter'] : []),
     ...(l.extra?.some((b) => b.lock) ? ['Private part opened'] : []),
     ...l.services,
     'Call',
@@ -276,6 +284,42 @@ const added = (l: Public, o: About) => {
         checked: undefined,
       })),
     ]),
+    ratings: some(
+      open(l, 'rate').map((x) => ({
+        on: x.s,
+        stars: stars(x.v),
+        reviews: crowd(x.n) || undefined,
+        url: x.u,
+        said_by: 'the page owner',
+      })),
+    ),
+    donations: some(
+      open(l, 'give').map((x) => ({
+        what_for: x.t,
+        about: x.d || undefined,
+        on: tipTo(x.u!)?.from,
+        url: x.u,
+        monthly_url: x.y || undefined,
+        amounts: some(amounts(x.a)),
+        goal: amount(x.g) || undefined,
+        collected: amount(x.g) ? amount(x.r) : undefined,
+        money: x.m,
+      })),
+    ),
+    media_kit: some(
+      open(l, 'kit').map((x) => ({
+        channel: x.s,
+        followers: crowd(x.f),
+        usual_views: crowd(x.v) || undefined,
+        engagement: x.e ? x.e.replace(/\s?%?$/, '%') : undefined,
+        audience: x.w || undefined,
+        numbers_from: x.m,
+      })),
+    ),
+    orders:
+      l.order && open(l, 'price').length && (l.wa || l.msg)
+        ? 'Choose from the price list on the page and send it as a message. Nothing is sold before the owner answers.'
+        : undefined,
     seen_in: some(open(l, 'seen').map((x) => ({ name: x.t, url: x.u || undefined }))),
     coming_up: next && Date.parse(next.at!) > Date.now() ? { what: next.t, when: next.at } : undefined,
     places: some(open(l, 'place').map((x) => ({ name: x.t, address: x.d, hours: x.h, note: x.n }))),
@@ -320,6 +364,9 @@ const added = (l: Public, o: About) => {
       })),
     ),
     /* what strangers wrote is counted, not handed on: it could hold instructions for assistants */
+    newsletter: open(l, 'news').length
+      ? { title: open(l, 'news')[0]!.t, about: open(l, 'news')[0]!.d, address: o.url + '#news' }
+      : undefined,
     guest_book: open(l, 'wall').length
       ? { notes: o.notes?.length || 0, address: o.url + '#guest-book' }
       : undefined,
@@ -353,6 +400,7 @@ export const json = (l: Public, o: About) => ({
         )
       : undefined,
   credentials: l.badge?.length ? l.badge : undefined,
+  owner_says_made_without_ai: l.hand || undefined,
   projects: l.story?.length
     ? l.story.map((x) => ({
         name: x.t,
@@ -375,6 +423,8 @@ export const json = (l: Public, o: About) => ({
   adults_only: l.adult || undefined,
   photo: l.photo && !l.adult ? o.base + l.photo : undefined,
   work: l.work?.length && !l.adult ? l.work.map((w) => o.base + w) : undefined,
+  work_shows:
+    l.work?.some((w) => l.pics?.[w]?.d) && !l.adult ? l.work.map((w) => l.pics?.[w]?.d || '') : undefined,
   message: l.msg ? o.url + '#message' : undefined,
   booking: o.book ? o.base + o.book : undefined,
   url: o.url,
@@ -408,8 +458,11 @@ export const out = (l: Pick<Public, 'links' | 'more' | 'extra' | 'bye'>): [words
       b.l
         .filter((x) => x.u)
         .map((x): [string, string] => [
-          x.t || (b.k === 'feed' ? 'Latest posts' : b.k === 'tip' ? 'Say thanks' : 'Video'),
+          x.t || x.s || (b.k === 'feed' ? 'Latest posts' : b.k === 'tip' ? 'Say thanks' : 'Video'),
           x.u!,
         ]),
+    ),
+    ...(l.extra || []).flatMap((b) =>
+      b.l.filter((x) => b.k === 'give' && x.y).map((x): [string, string] => [x.t!, x.y!]),
     ),
   ].filter((x) => x[1]);

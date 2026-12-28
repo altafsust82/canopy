@@ -93,8 +93,8 @@ test('met at an event, and what each service brought in', async () => {
   }
   const st = (await me('GET', '/api/stats?days=7')).o;
   assert.deepEqual(st.earned, [
-    { t: 'Cut', sum: 100 },
-    { t: 'Shave', sum: 15.5 },
+    { t: 'Cut', sum: 100, n: 2, cost: 0 },
+    { t: 'Shave', sum: 15.5, n: 1, cost: 0 },
   ]);
   assert.equal(st.lines.touch.length, 7);
   assert.equal(st.lines.touch.at(-1), 3);

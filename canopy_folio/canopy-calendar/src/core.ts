@@ -122,11 +122,13 @@ export const core = (o: Options) => {
   const R = reaching({ S, V, app, rules, whoOf, mail, call, site });
 
   /** Whose calendar may this visitor see? Only one that is switched on. */
-  const open = (who: unknown): { w: Owner; c: CalendarRow; r: Rules } => {
+  /** The calendar somebody books in. Its owner may look before it is open. */
+  const open = (who: unknown, me = ''): { w: Owner; c: CalendarRow; r: Rules } => {
     const w = typeof who === 'string' ? find(who) : null,
       c = w?.owner ? mine(w.owner) : undefined,
       r = c && rules(c);
-    if (!w || !c || !r?.on) throw new No(404, 'This calendar is not open for bookings.');
+    if (!w || !c || !r || (!r.on && (!me || w.owner !== me)))
+      throw new No(404, 'This calendar is not open for bookings.');
     return { w, c, r };
   };
 

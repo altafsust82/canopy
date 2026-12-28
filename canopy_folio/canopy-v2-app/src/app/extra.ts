@@ -5,6 +5,7 @@ import { PART } from '../page/blocks.ts';
 import { esc } from './dom.ts';
 import { I, since, svg } from './icons.ts';
 import { rowOf, type Row } from './nets.ts';
+import { phoneOk } from './page.ts';
 import { S } from './state.ts';
 import { askList } from './asks.ts';
 import { readyFor } from '../forms.ts';
@@ -147,7 +148,7 @@ export const EXTRA: Record<BlockKind, Extra> = {
     name: 'Latest posts',
     one: 'channel',
     icon: 'M6 18.500h.01M5.500 12a6.500 6.500 0 0 1 6.500 6.500M5.500 6A12.500 12.500 0 0 1 18 18.500',
-    hint: 'Your newest videos, episodes or articles, by themselves. Works with YouTube, podcasts, blogs, Bluesky, Mastodon, GitHub and ORCID.',
+    hint: 'Your newest videos, episodes or articles, by themselves. Works with YouTube, podcasts, blogs, Bluesky, Mastodon, GitHub, ORCID, Apple Music and Dribbble.',
     f: [
       ['u', 'Address of your channel, blog or podcast', at('feed', 'u'), 'youtube.com/@you', 'url'],
       ['t', 'Name people see (optional)', at('feed', 't'), 'My videos'],
@@ -203,12 +204,64 @@ export const EXTRA: Record<BlockKind, Extra> = {
       ['t', 'Title (optional)', at('tip', 't'), 'Buy me a coffee'],
     ],
   },
+  news: {
+    name: 'Newsletter',
+    one: 'sign-up',
+    icon: 'M4 6.500h16v11H4zM4.500 7l7.500 6 7.500-6',
+    hint: 'Visitors leave their email, and you write to all of them from Messages.',
+    f: [
+      ['t', 'Title', at('news', 't'), 'News from the studio'],
+      ['d', 'What do they get? (optional)', at('news', 'd'), 'New work and free days, about once a month', 1],
+    ],
+  },
+  give: {
+    name: 'Donations',
+    one: 'cause',
+    icon: 'M12 12.500C8 10 6.500 8 6.500 6.300A2.800 2.800 0 0 1 12 5a2.800 2.800 0 0 1 5.500 1.300c0 1.700-1.500 3.700-5.500 6.200zM3.500 15.500h3.500l3.500 1.500h4a1.500 1.500 0 0 1 0 3h-3M7 20.500l5 .5 8-4.500',
+    hint: 'For a charity or a project: a goal, how far you are, and what a gift does. The money goes straight to your own account.',
+    f: [
+      ['t', 'What is it for?', at('give', 't'), 'A new roof for the shelter'],
+      ['d', 'A few words (optional)', at('give', 'd'), 'Thirty dogs sleep here every night.', 1],
+      ['u', 'Your donation link', at('give', 'u'), 'paypal.me/yourcharity', 'url'],
+      ['a', 'Amounts to offer (optional)', at('give', 'a'), '10, 25, 50'],
+      ['y', 'Link for a monthly gift (optional)', at('give', 'y'), 'donate.stripe.com/…', 'url'],
+      ['g', 'Goal (optional)', at('give', 'g'), '10,000'],
+      ['r', 'Collected so far', at('give', 'r'), '3,200'],
+      ['i', 'What does a gift do? One on each line', at('give', 'i'), '10 feeds one dog for a week', 1],
+    ],
+  },
+  rate: {
+    name: 'Ratings elsewhere',
+    one: 'rating',
+    icon: 'M12 3.800l2.500 5.200 5.700.8-4.100 4 1 5.600-5.100-2.700-5.100 2.700 1-5.600-4.100-4 5.700-.8z',
+    hint: 'Your stars on Google, Yelp, Trustpilot or Etsy. Each one links there, so people can check it.',
+    f: [
+      ['s', 'Where?', at('rate', 's'), 'Google'],
+      ['v', 'Stars there now', at('rate', 'v'), '4.8'],
+      ['n', 'How many reviews? (optional)', at('rate', 'n'), '132'],
+      ['u', 'Link to your reviews', at('rate', 'u'), 'g.page/your-business', 'url'],
+    ],
+  },
+  kit: {
+    name: 'Media kit',
+    one: 'channel',
+    icon: 'M4.500 19.500v-6M9.500 19.500v-10M14.500 19.500v-7M19.500 19.500V5',
+    hint: 'For brands: who follows you, and how many. Copy the numbers from each app. The page says from which month they are.',
+    f: [
+      ['s', 'Which channel?', at('kit', 's'), 'Instagram'],
+      ['f', 'Followers', at('kit', 'f'), '12.5k'],
+      ['v', 'Usual views of a post (optional)', at('kit', 'v'), '4,000'],
+      ['e', 'Engagement in percent (optional)', at('kit', 'e'), '4.2'],
+      ['w', 'Who are they? (optional)', at('kit', 'w'), 'Mostly women, 25 to 34, in Canada'],
+    ],
+  },
 };
 /** The shelf, by what somebody wants to do. The ones most people want come first. */
 const SHELF: [string, BlockKind[]][] = [
   ['Get work', ['form', 'price', 'pack', 'ask', 'place', 'count']],
-  ['Show what you do', ['video', 'feed', 'high', 'num', 'file', 'note']],
-  ['Let others speak', ['say', 'wall', 'seen', 'tip']],
+  ['Show what you do', ['video', 'feed', 'high', 'num', 'file', 'note', 'kit']],
+  ['Be trusted', ['say', 'rate', 'seen']],
+  ['Stay in touch', ['news', 'wall', 'tip', 'give']],
 ];
 
 export const isKind = (k: string): k is BlockKind => Object.hasOwn(EXTRA, k);
@@ -263,6 +316,10 @@ const words = (k: BlockKind, x: Bit): Row => {
     num: [x.v, x.t],
     high: [x.t, x.d],
     note: [x.t || (x.c ? 'Code' : 'Text'), x.d],
+    news: [x.t, x.d],
+    give: [x.t, [Rules.tipTo(x.u || '')?.from, x.g ? 'goal ' + x.g : ''].filter(Boolean).join(', ')],
+    rate: [x.s, [x.v && x.v + ' stars', x.n && x.n + ' reviews'].filter(Boolean).join(', ')],
+    kit: [x.s, [x.f && x.f + ' followers', x.v && x.v + ' views'].filter(Boolean).join(', ')],
     tip: [
       x.t || Rules.tipTo(x.u || '')?.from,
       [Rules.tipTo(x.u || '')?.from, x.a].filter(Boolean).join(', '),
@@ -307,6 +364,10 @@ const more1 = (k: BlockKind): string => {
     const w = S.page?.wait || 0;
     return `<button class="adx sol" data-a="notes">${svg(I.chat, 20, 2)}${w ? `Read what is waiting (${w})` : 'Read all notes'}</button><label class="nf hr"><span>Words that are never allowed (optional)</span><input data-f="ban" maxlength="600" value="${esc(S.ban)}" placeholder="With commas between them"></label>`;
   }
+  if (k === 'price')
+    return `<label class="tg ms"><span><b>People can order from it</b><small>They tap what they want and send it to you ${S.wa && phoneOk() ? 'on WhatsApp' : 'as a message'}. Nothing is sold before you answer.</small></span><input type="checkbox" role="switch" data-c="order"${S.order ? ' checked' : ''}></label>`;
+  if (k === 'news')
+    return `<button class="adx sol" data-a="news">${svg(I.two, 20, 2)}See who signed up</button>`;
   if ((k === 'pack' || k === 'count') && blockOf(k)!.l.some((x) => x.s || (k === 'count' && x.b)))
     return `<button class="adx sol" data-a="lists">${svg(I.two, 20, 2)}See who is on the list</button>`;
   return '';
@@ -332,7 +393,7 @@ const one = (k: BlockKind): string => {
     k === 'price' && n < 40
       ? `<details class="pss"><summary>${svg(I.paste, 22, 1.9)}<b>Paste a whole list</b></summary><p class="hint">One on each line, with the price at the end. A line on its own becomes a group.</p><textarea id="pp" rows="6" maxlength="8000" aria-label="Your price list" placeholder="CUTS&#10;Dry cut 30&#10;Cut and finish 45"></textarea><p class="err" id="ppx" role="alert"></p><button class="btn w" data-a="pastep">Sort them for me</button></details>`
       : ''
-  }${n ? more1(k) : ''}${
+  }${k === 'say' && n < 8 ? PASTE() : ''}${n ? more1(k) : ''}${
     n
       ? `<label class="tg ms"><span><b>Only for people with a code</b><small>Others see that it is there, and nothing in it.</small></span><input type="checkbox" role="switch" data-lk="${k}"${b!.lock ? ' checked' : ''}></label>${
           b!.lock
@@ -369,6 +430,10 @@ const QUESTIONS = [
 ];
 
 /** The small form for one row. */
+/** Reviews that somebody already has on another site. */
+const PASTE = (): string =>
+  `<details class="pss"><summary>${svg(I.paste, 22, 1.9)}<b>Paste reviews from another place</b></summary><p class="hint">Copy them from Google, Etsy or Facebook, with an empty line between two reviews.</p><textarea id="rp" rows="6" maxlength="8000" aria-label="Your reviews" placeholder="Ann Lee&#10;★★★★★&#10;The best cut I ever had."></textarea><label class="nf hr"><span>Where are they from?</span><input id="rps" maxlength="30" placeholder="Google"></label><p class="err" id="rpx" role="alert"></p><button class="btn w" data-a="pasterev">Sort them for me</button></details>`;
+
 export const rowForm = (k: BlockKind): string => {
   const F = S.form!;
   const v = F.v;
@@ -420,7 +485,7 @@ export const rowForm = (k: BlockKind): string => {
           .map((q) => `<button data-qs="${esc(q)}">${svg(I.plus, 18, 2.6)}<span>${esc(q)}</span></button>`)
           .join('')}</div>`
       : ''
-  }${(k === 'file' && !S.user ? e.f.slice(0, 1) : k === 'high' && !S.work.length ? e.f.slice(0, 1) : e.f).map(box).join('')}<p class="err" id="fx1" role="alert"></p>${(F.i as number) >= 0 ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
+  }${k === 'say' && (F.i as number) < 0 && !blockOf('say') && !v.d ? PASTE() : ''}${(k === 'file' && !S.user ? e.f.slice(0, 1) : k === 'high' && !S.work.length ? e.f.slice(0, 1) : e.f).map(box).join('')}<p class="err" id="fx1" role="alert"></p>${(F.i as number) >= 0 ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
 };
 
 /** What is still missing, in plain words, and the field it is about. */
@@ -442,6 +507,14 @@ export const lacking = (k: BlockKind, v: Bit): [string, string] | null => {
     high: { w: 'Choose a picture.', t: 'Give it a short name.' },
     note: { d: 'Write the text.' },
     tip: { u: 'Paste your payment link.' },
+    news: { t: 'Give it a title.' },
+    give: { t: 'Say what it is for.', u: 'Paste your donation link.' },
+    rate: {
+      s: 'Say where the stars are from.',
+      v: 'Write the stars, such as 4.8.',
+      u: 'Paste the link, so people can check it.',
+    },
+    kit: { s: 'Say which channel it is.', f: 'Write how many people follow you there.' },
   };
   for (const f of Rules.BLOCKS[k].need) {
     if (!v[f]) return [f, no[k]?.[f] || 'Something is missing.'];
@@ -456,6 +529,25 @@ export const lacking = (k: BlockKind, v: Bit): [string, string] | null => {
       'u',
       'Use your own link from PayPal, Cash App, Venmo, Monzo, Revolut, Ko-fi, Buy Me a Coffee, Stripe, Patreon, Liberapay, Wise or GitHub Sponsors.',
     ];
+  if (k === 'give') {
+    const list =
+      'Use a link from PayPal, Stripe, GoFundMe, JustGiving, Donorbox, Givebutter, CanadaHelps, Every.org, betterplace.org, Open Collective or Patreon.';
+    if (!Rules.tipTo(v.u!)) return ['u', list];
+    if (v.y && !Rules.tipTo(v.y)) return ['y', list];
+    if (v.g && !Rules.amount(v.g)) return ['g', 'Write the goal as a number.'];
+    if (v.r && !v.g) return ['g', 'Write the goal too, so people see how far you are.'];
+  }
+  if (k === 'rate') {
+    if (!Rules.stars(v.v)) return ['v', 'Stars go from 1 to 5, such as 4.8.'];
+    if (v.n && !Rules.crowd(v.n)) return ['n', 'Write how many as a number.'];
+    const bad = Rules.risky(v.u!);
+    if (bad) return ['u', bad];
+  }
+  if (k === 'kit') {
+    if (!Rules.crowd(v.f)) return ['f', 'Write a number, such as 12.5k or 12,500.'];
+    if (v.v && !Rules.crowd(v.v)) return ['v', 'Write a number, such as 4,000.'];
+    if (v.e && !/^\d{1,2}([.,]\d{1,2})?\s?%?$/.test(v.e)) return ['e', 'Write it in percent, such as 4.2.'];
+  }
   if (k === 'num' && !/\d/.test(v.v!)) return ['v', 'There is no number in this yet.'];
   if (k === 'form' && (blockOf('form')?.l || []).some((x, i) => x.t === v.t && i !== S.form?.i))
     return ['t', 'You already have a form with this title.'];

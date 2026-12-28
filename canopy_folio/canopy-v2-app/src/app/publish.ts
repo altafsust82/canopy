@@ -24,8 +24,10 @@ export const publish = async () => {
     b.textContent = 'Publishing…';
   }
   let perk = '';
+  let seat = '';
   try {
     perk = localStorage.getItem('canopy-perk') || '';
+    seat = localStorage.getItem('canopy-seat') || '';
   } catch {}
   try {
     await push();
@@ -42,12 +44,16 @@ export const publish = async () => {
           rev: S.page!.rev,
           card,
           ...(perk ? { perk } : {}),
+          ...(seat ? { seat } : {}),
           ...(S.handle && !S.page!.slug ? { handle: S.handle } : {}),
         }),
       );
       S.handle = '';
       if (perk) {
         localStorage.removeItem('canopy-perk');
+      }
+      if (seat) {
+        localStorage.removeItem('canopy-seat');
       }
     } catch (err) {
       const e = err as Trouble;

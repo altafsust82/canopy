@@ -7,12 +7,15 @@ import type {
   Draft,
   Edge,
   Font,
+  Pic,
   Room,
   Round,
   Shade,
   Shown,
+  Skin,
   Status,
   Tone,
+  Top,
 } from './types.ts';
 
 /** Countries we know, with their phone code. */
@@ -42,6 +45,13 @@ export const SHADES: readonly Shade[] = ['light', 'dark', 'auto'];
 export const ROUND: readonly Round[] = ['square', 'soft', 'round'];
 export const EDGE: readonly Edge[] = ['thin', 'bold'];
 export const ROOM: readonly Room[] = ['tight', 'airy'];
+export const SKINS: readonly Skin[] = ['matte', 'glass', 'paper', 'wire'];
+export const TOPS: readonly Top[] = ['split', 'poster', 'card', 'rail'];
+/** The point of a picture that stays in sight, or nothing when it is not two numbers from 0 to 100. */
+export const spot = (v: unknown): string => {
+  const m = typeof v === 'string' && /^(\d{1,3}) (\d{1,3})$/.exec(v);
+  return m && +m[1]! <= 100 && +m[2]! <= 100 ? `${+m[1]!} ${+m[2]!}` : '';
+};
 
 /* ---- phone and email ---- */
 
@@ -145,6 +155,15 @@ export const BLOCKS: Readonly<
   high: { max: 8, f: { t: 24, w: 40, d: 200 }, need: ['t', 'w'] },
   note: { max: 4, f: { t: 80, d: 2400, c: 1 }, need: ['d'], tall: ['d'] },
   tip: { max: 3, f: { u: 300, t: 60, a: 40, m: 3 }, need: ['u'] },
+  news: { max: 1, f: { t: 60, d: 140 }, need: ['t'] },
+  give: {
+    max: 2,
+    f: { t: 60, d: 240, u: 300, y: 300, a: 40, g: 12, r: 12, i: 300, m: 3 },
+    need: ['t', 'u'],
+    tall: ['i'],
+  },
+  rate: { max: 4, f: { s: 30, v: 4, n: 9, u: 300 }, need: ['s', 'v', 'u'] },
+  kit: { max: 6, f: { s: 24, f: 10, v: 10, e: 6, w: 120, m: 7 }, need: ['s', 'f'] },
 };
 export const KINDS = Object.keys(BLOCKS) as BlockKind[];
 export const FILE = /^\/f\/[0-9a-f]{32}\.(pdf|mp3|m4a)$/;
@@ -227,8 +246,24 @@ export const rows = (b: Block): Bit[] => {
         .filter((x) => b.k !== 'video' || videoOf(x.u!))
         .filter((x) => b.k !== 'count' || Date.parse(x.at!))
         .filter((x) => b.k !== 'form' || asks(x.q!).length)
+        .filter((x) => b.k !== 'rate' || stars(x.v))
+        .filter((x) => b.k !== 'give' || tipTo(x.u!))
         .slice(0, s.max)
     : [];
+};
+
+/** "4,8" and "4.8 / 5" are 4.8. Nothing when it is not between 1 and 5. */
+export const stars = (v?: string): number => {
+  const n = Math.round(parseFloat((v || '').replace(',', '.')) * 10) / 10;
+  return n >= 1 && n <= 5 ? n : 0;
+};
+/** How many people: "12.5k", "1.2M", "12,500" and "12 500" all work. */
+export const crowd = (v?: string): number => {
+  const m = /^([\d.,\s]+)\s*([km]?)\+?$/i.exec((v || '').trim());
+  if (!m) return 0;
+  const by = { k: 1e3, m: 1e6 }[m[2]!.toLowerCase()] || 1;
+  const n = by > 1 ? parseFloat(m[1]!.replace(',', '.')) : Number(m[1]!.replace(/[.,\s]/g, ''));
+  return n > 0 && n * by < 1e10 ? Math.round(n * by) : 0;
 };
 
 /* ---- questions in a request form ---- */
@@ -341,6 +376,15 @@ const TIPS: Record<string, [name: string, address?: (path: string, n: number, co
   'liberapay.com': ['Liberapay'],
   'github.com': ['GitHub Sponsors'],
   'wise.com': ['Wise'],
+  'gofundme.com': ['GoFundMe'],
+  'justgiving.com': ['JustGiving'],
+  'donorbox.org': ['Donorbox'],
+  'givebutter.com': ['Givebutter'],
+  'every.org': ['Every.org'],
+  'canadahelps.org': ['CanadaHelps'],
+  'betterplace.org': ['betterplace.org'],
+  'opencollective.com': ['Open Collective'],
+  'paypal.com': ['PayPal'],
 };
 /** Where a tip goes: who takes the payment, and the address, with the amount in it where that service allows it. */
 export const tipTo = (
@@ -358,7 +402,14 @@ export const tipTo = (
   const host = x.hostname.replace(/^www\./, '');
   const t = TIPS[host === 'paypal.com' && /^\/paypalme\//i.test(x.pathname) ? 'paypal.me' : host];
   const path = x.pathname.replace(/^\/paypalme/i, '').replace(/\/+$/, '');
-  if (!t || path.length < 2 || (host === 'github.com' && !/^\/sponsors\//.test(path))) return null;
+  /* of PayPal's own site only the pages that take a gift */
+  if (
+    host === 'paypal.com' &&
+    !/^\/(paypalme|donate|[a-z]{2}\/donate|fundraiser|ncp\/payment)\b/i.test(x.pathname)
+  )
+    return null;
+  if (!t || (path.length < 2 && !x.search) || (host === 'github.com' && !/^\/sponsors\//.test(path)))
+    return null;
   return n > 0 && t[1]
     ? {
         from: t[0],
@@ -398,8 +449,22 @@ export const byeOf = (b?: Bye): Bye => {
 export const statOk = (v: unknown): v is Status | 'auto' =>
   v === 'auto' || (typeof v === 'string' && Object.hasOwn(STATS, v));
 
+/** What is known about the pictures that the page really shows. */
+const about = (
+  s: Partial<Draft> & { photo?: string },
+  signed: (w: string) => string,
+): Record<string, Pic> => {
+  const l = [s.photo, ...(s.work || [])].flatMap((w) => {
+    const p = w ? s.pics?.[w] : undefined;
+    const at = spot(p?.at);
+    const d = (p?.d || '').trim();
+    return at || d ? [[signed(w!), { ...(at ? { at } : {}), ...(d ? { d } : {}) }] as const] : [];
+  });
+  return Object.fromEntries(l);
+};
+
 /** The public part of a draft: only what somebody chose to show. */
-export const shown = (s: Partial<Draft>): Shown => {
+export const shown = (s: Partial<Draft> & { photo?: string }): Shown => {
   const reachable = phoneOk(s);
   const call = !!(reachable && s.call);
   const wa = !!(reachable && s.wa);
@@ -447,5 +512,10 @@ export const shown = (s: Partial<Draft>): Shown => {
       }))
       .filter((b) => b.l.length),
     bye: byeOf(s.bye),
+    skin: one(SKINS, s.skin),
+    top: one(TOPS, s.top),
+    pics: about(s, signed),
+    order: s.order === true,
+    hand: s.hand === true,
   };
 };

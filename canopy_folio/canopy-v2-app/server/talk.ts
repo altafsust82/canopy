@@ -6,6 +6,7 @@ import { id } from './auth.ts';
 import { str, type Kept, type Public } from './clean.ts';
 import { Oops } from './import.ts';
 import { bySlug, mine, notesOf, posts, prepared, s, safe, state } from './kept.ts';
+import { join, wrote } from './letters.ts';
 import { camefrom } from './sites.ts';
 import type { PageRow, User } from './store.ts';
 import { No, at, ip, slow } from './web.ts';
@@ -164,6 +165,10 @@ export const TALK: Record<string, Call> = {
       /* sending is agreeing to an answer. News is only for people who ticked it. */
       okay: b.news === true ? 'reply,news' : 'reply',
     });
+    if (b.news === true && mailOk(reply)) {
+      join(p, reply, name, 'Also tell me about news and offers', 'a message');
+    }
+    wrote(p, k, reply);
     if (form?.b && Array.isArray(b.files)) {
       for (const f of b.files.slice(0, 3)) {
         if (typeof f === 'string') {

@@ -5,6 +5,8 @@ import { HOME, LOCAL, base, env, host, log, phone, port, secure, store } from '.
 import { No, here, json, near, seen } from './web.ts';
 import { oidc, posts, s } from './kept.ts';
 import { route } from './route.ts';
+import { tick } from './letters.ts';
+import { tidyEvents } from './club.ts';
 
 const server = http.createServer((q, r) => {
   here
@@ -50,6 +52,9 @@ const beat = () => {
 };
 beat();
 setInterval(beat, 6e4).unref();
+/* letters that are due, and what was left over when Canopy stopped */
+setTimeout(tick, 5e3).unref();
+setInterval(tick, 6e4).unref();
 
 /* once an hour: files nobody sent, old channels and old "trust this browser" marks go */
 setInterval(() => {
@@ -57,6 +62,7 @@ setInterval(() => {
     s.run('DELETE FROM attach WHERE message IS NULL AND at<?', Date.now() - 36e5);
     s.run('DELETE FROM trusted WHERE expires<?', Date.now());
     posts.sweep();
+    tidyEvents();
   } catch (e) {
     log('cleaning up failed:', (e as Error).message);
   }

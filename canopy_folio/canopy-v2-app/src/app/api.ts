@@ -8,6 +8,7 @@ import { go, load } from './flow.ts';
 import { kind, looks, offers } from './page.ts';
 import { note } from './undo.ts';
 import { say } from './say.ts';
+import { renamed } from './forms/photo.ts';
 
 /** Asks the server. An answer that is not good becomes an error in plain words. */
 export const api = async (m: 'GET' | 'POST' | 'PUT', u: string, b?: Blob | object): Promise<any> => {
@@ -80,6 +81,11 @@ export const pack = (): Saved => ({
   round: S.round,
   edge: S.edge,
   room: S.room,
+  skin: S.skin,
+  top: S.top,
+  pics: S.pics,
+  order: S.order,
+  hand: S.hand,
   extra: S.extra,
   pin: S.pin,
   bye: S.bye,
@@ -143,6 +149,15 @@ export const upload = async (d: string): Promise<string> =>
     )
   ).photo;
 
+/** A picture has its own address now. What is known about it goes along. */
+const moved = (was: string, now: string) => {
+  renamed(was, now);
+  const p = S.pics[was];
+  if (p) {
+    delete S.pics[was];
+    S.pics[now] = p;
+  }
+};
 export const push = async () => {
   if (!S.user || !S.job) {
     return;
@@ -160,6 +175,7 @@ export const push = async () => {
         const o = await upload(was);
         if (S.photo === was) {
           S.photo = o;
+          moved(was, o);
         }
       }
       for (const was of S.work.filter((w) => w.startsWith('data:'))) {
@@ -167,6 +183,7 @@ export const push = async () => {
         const i = S.work.indexOf(was);
         if (i >= 0) {
           S.work[i] = o;
+          moved(was, o);
         }
       }
       took(await api('PUT', '/api/draft', { draft: pack(), rev: S.page?.rev, force: S.force }));

@@ -1,6 +1,7 @@
 /* Screen: what AI assistants may do with the page, what they see, and what they did. */
 import { head, I, since, svg } from '../icons.ts';
 import { esc } from '../dom.ts';
+import { readyCard } from '../next.ts';
 import { S } from '../state.ts';
 
 /** What an assistant asked for, in plain words. */
@@ -52,6 +53,10 @@ const PART: Record<string, string> = {
   highlights: 'Highlights',
   tips: 'Ways to say thanks',
   guest_book: 'Guest book',
+  newsletter: 'Newsletter',
+  ratings: 'Ratings elsewhere',
+  donations: 'Donations',
+  media_kit: 'Media kit',
   links: 'Links and accounts',
   contact: 'Phone and email you show',
   hours: 'Hours and status',
@@ -74,7 +79,7 @@ export const aiViews = {
       m === 'none'
         ? ''
         : `<div class="cht" id="ch" role="log">${S.chat.length ? S.chat.map(([w, t]) => `<p class="${w}">${esc(t)}</p>`).join('') : `<p class="hint2">Try it. The answers come from your real page.</p>`}</div><div class="asks"><button data-ask1="get_tree_summary">What does ${esc(n)} do?</button>${c && m === 'all' && !p.draft.mute?.includes('booking') ? `<button data-ask1="get_available_slots">When is ${esc(n)} free?</button>` : ''}${S.msg ? `<button data-ask1="draft_message">Send ${esc(n)} a message</button>` : ''}</div>`
-    }<h2 class="aih">What may they do?</h2><div class="mcs" role="group" aria-label="What may assistants do?">${choice('all', 'Read my page and prepare', `Everything visitors see${c ? ', and your free times' : ''}`)}${choice('less', 'Only hours and forms', 'For work where little should be told, such as care or law')}${choice('none', 'Nothing', 'They get no answer from Canopy')}</div>${
+    }${m === 'none' ? '' : readyCard()}<h2 class="aih">What may they do?</h2><div class="mcs" role="group" aria-label="What may assistants do?">${choice('all', 'Read my page and prepare', `Everything visitors see${c ? ', and your free times' : ''}`)}${choice('less', 'Only hours and forms', 'For work where little should be told, such as care or law')}${choice('none', 'Nothing', 'They get no answer from Canopy')}</div>${
       m === 'none'
         ? ''
         : `<form id="hf" class="hnt" novalidate><label for="ht">What should they know about your work?</label><textarea id="ht" rows="3" maxlength="300" placeholder="I only take weddings with fewer than 80 guests">${esc(p.draft.hint || '')}</textarea><p class="err" id="hx" role="alert"></p><button class="rb">Save</button></form>${

@@ -25,6 +25,10 @@ const wantBring = new URLSearchParams(location.search).has('bring');
 
 const bringUrl = (new URLSearchParams(location.search).get('bring') || '').trim().slice(0, 500);
 
+const wantIdeas = new URLSearchParams(location.search).get('in') === 'ideas';
+
+const seat = new URLSearchParams(location.search).get('seat') || '';
+
 const wantLike = (new URLSearchParams(location.search).get('like') || '').toLowerCase();
 
 try {
@@ -70,6 +74,8 @@ const like = async (n: string) => {
       round: o.round,
       edge: o.edge,
       room: o.room,
+      skin: o.skin,
+      top: o.top,
     });
   if (!o.job) {
     use();
@@ -95,6 +101,37 @@ if (/^[a-z0-9_-]{3,40}$/.test(wantLike) && WEB && !who?.page && !now.kept?.job) 
   like(wantLike);
 }
 
+/* the private link of a badge. With a page, the badge leads to it at once. Without one, the page starts with what the
+   organiser wrote, and the badge follows when it is published. */
+const sit = async (v: string): Promise<boolean> => {
+  let o: { name: string; job: string; event: string };
+  try {
+    o = await api('GET', '/api/seat?s=' + encodeURIComponent(v));
+    if (S.page?.live) {
+      await api('POST', '/api/seat', { seat: v });
+      S.job = '';
+      go('home');
+      say(`Your badge for ${o.event} now leads to your page`);
+      return true;
+    }
+  } catch (e) {
+    say((e as Trouble).message);
+    return false;
+  }
+  try {
+    localStorage.setItem('canopy-seat', v);
+  } catch {}
+  if (S.page || now.kept?.job) {
+    say(`Publish your page, and your badge for ${o.event} leads to it`);
+    return false;
+  }
+  S.name = o.name;
+  S.q = o.job;
+  draw();
+  say(`Hello ${o.name.split(' ')[0]}. ${o.job ? 'Tap the arrow to see your page' : 'Say what you do, and your badge gets a page'}`);
+  return true;
+};
+
 /* somebody who looked at a person and steps back finds the list of people again, not the start */
 const AT = 'canopy-at';
 addEventListener('pagehide', () => {
@@ -115,10 +152,19 @@ const again = () => {
   moveActs.people();
 };
 
+/* the list of accounts comes a moment after the app. A screen that shows a page needs it, so an address that opens one waits. */
+const lists = (): Promise<unknown> =>
+  globalThis.CanopyProfiles || document.readyState === 'complete'
+    ? Promise.resolve()
+    : new Promise((ok) => document.addEventListener('DOMContentLoaded', ok, { once: true }));
+
 /* who is here comes inside the page itself, or is asked for. The app is usable before the answer comes. */
 if (WEB) {
-  (who ? Promise.resolve(who) : (api('GET', '/api/me') as Promise<Who>))
-    .then((o) => {
+  Promise.all([
+    who || (api('GET', '/api/me') as Promise<Who>),
+    wantEdit || auth || wantIdeas || seat ? lists() : null,
+  ])
+    .then(async ([o]) => {
       took(o);
       let n = '';
       try {
@@ -179,6 +225,18 @@ if (WEB) {
         S.acc = 'up';
         S.word = '';
         return go('account');
+      }
+      if (wantIdeas && !auth) {
+        if (o.user) {
+          return location.replace('/ideas');
+        }
+        S.after = 'ideas';
+        S.acc = 'up';
+        S.word = '';
+        return go('account');
+      }
+      if (seat && !auth && (await sit(seat))) {
+        return;
       }
       if (!o.user) {
         if (now.kept?.who) {

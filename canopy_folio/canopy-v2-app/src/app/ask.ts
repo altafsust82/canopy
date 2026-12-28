@@ -96,6 +96,20 @@ export const signed = () => {
   if (S.after === 'follow' && S.follow) {
     return follow();
   }
+  /* the private link of a badge was opened before they signed in */
+  try {
+    const seat = localStorage.getItem('canopy-seat');
+    if (seat && S.page?.live) {
+      localStorage.removeItem('canopy-seat');
+      api('POST', '/api/seat', { seat }).then(
+        () => say('Your badge now leads to your page'),
+        () => {},
+      );
+    }
+  } catch {}
+  if (S.after === 'ideas') {
+    return location.replace('/ideas');
+  }
   const p = S.page;
   const local = S.job && (!now.kept?.who || now.kept.who !== S.user!.id);
   if (p && local) {

@@ -157,6 +157,26 @@ export const open = (dir: string) => {
     CREATE TABLE cards(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,part TEXT NOT NULL,sign TEXT NOT NULL,bytes BLOB NOT NULL,at INTEGER NOT NULL,UNIQUE(page,part));
     PRAGMA user_version=10;COMMIT;`);
   }
+  /* 11: letters that leave by themselves. subs is the news list and also the proof of who agreed to what and when: an
+     address that said no stays in it, so it is never written to again. Everybody who ticked "news" before is asked once. */
+  if (version() < 11) {
+    db.exec(`BEGIN;
+    CREATE TABLE subs(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,reply TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',state TEXT NOT NULL DEFAULT 'wait',words TEXT NOT NULL DEFAULT '',via TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,asked INTEGER NOT NULL DEFAULT 0,asks INTEGER NOT NULL DEFAULT 0,yes INTEGER NOT NULL DEFAULT 0,no INTEGER NOT NULL DEFAULT 0,UNIQUE(page,reply));
+    CREATE TABLE letters(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,subject TEXT NOT NULL,body TEXT NOT NULL,url TEXT NOT NULL,label TEXT NOT NULL,at INTEGER NOT NULL,state TEXT NOT NULL,total INTEGER NOT NULL,sent INTEGER NOT NULL,bad INTEGER NOT NULL);
+    CREATE TABLE mails(id INTEGER PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,kind TEXT NOT NULL,ref TEXT NOT NULL,reply TEXT NOT NULL,at INTEGER NOT NULL,tries INTEGER NOT NULL);
+    CREATE TABLE mailset(page TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,json TEXT NOT NULL DEFAULT '',draft TEXT NOT NULL DEFAULT '',last TEXT NOT NULL DEFAULT '',day TEXT NOT NULL DEFAULT '',n INTEGER NOT NULL DEFAULT 0,err TEXT NOT NULL DEFAULT '');
+    CREATE TABLE editions(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,json TEXT NOT NULL,at INTEGER NOT NULL,auto INTEGER NOT NULL);
+    CREATE TABLE costs(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,what TEXT NOT NULL,cost REAL NOT NULL,PRIMARY KEY(page,what)) WITHOUT ROWID;
+    CREATE TABLE votes(idea TEXT NOT NULL,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,at INTEGER NOT NULL,PRIMARY KEY(idea,user)) WITHOUT ROWID;
+    CREATE TABLE wishes(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,body TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE TABLE picks(page TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,why TEXT NOT NULL,week TEXT NOT NULL,at INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE events(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,day TEXT NOT NULL,place TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE TABLE seats(code TEXT PRIMARY KEY,n INTEGER NOT NULL,event TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,name TEXT NOT NULL,job TEXT NOT NULL,firm TEXT NOT NULL,page TEXT REFERENCES pages(id) ON DELETE SET NULL,at INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE INDEX votes_user ON votes(user);CREATE INDEX wishes_user ON wishes(user,at);CREATE INDEX events_user ON events(user,day);CREATE INDEX seats_event ON seats(event);CREATE INDEX seats_page ON seats(page);
+    CREATE INDEX editions_page ON editions(page,at);CREATE INDEX letters_page ON letters(page,at);CREATE INDEX mails_at ON mails(at);CREATE INDEX mails_page ON mails(page,kind);
+    INSERT OR IGNORE INTO subs(id,page,reply,name,state,words,via,at) SELECT id,page,lower(reply),name,'wait','Also tell me about news and offers','a message',at FROM messages WHERE okay LIKE '%news%' AND reply LIKE '%_@_%._%' ORDER BY at;
+    PRAGMA user_version=11;COMMIT;`);
+  }
   const c = new Map<string, StatementSync>();
   const q = (s: string) => {
     let p = c.get(s);

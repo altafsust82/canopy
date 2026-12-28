@@ -234,7 +234,7 @@ export const server = http.createServer(async (q, r) => {
       return send(200, 'text/javascript; charset=utf-8', 'CanopyDesk(document.getElementById("desk"))');
     if (p === '/') {
       const w = who();
-      return w ? give(cal.page(w, query)) : go('/desk');
+      return w ? give(cal.page(w, query, inside(q) ? 'desk' : '')) : go('/desk');
     }
     if (raw)
       try {

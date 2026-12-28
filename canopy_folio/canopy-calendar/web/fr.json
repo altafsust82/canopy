@@ -279,5 +279,6 @@
  "The time has already been decided.": "L’horaire est déjà décidé.",
  "This poll is full.": "Ce sondage est complet.",
  "Too many tries. Wait a while, then try again.": "Trop d’essais. Attendez un peu, puis réessayez.",
- "This booking was not found.": "Cette réservation est introuvable."
+ "This booking was not found.": "Cette réservation est introuvable.",
+  "Only the owner of this calendar can practise.": "Seule la personne à qui appartient ce calendrier peut faire un essai."
 }

@@ -6,11 +6,15 @@ import * as agent from './agent.ts';
 import { check, hash, id, weak } from './auth.ts';
 import { clean, forBots, pub, str, type Kept, type Public } from './clean.ts';
 import * as bring from './import.ts';
+import { saved } from './folio.ts';
 import { known, together } from './sources.ts';
 import * as R from './render.ts';
 import type { LiveRow, User } from './store.ts';
 import { LIM, log } from './settings.ts';
 import { enter, ENTRY } from './entry.ts';
+import { NEWS } from './news.ts';
+import { SAVED } from './saved.ts';
+import { claim, CLUB } from './club.ts';
 import { MORE } from './shorts.ts';
 import { PARTS } from './parts.ts';
 import { campOf, camefrom, from, keepMessage, lines, need, TALK, type Call } from './talk.ts';
@@ -66,6 +70,9 @@ export const API: Record<string, Call> = {
   ...TALK,
   ...ENTRY,
   ...MORE,
+  ...NEWS,
+  ...SAVED,
+  ...CLUB,
   ...PARTS,
   'GET /api/me': (q, b, u) => state(u),
   async 'POST /api/signup'(q, b) {
@@ -167,7 +174,7 @@ export const API: Record<string, Call> = {
       throw new No(400, 'That file is not a photo Canopy can use.');
     }
     sweep(u);
-    if (s.count('SELECT count(*) n FROM photos WHERE user=?', u.id) >= 110) {
+    if (s.count('SELECT count(*) n FROM photos WHERE user=?', u.id) >= 200) {
       throw new No(429, 'Too many photos in one hour. Try again later.');
     }
     const k = id();
@@ -341,6 +348,8 @@ export const API: Record<string, Call> = {
           b.perk.slice(0, 80),
         );
       }
+      /* they came with the private link of a badge: the badge leads here from now on */
+      if (b.seat) claim(p.id, b.seat);
     });
     return state(u);
   },
@@ -577,9 +586,12 @@ export const API: Record<string, Call> = {
               : f[0] === '{'
                 ? bring.readJson(JSON.parse(f), R.help)
                 : bring.googleSite(f, R.help) ||
+                  saved(f, R.help) ||
                   bring.read(
                     f,
-                    typeof b.url === 'string' && /^https?:/.test(b.url) ? b.url : 'https://web.archive.org/',
+                    typeof b.url === 'string' && /^https?:/.test(b.url)
+                      ? b.url
+                      : bring.savedFrom(f) || 'https://web.archive.org/',
                     R.help,
                   );
       } else {
@@ -632,7 +644,12 @@ export const API: Record<string, Call> = {
       }
       throw new No(
         400,
-        e instanceof bring.Oops ? e.message : 'That page could not be read.',
+        e instanceof bring.Oops
+          ? e.message.replace(
+              /let Canopy read it\.$/,
+              'let Canopy read it. Open it in your browser, save it as a file (HTML only), then choose “A saved file” below.',
+            )
+          : 'That page could not be read.',
         b.google === undefined ? 'url' : 'google',
       );
     }
@@ -654,7 +671,10 @@ export const API: Record<string, Call> = {
     const pic = await bring.photo(r.pic);
     delete r.pic;
     if (r.pics) {
-      r.pics = (await Promise.all(r.pics.map((x) => bring.photo(x)))).filter(Boolean).slice(0, 6);
+      const got = await Promise.all(r.pics.map((x) => bring.photo(x)));
+      const l = got.map((x, i) => ({ x, n: r.names?.[i] || '' })).filter((y) => y.x);
+      r.pics = l.slice(0, 6).map((y) => y.x);
+      r.names = l.slice(0, 6).map((y) => y.n);
     }
     return {
       ...r,
@@ -711,6 +731,8 @@ export const API: Record<string, Call> = {
       round: l.round || '',
       edge: l.edge || '',
       room: l.room || '',
+      skin: l.skin || '',
+      top: l.top || '',
       services: l.services.filter((x) => usual.has(x)),
       books: !!cal?.about(p.user).on,
     };
@@ -826,18 +848,25 @@ export const API: Record<string, Call> = {
       "SELECT day,sum(n) n FROM hits WHERE page=? AND day>=? AND kind='tap' AND label IN('Call','WhatsApp','Email') GROUP BY day",
     );
     /* what each service brought in: from messages, and from visits in the calendar */
-    const earned = new Map<string, number>();
+    const earned = new Map<string, { sum: number; n: number }>();
     for (const x of [
-      ...s.all<{ t: string; sum: number }>(
-        'SELECT about t,sum(won) sum FROM messages WHERE page=? AND won>0 AND at>=? GROUP BY about',
+      ...s.all<{ t: string; sum: number; n: number }>(
+        'SELECT about t,sum(won) sum,count(*) n FROM messages WHERE page=? AND won>0 AND at>=? GROUP BY about',
         p.id,
         t0,
       ),
       ...(cal?.paidBy?.(u.id, t0) || []),
     ]) {
       const k = x.t || 'Other';
-      earned.set(k, (earned.get(k) || 0) + x.sum);
+      const had = earned.get(k) || { sum: 0, n: 0 };
+      earned.set(k, { sum: had.sum + x.sum, n: had.n + (x.n || 1) });
     }
+    /* what one of them costs, where the owner said so */
+    const costs = new Map(
+      s
+        .all<{ what: string; cost: number }>('SELECT what,cost FROM costs WHERE page=?', p.id)
+        .map((x) => [x.what, x.cost]),
+    );
     /* what led to messages and bookings: the post or advert, or else the website */
     const led = new Map<string, { views: number; msgs: number; books: number; sum: number }>();
     const lead = (t: string) => {
@@ -881,7 +910,7 @@ export const API: Record<string, Call> = {
         touch: span.map((_, i) => wrote[i]! + rang[i]! + since[i]! - (since[i + 1] || 0)),
       },
       earned: [...earned]
-        .map(([t, sum]) => ({ t, sum: Math.round(sum * 100) / 100 }))
+        .map(([t, x]) => ({ t, sum: Math.round(x.sum * 100) / 100, n: x.n, cost: costs.get(t) || 0 }))
         .sort((a, b) => b.sum - a.sum)
         .slice(0, 8),
       /* what came in through links that an assistant prepared */

@@ -20,7 +20,7 @@ import {
   type Visit,
   told,
 } from './state.ts';
-import { BOXES, pen } from './money.ts';
+import { BOXES, messages, pen } from './money.ts';
 import { kinds, newVisit } from './visits.ts';
 
 const TABS: [Tab, string][] = [
@@ -55,6 +55,14 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     const y = root.scrollTop,
       page = scrollY;
     close();
+    if (opt.only) {
+      patch(
+        root,
+        `<div class="cd cd-only" data-key="only">${messages(K, true)}<p class="cd-st" role="status"></p></div>`,
+      );
+      if (keep) root.scrollTop = y;
+      return;
+    }
     if (!S.R.on) {
       patch(root, `<div class="cd cd-first">${setup()}</div>`);
       if (keep) root.scrollTop = y;
@@ -805,7 +813,9 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
   } else
     patch(
       root,
-      '<div class="cd" data-key="in"><header class="cd-hd"><div class="cd-top"><h1 tabindex="-1">Calendar</h1></div></header><p class="cd-p cd-soon" role="status">Opening your calendar…</p></div>',
+      opt.only
+        ? '<div class="cd cd-only" data-key="only"><p class="cd-p cd-soon" role="status">One moment…</p></div>'
+        : '<div class="cd" data-key="in"><header class="cd-hd"><div class="cd-top"><h1 tabindex="-1">Calendar</h1></div></header><p class="cd-p cd-soon" role="status">Opening your calendar…</p></div>',
     );
   const flush = last?.flush;
   last = { who: opt.who, S, flush: K.flush };
@@ -829,7 +839,7 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       took(o);
       draw(!!had);
       if (!had) find('h1')?.focus({ preventScroll: true });
-      if ([...o.next, ...o.past].some((b) => !b.seen) || o.wait.length) {
+      if (!opt.only && ([...o.next, ...o.past].some((b) => !b.seen) || o.wait.length)) {
         await api('POST', 'seen', {});
         opt.changed?.(o);
       }

@@ -153,7 +153,7 @@ const rq = async (m, p, b, h = {}) => {
 };
 let r = await rq('POST', '/api/signup', { email: 'a@a.example', password: 'three random words' });
 ck = r.h.get('set-cookie').split(';')[0];
-const src = ['api', 'talk', 'entry', 'shorts']
+const src = ['api', 'talk', 'entry', 'shorts', 'news', 'club', 'saved', 'parts']
     .map((x) => fs.readFileSync(app + '/server/' + x + '.ts', 'utf8'))
     .join(''),
   apis = [
@@ -221,7 +221,7 @@ const V = [
   '%',
 ];
 const F =
-    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links pin later stage body drop email file what news answers answer files form tags stars show key id code u word client auth sig ticket trust camp via made told soon look'.split(
+    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links pin later stage body drop email file what news answers answer files form tags stars show key id code u word client auth sig ticket trust camp via made told soon look do day place guests seat subject auto cost try sure'.split(
       ' ',
     ),
   R = (a) => a[(Math.random() * a.length) | 0];
@@ -267,7 +267,7 @@ const part = () => {
   };
   return {
     k: R(
-      'price pack ask video file say seen count place form feed wall num high note tip wait'
+      'price pack ask video file say seen count place form feed wall num high note tip wait news give rate kit'
         .split(' ')
         .concat(R(V)),
     ),
@@ -277,7 +277,7 @@ const part = () => {
 };
 const dr = () => {
   const d = { ...good, pin: R(['LEMON42', 'LEMON42', R(V)]), extra: [part(), part(), part()] };
-  for (const k of 'job look about name town line hours work msg more star tone font stat ai shy mark marked markBy info story path badge shade round edge room photo services own links extra pin cc phone call wa email mail list'.split(
+  for (const k of 'job look about name town line hours work msg more star tone font stat ai shy mark marked markBy info story path badge shade round edge room photo services own links extra pin cc phone call wa email mail list skin top pics order hand'.split(
     ' ',
   ))
     if (Math.random() < 0.35)
@@ -470,6 +470,12 @@ while (Date.now() < end && !dead) {
       '/status',
       '/status.json',
       '/names',
+      '/ideas',
+      '/picks',
+      '/fuzzone/cv',
+      '/e/' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 200) + '?k=' + R(['', 'x', '%00', '__proto__']),
+      '/?seat=' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 200),
+      '/fuzzone/book?try=' + R(['1', '', '%00']),
       '/canopy.key',
       '/storage/canopy.key',
       '/t/' + R(['0'.repeat(32), '..%2fcanopy.db', 'x']),
@@ -490,6 +496,11 @@ while (Date.now() < end && !dead) {
           bad.push(['LEAK', x]);
       }),
     );
+  jobs.push(
+    rq('POST', '/ideas', R(['vote=', 'wish=', 'vote=map&vote=', 'x=']) + encodeURIComponent(String(R(V)).toWellFormed()), {
+      'content-type': R(['application/x-www-form-urlencoded', 'text/plain', 'application/json']),
+    }),
+  );
   await Promise.all(jobs.map((j) => j.catch((e) => bad.push(['NET', e.cause?.code || e.message]))));
 }
 await Promise.all(late.map((j) => j.catch((e) => bad.push(['NET', e.cause?.code || e.message]))));

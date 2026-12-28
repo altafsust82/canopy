@@ -12,7 +12,7 @@ export const field = (name: string, words: string, more = ''): string =>
 export const NAME = 'autocomplete="name" maxlength="60"';
 export const REPLY = 'autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120"';
 
-type About = { n: string; w?: string[]; bye?: { d?: string; t?: string; u?: string } };
+type About = { n: string; w?: string[]; d?: string[]; bye?: { d?: string; t?: string; u?: string } };
 let told: About | undefined;
 /** Who the page is about, and what the owner wants to say afterwards. */
 export const about = (): About => {

@@ -11,6 +11,7 @@ import { job, network } from './library.ts';
 import { contactCard, direct, networkNamed, NO_TOWN, person, social, wayTo } from './person.ts';
 import { lines } from './poster.ts';
 import { behind, isDark, isSet, SETS, shade } from './shade.ts';
+import { aim, skin } from './finish.ts';
 import { shape } from './shape.ts';
 import { BASE, STAR_CSS, THREE_CSS } from './styles-css.ts';
 import { paint, TRADE_ART } from './trade-art.ts';
@@ -344,6 +345,7 @@ export const draw = (host: HTMLElement, id: string, name: string, me: Me, opt: O
     EXTRAS_CSS +
     shade(id, me, hue(name, me.tone)) +
     shape(me) +
+    skin(me, id) +
     PILL +
     STAR_CSS +
     lettering(me.font);
@@ -354,7 +356,7 @@ export const draw = (host: HTMLElement, id: string, name: string, me: Me, opt: O
   const html =
     `<style>${css}</style><div class="w">` +
     `<div class="fnt st-${id}${d.cls ?? ''}${me.live ? ' live' : ''}" style="${style}">` +
-    `${opt.top || ''}${d.html}</div></div>`;
+    `${opt.top || ''}${aim(d.html, me)}</div></div>`;
   if (put) put(root, html);
   else root.innerHTML = html;
   if (!opt.real) root.querySelector<HTMLElement>('.w')!.inert = true;

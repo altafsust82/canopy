@@ -3,7 +3,7 @@ import { IDS } from '../src/page/index.ts';
 import { network, profiles } from '../src/page/library.ts';
 import * as R from '../src/rules.ts';
 import { PARTS } from './agent.ts';
-import type { Bit, Block, Bye, Detail, Draft, OwnLink, Shown } from '../src/types.ts';
+import type { Bit, Block, Bye, Detail, Draft, OwnLink, Pic, Shown } from '../src/types.ts';
 
 /** A draft as it is kept. */
 export type Kept = Draft & {
@@ -31,7 +31,8 @@ export type Kept = Draft & {
   list: boolean;
 };
 /** What visitors, search engines and assistants may see. */
-export type Public = Omit<Shown, 'extra' | 'bye'> &
+export type Public = Omit<Shown, 'extra' | 'bye' | 'skin' | 'top' | 'pics' | 'order' | 'hand'> &
+  Partial<Pick<Shown, 'skin' | 'top' | 'pics' | 'order' | 'hand'>> &
   Pick<
     Kept,
     | 'job'
@@ -201,7 +202,27 @@ const parts = (v: unknown, sizeOf: (file: string) => number, work: string[]): Bl
         const u = /^https?:\/\//i.test(r.u) ? r.u : 'https://' + r.u;
         r.u = !R.risky(u) && URL.canParse(u) ? cut(new URL(u).href, 400) : '';
       }
-      if (k === 'tip') {
+      if (k === 'give') {
+        r.y =
+          r.y && R.tipTo(r.y)
+            ? cut(new URL(/^https?:\/\//i.test(r.y) ? r.y : 'https://' + r.y).href, 400)
+            : '';
+        for (const f of ['g', 'r']) {
+          const n = R.amount(r[f]);
+          r[f] = n ? String(n) : '';
+        }
+      }
+      if (k === 'rate') {
+        r.v = String(R.stars(r.v) || '');
+        r.n = String(R.crowd(r.n) || '');
+      }
+      if (k === 'kit') {
+        r.f = R.crowd(r.f) ? r.f! : '';
+        r.v = R.crowd(r.v) ? r.v! : '';
+        r.e = /^\d{1,2}([.,]\d{1,2})?\s?%?$/.test(r.e!) ? r.e! : '';
+        r.m = /^20\d\d-(0[1-9]|1[0-2])$/.test(r.m!) ? r.m! : '';
+      }
+      if (k === 'tip' || k === 'give') {
         r.u = R.tipTo(r.u!) ? r.u! : '';
         r.m = /^[A-Z]{3}$/.test(r.m!) ? r.m! : '';
       }
@@ -257,6 +278,15 @@ export const clean = (
   const work = Array.isArray(d.work)
     ? [...new Set<string>(d.work.slice(0, 12).map(mineP).filter(Boolean))].slice(0, 6)
     : [];
+  const pics: Record<string, Pic> = {};
+  if (d.pics && typeof d.pics === 'object') {
+    for (const w of [photo, ...work]) {
+      const p = w && Object.hasOwn(d.pics, w) ? d.pics[w] : null;
+      const at = R.spot(p?.at);
+      const t = str(p?.d, 160);
+      if (at || t) pics[w] = { ...(at ? { at } : {}), ...(t ? { d: t } : {}) };
+    }
+  }
   if (d.marked && typeof d.marked === 'object') {
     for (const w of work) {
       const m = Object.hasOwn(d.marked, w) && mineP(d.marked[w]);
@@ -315,6 +345,11 @@ export const clean = (
     email: R.mailOk(email) ? email : '',
     mail: d.mail === true,
     list: d.list === true,
+    skin: one(R.SKINS, d.skin),
+    top: one(R.TOPS, d.top),
+    pics,
+    order: d.order === true,
+    hand: d.hand === true,
   };
 };
 /* the public part of a draft: a private email or number never gets in */
@@ -351,6 +386,11 @@ export const pub = (d: Kept): Public => {
     ...(s.extra.length ? { extra: s.extra } : {}),
     ...(s.extra.some((b) => b.lock) ? { pin: d.pin } : {}),
     ...(Object.keys(s.bye).length ? { bye: s.bye } : {}),
+    ...(s.skin ? { skin: s.skin } : {}),
+    ...(s.top ? { top: s.top } : {}),
+    ...(Object.keys(s.pics).length ? { pics: s.pics } : {}),
+    ...(s.order ? { order: true } : {}),
+    ...(s.hand ? { hand: true } : {}),
     ai: d.ai !== false,
     shy: d.shy === true,
     list: d.list,

@@ -66,6 +66,17 @@ export const easy = (l: Public, o: About): string => {
         ),
       ),
     ),
+    part(
+      'Ratings elsewhere',
+      list(
+        (j.ratings || []).map((x) =>
+          link(
+            /^https?:/i.test(x.url!) ? x.url! : 'https://' + x.url,
+            `${x.on}: ${x.stars} out of 5${x.reviews ? `, ${x.reviews.toLocaleString('en')} reviews` : ''}`,
+          ),
+        ),
+      ),
+    ),
     part('Seen in', list((j.seen_in || []).map((x) => (x.url ? link(x.url, x.name!) : E(x.name || ''))))),
     part(
       'Places',
@@ -101,7 +112,7 @@ export const easy = (l: Public, o: About): string => {
       'Pictures',
       [
         ...open(l, 'high').map((x) => [x.w!, x.t!] as const),
-        ...l.work.map((w, i) => [w, 'Work ' + (i + 1)] as const),
+        ...l.work.map((w, i) => [w, l.pics?.[w]?.d || 'Work ' + (i + 1)] as const),
       ]
         .filter((x, i, a) => a.findIndex((y) => y[0] === x[0]) === i)
         .map(([w, t]) => `<img src="${E(w)}" alt="${E(t)}" loading="lazy">`)
@@ -114,6 +125,15 @@ export const easy = (l: Public, o: About): string => {
             '<a href="#sign" data-sign>Leave a note</a>'
         : '',
     ),
+    part(
+      'Newsletter',
+      open(l, 'news')
+        .map(
+          (x) =>
+            `<p>${E(x.t!)}${x.d ? '. ' + E(x.d) : ''}</p><a href="${E(o.url)}#news">Sign up on the full page</a>`,
+        )
+        .join(''),
+    ),
     part('Links', list(accounts(l).map((x) => link(x.url, x.name)))),
     part(
       'Say thanks',
@@ -122,6 +142,33 @@ export const easy = (l: Public, o: About): string => {
           const t = tipTo(x.u!);
           return t ? [link(t.u, x.t || t.from)] : [];
         }),
+      ),
+    ),
+    part(
+      'Donate',
+      list(
+        open(l, 'give').flatMap((x) => {
+          const t = tipTo(x.u!);
+          return t ? [(x.d ? `<p>${E(x.d)}</p>` : '') + link(t.u, `${x.t}, on ${t.from}`)] : [];
+        }),
+      ),
+    ),
+    part(
+      'Media kit',
+      list(
+        (j.media_kit || []).map((x) =>
+          row(
+            x.channel,
+            x.followers.toLocaleString('en') + ' followers',
+            [
+              x.usual_views && x.usual_views.toLocaleString('en') + ' usual views',
+              x.engagement && x.engagement + ' engagement',
+              x.audience,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          ),
+        ),
       ),
     ),
     shut

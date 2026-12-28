@@ -6,7 +6,7 @@ import { No, slow } from './web.ts';
 
 const WORD = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,29}$/;
 /** Words that are addresses of Canopy itself. */
-const OURS = new Set(['book', 'mcp', 'llms', 'canopy', 'easy', 'icon', 'meet', 'card', 'json']);
+const OURS = new Set(['book', 'mcp', 'llms', 'canopy', 'easy', 'icon', 'meet', 'card', 'json', 'cv']);
 const list = (page: string) => ({
   shorts: s.all(
     "SELECT x.code,x.url,coalesce((SELECT sum(n) FROM hits h WHERE h.page=x.page AND h.kind='short' AND h.label=x.code),0) n FROM shorts x WHERE x.page=? ORDER BY x.at DESC",

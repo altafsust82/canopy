@@ -22,6 +22,7 @@ import { say } from '../say.ts';
 import { sentIt, waNo } from '../forms/fields.ts';
 import { blockOf, isKind } from '../extra.ts';
 import { newRow, openPart } from '../acts/extra.ts';
+import { picOf } from '../forms/pic.ts';
 import { again } from '../acts/inbox.ts';
 import { dropKey } from '../locks.ts';
 import { dropShort } from '../hand.ts';
@@ -42,7 +43,7 @@ app.addEventListener('click', (e) => {
     return;
   }
   const b = el(e).closest<HTMLElement>(
-    '[data-bd],[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-may],[data-cp],[data-sh1],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],[data-pkd],[data-shd]',
+    '[data-bd],[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pi],[data-pd],[data-tw],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-may],[data-cp],[data-sh1],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],[data-pkd],[data-shd]',
   );
   if (!b) {
     return;
@@ -302,6 +303,8 @@ app.addEventListener('click', (e) => {
         'Your website': 'yourname.com',
         GitHub: 'github.com/you',
         ORCID: 'orcid.org/0000-0000-0000-0000',
+        'Apple Music': 'music.apple.com/us/artist/you/123456789',
+        Dribbble: 'dribbble.com/you',
       } as Record<string, string>
     )[b.textContent]!;
     i!.focus();
@@ -330,7 +333,19 @@ app.addEventListener('click', (e) => {
         $(`[data-ok1="${m.id}"]`)?.focus();
       })
       .catch((e: Trouble) => say(e.message));
+  } else if (d.pi) {
+    openForm('pic', +d.pi, S.pics[picOf(+d.pi)]);
+  } else if (d.pd) {
+    S.form!.v.d = d.pd;
+    redo('[data-fm=d]');
+  } else if (d.tw) {
+    S.line = d.tw;
+    redo('#ln');
+    fill();
+    save();
+    say('Changed. Undo is at the top.');
   } else if (d.w) {
+    delete S.pics[S.work[+d.w]!];
     S.work.splice(+d.w, 1);
     redo('[data-f6]');
     fill();

@@ -1,5 +1,5 @@
 /* What goes into drawing a page, and what the styles hand to each other. */
-import type { Block, Detail, Moment, Note, OwnLink, Post, Project, Said } from '../types.ts';
+import type { Block, Detail, Moment, Note, OwnLink, Pic, Post, Project, Said } from '../types.ts';
 import type { Kind } from './library.ts';
 
 /** Everything about the owner that a page may show. All of it is optional: a page is finished with only a name. */
@@ -37,6 +37,11 @@ export type Me = {
   round?: string;
   edge?: string;
   room?: string;
+  skin?: string;
+  top?: string;
+  pics?: Record<string, Pic>;
+  order?: boolean;
+  hand?: boolean;
   extra?: Block[];
   /** Newest posts for each address in the "latest" part. */
   posts?: Record<string, Post[]>;

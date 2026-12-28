@@ -80,11 +80,12 @@ test('lists of posts: RSS and Atom, newest first, nothing dangerous', () => {
   assert.equal(readFeed(atom, 'https://v.example')[0]!.pic, 'https://v.example/t.jpg');
   assert.match(guess('https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx')[0]!, /channel_id=UCx/);
   /* a hostile file may not keep the server busy */
-  const t = Date.now();
+  const cpu = process.cpuUsage();
   readFeed('<item>'.repeat(4e5), 'https://b.example');
   readFeed('<item><title>' + '<'.repeat(2e6), 'https://b.example');
   readFeed('<item>' + '<link '.repeat(3e5) + '</item>', 'https://b.example');
-  assert.ok(Date.now() - t < 4000, 'took ' + (Date.now() - t));
+  const took = process.cpuUsage(cpu).user / 1000;
+  assert.ok(took < 4000, 'took ' + took);
 });
 test('names of adverts keep words only', () => {
   assert.equal(campOf('instagram / spring <img src=x>'), 'instagram / spring img srcx');

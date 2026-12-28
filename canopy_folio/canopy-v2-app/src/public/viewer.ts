@@ -18,7 +18,7 @@ const show = (from: HTMLElement, first: number) => {
   const d = document.createElement('dialog');
   d.className = 'lbx';
   d.setAttribute('aria-label', 'Photos of ' + n);
-  d.innerHTML = `<div class="lbt" tabindex="0">${list.map((u, k) => `<figure><img src="${E(u)}" alt="Photo ${k + 1} of ${list.length}, ${E(n)}"${Math.abs(k - i) > 1 ? ' loading="lazy"' : ''} draggable="false"></figure>`).join('')}</div><p class="lbn" role="status"></p><button class="lbx1" data-lb="x" aria-label="Close">${X('M7 7l10 10M17 7L7 17')}</button>${list.length > 1 ? `<button class="lbp" data-lb="-1" aria-label="Photo before">${X('M15 5l-7 7 7 7')}</button><button class="lbf" data-lb="1" aria-label="Next photo">${X('M9 5l7 7-7 7')}</button>` : ''}`;
+  d.innerHTML = `<div class="lbt" tabindex="0">${list.map((u, k) => `<figure><img src="${E(u)}" alt="${E(about().d?.[k] || `Photo ${k + 1} of ${list.length}, ${n}`)}"${Math.abs(k - i) > 1 ? ' loading="lazy"' : ''} draggable="false"></figure>`).join('')}</div><p class="lbn" role="status"></p><button class="lbx1" data-lb="x" aria-label="Close">${X('M7 7l10 10M17 7L7 17')}</button>${list.length > 1 ? `<button class="lbp" data-lb="-1" aria-label="Photo before">${X('M15 5l-7 7 7 7')}</button><button class="lbf" data-lb="1" aria-label="Next photo">${X('M9 5l7 7-7 7')}</button>` : ''}`;
   const t = d.querySelector<HTMLElement>('.lbt')!;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const tell = () => {

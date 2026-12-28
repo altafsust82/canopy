@@ -137,7 +137,7 @@ const menu = (K: Desk): string => {
     ],
   ];
   let n = 0;
-  return `${groups.map(([name, rows]) => `<h3>${name}</h3><div class="cd-rows cd-menu">${rows.map(([k, t, s]) => `<button data-sub="${k}"><i class="t${n++ % 3}" aria-hidden="true">${PICTURE[k]}</i><span><b>${t}</b><small>${E(s)}</small></span>${icon.next}</button>`).join('')}</div>`).join('')}${toggle('on', 'Booking is on', 'Switch off to stop new bookings. Existing ones stay.', R.on, 'data-draw="all"')}`;
+  return `${groups.map(([name, rows]) => `<h3>${name}</h3><div class="cd-rows cd-menu">${rows.map(([k, t, s]) => `<button data-sub="${k}"><i class="t${n++ % 3}" aria-hidden="true">${PICTURE[k]}</i><span><b>${t}</b><small>${E(s)}</small></span>${icon.next}</button>`).join('')}</div>`).join('')}<h3>Before you share it</h3><div class="cd-rows cd-menu"><a class="cd-try" href="${E(K.link)}?try=1" target="_blank" rel="noopener"><i class="t1" aria-hidden="true">${icon.ok}</i><span><b>Practise a booking</b><small>See what your client sees. Nothing is saved or sent.</small></span>${icon.next}</a></div>${toggle('on', 'Booking is on', 'Switch off to stop new bookings. Existing ones stay.', R.on, 'data-draw="all"')}`;
 };
 
 const MONEY =
@@ -314,7 +314,7 @@ const feed = (K: Desk): string =>
 
 const PAGES: Record<string, (K: Desk, i: number) => string> = {
   ...{ visits: visitList, visit: visitPage, rules, words, team, person, passes, once, site, links, feed },
-  ...{ rooms, codes, polls, hooks: signals, reach: messages, card, gifts },
+  ...{ rooms, codes, polls, hooks: signals, reach: (K) => messages(K), card, gifts },
 };
 export const settings = (K: Desk): string => {
   const [k = '', i = '0'] = K.S.sub.split(':'),

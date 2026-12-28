@@ -21,6 +21,7 @@ import {
   type Request,
 } from './types.ts';
 import { bookings } from './sheet.ts';
+import type { Own, Sent } from './reach.ts';
 import { visitor } from './visitor.ts';
 import { fill, isLang, WORDS } from './words.ts';
 
@@ -28,6 +29,7 @@ export { ver };
 export { keyIn } from './vault.ts';
 export { appFrom } from './app.ts';
 export type { Booking, Ice, Owner, Reply, Request } from './types.ts';
+export type { Own, Sent } from './reach.ts';
 type Query = Record<string, string | undefined>;
 
 export const calendar = (o: Options) => {
@@ -43,14 +45,14 @@ export const calendar = (o: Options) => {
   type Times = { times: number[]; first?: number };
 
   /* before times are shown or taken, look at the other calendars once more: at most every ten minutes for looking, every minute for booking */
-  const before = async (k: string, { query, body }: Ask): Promise<void> => {
+  const before = async (k: string, { query, body, owner: me }: Ask): Promise<void> => {
     if (!['GET times', 'GET again', 'POST book', 'POST move'].includes(k)) return;
     let c: CalendarRow | undefined;
     try {
       c =
         k === 'POST move'
           ? mine(C.byKey(body.t).owner)
-          : C.open(k.startsWith('GET') ? query.who : body.who).c;
+          : C.open(k.startsWith('GET') ? query.who : body.who, me).c;
     } catch {
       return; // the answer itself will say what is wrong
     }
@@ -81,11 +83,11 @@ export const calendar = (o: Options) => {
   };
 
   /** What can be booked travels inside the page, so the first screen needs no second trip. */
-  const info = (w: Owner, q: Query): string => {
+  const info = (w: Owner, q: Query, owner = ''): string => {
     try {
       const x = guest.api['GET open']!({
         query: { who: w.slug, v: q.v, o: q.o },
-        ...{ body: {}, owner: '', ip: 'page', name: '', base: '' },
+        ...{ body: {}, owner, ip: 'page', name: '', base: '' },
       });
       return `<script type="application/json" id="cc-info">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`;
     } catch {
@@ -300,6 +302,16 @@ export const calendar = (o: Options) => {
       const c = mine(owner);
       return c ? rules(c).tz : '';
     },
+    /** The mailbox and text account the owner chose, for letters of your own. null before there is a calendar. */
+    ways(owner: string) {
+      const c = mine(owner);
+      return c ? C.reach.ways(c.id) : null;
+    },
+    /** Sends one letter through that account, as the owner. The limits for each address count here too. */
+    async send(owner: string, m: Own): Promise<Sent> {
+      const c = mine(owner);
+      return c ? C.reach.send(c, m) : { ok: false, why: 'No mailbox is chosen yet.', again: false };
+    },
     /** Every booking with what was told, for the owner's own copy. */
     list(owner: string) {
       const c = mine(owner);
@@ -332,11 +344,11 @@ export const calendar = (o: Options) => {
       return { n: x?.n || 0, sum: x?.sum || 0 };
     },
     /** Money by the kind of visit, since a moment. */
-    paidBy(owner: string, since: number): { t: string; sum: number }[] {
+    paidBy(owner: string, since: number): { t: string; sum: number; n: number }[] {
       const c = mine(owner);
       return c
-        ? all<{ t: string; sum: number }>(
-            'SELECT kind t,sum(paid) sum FROM cal_bookings WHERE cal=? AND paid>0 AND start>=? GROUP BY kind',
+        ? all<{ t: string; sum: number; n: number }>(
+            'SELECT kind t,sum(paid) sum,count(*) n FROM cal_bookings WHERE cal=? AND paid>0 AND start>=? GROUP BY kind',
             c.id,
             since,
           )
@@ -397,11 +409,13 @@ export const calendar = (o: Options) => {
     },
     /** The booking page, to serve at any address. query: v shows a hidden visit, o is a link for one booking,
         embed is for inside another website. Then the reply says frame: true, and your server must allow framing. */
-    page(w: Owner, query: Query = {}): Reply {
+    /** me: who is signed in. The owner can practise with ?try=1, also before booking is on. */
+    page(w: Owner & { owner?: string }, query: Query = {}, me = ''): Reply {
       const inside = query.embed !== undefined,
+        trial = !inside && query.try !== undefined && !!me && C.find(w.slug)?.owner === me,
         p = shell(
           'Book with ' + w.name,
-          `${header(w, inside)}<main id="cc-book" data-who="${E(w.slug)}"></main>${info(w, query)}`,
+          `${header(w, inside)}${trial ? '<p class="cc-try"><b>Practice</b>Nothing is saved or sent.</p>' : ''}<main id="cc-book" data-who="${E(w.slug)}"${trial ? ' data-try' : ''}></main>${info(w, query, trial ? me : '')}`,
           w,
           inside,
         );

@@ -14,6 +14,10 @@ export type Letter = {
   name: string;
   /** Where an answer goes. */
   back: string;
+  /** What kind of letter it is, for the programs that carry it. Without this it is an automatic one. */
+  how?: 'auto' | 'answer' | 'news';
+  /** The address that takes somebody off the list. Mail programs show it as a button. */
+  leave?: string;
 };
 /** A refusal that another try will not change. */
 export class Never extends Oops {}
@@ -48,7 +52,15 @@ export const letter = (b: Box, m: Letter, now = new Date()): string => {
     `Subject: ${word(m.subject)}`,
     `Date: ${now.toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: <${randomBytes(16).toString('hex')}@${b.from.split('@')[1]}>`,
-    'Auto-Submitted: auto-generated',
+    ...(m.how === 'news'
+      ? []
+      : ['Auto-Submitted: ' + (m.how === 'answer' ? 'auto-replied' : 'auto-generated')]),
+    ...(m.leave && /^https?:\/\/[\w.:/~%?=&-]+$/.test(m.leave)
+      ? [
+          `List-Unsubscribe: <${m.leave}>`,
+          ...(m.leave.startsWith('https:') ? ['List-Unsubscribe-Post: List-Unsubscribe=One-Click'] : []),
+        ]
+      : []),
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${edge}"`,
     '',

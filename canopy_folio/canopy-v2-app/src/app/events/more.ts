@@ -30,6 +30,7 @@ const pair = (v: string): [string, string] => [v.slice(0, v.indexOf(':')), v.sli
 const lead = (to: string) => {
   const [a, b] = to.includes(':') ? pair(to) : [to, ''];
   if (a === 'cal' || a === 'code' || a === 'inbox' || a === 'notes') return acts()[a]();
+  if (a === 'publish') return go('publish');
   S.mode = S.box = '';
   S.blk = '';
   S.part = a === 'link' ? 'social' : a === 'part' ? 'extra' : a;

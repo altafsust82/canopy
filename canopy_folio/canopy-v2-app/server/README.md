@@ -25,7 +25,9 @@ While the Google app is in "testing", only people you add as test users can sign
 - `import.ts`: reads a page someone brings over, with `src/google.ts` for old Google sites. `agent.ts`: what AI assistants may do. `export.ts`: the download of everything. `label.ts`: the "no AI training" label in pictures. `sources.ts`: GitHub, ORCID and several pages at once. `feeds.ts`: newest posts. `talk.ts`: messages, guest book, waiting lists and reviews. `entry.ts`, `codes.ts`: passkeys and codes. `locker.ts`: the key that locks things. `names.ts`: names that are kept back. `shorts.ts`: short links. `parts.ts`: a link and a picture for each service and part. `sites.ts`: the names of websites people come from. `easy.ts`: the easier page. `health.ts`: the status page. `unsafe.ts`: the list of harmful websites. `calendar.ts`: finds Canopy Calendar. `pages.ts`: the pages at `/switch`, `/privacy` and `/new`.
 - `src/app/`: the app. It starts in `main.ts`. `views/` holds the screens, `acts/` what buttons do, `events/` taps and typing, `forms/` the editing forms, `share/` the poster and picture. `road.ts` holds the places in the menu, what Back does and how one screen makes room for the next. `nav.ts` draws the menu: a bar on phones, a column on computers. Nothing sets a whole screen again: `src/page/patch.ts` compares the new HTML with what is there and changes only what differs. Mark an element with `data-hold` when something else fills it in.
 - `src/page/`: draws a page. The app and the server both use it, so they always agree. `photo.ts` is the photo page, `styles.ts` the seven styles Trade, Wall, Cinema, Linen, Menu, Cubist and Clinic, and `choose.ts` decides which three looks a job sees first.
-- `src/drawn/`: 24 more full styles, such as Leafy gate, Coffee counter and Tool chest, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 34 looks in all.
+- `letters.ts`: first answers, news and the weekly summary, sent from the owner's own mailbox. `week.ts`: when a week begins where somebody lives. `news.ts`: who asked for news. `saved.ts`: copies of a page, and what a service costs. `folio.ts` and `where.ts`: Apple Music, Bandcamp, Dribbble and Behance. `club.ts`: ideas and votes, pages picked by us, badges for an event and a page as a CV.
+- `src/drawn/`: 29 more full styles, such as Leafy gate, Coffee counter and White room, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 39 looks in all.
+- `data/ideas.json`: the ideas people can vote for. Change it freely; keep the `id` of an idea, because votes hang on it. `node tools/club.mjs` picks pages for `/picks`, and shows or removes wishes.
 - `src/public/`: the little that a published page needs in the browser, such as share, message and follow.
 - `src/rules.ts`: what a page may show. `src/qr.ts`: QR codes. The app and the server share both.
 
@@ -36,6 +38,8 @@ While the Google app is in "testing", only people you add as test users can sign
 - `/sitemap.xml`, `/robots.txt`, `/llms.txt`
 - `/name/mcp`: the page's address for AI assistants (MCP). `/name/llms.txt` and `/name/canopy.json`: the same page as plain text and as a list of what an assistant can do.
 - `/switch`: how to bring a page over. `/privacy`: what is kept. `/new`: what changed. `/names`: who gets a name. `/status`: is it working.
+- `/ideas`: vote for what comes next. `/picks`: pages picked by us. `/e/code`: the badge of a guest. `/name/cv`: a page as a CV to print.
+- `/name/book?try=1`: the owner practises a booking. Nothing is saved or sent.
 - `/name?for=word`: opens at one service or part, with its own picture from `/c/…jpg`.
 - `/name/word`: a short link the owner made. `/name?easy=1`: the easier page.
 
@@ -55,7 +59,7 @@ While the Google app is in "testing", only people you add as test users can sign
 - Following needs an account. A removed follower is not told and cannot follow again.
 - Each page has a QR code in four colours. A code holds the address it was made on, so make a new one after moving to a real domain.
 - Publishing also saves a picture that WhatsApp, iMessage and others show with the link. They can only fetch it once the site is online.
-- No alerts go out for new messages or unpublished drafts yet: that needs an email sender.
+- Once an owner fills in a mailbox under Calendar, Settings, Canopy can answer a first message by itself, tell the owner about it, send news to people who said yes, and send a summary every Monday. Without a mailbox nothing goes out.
 
 ## Parts of a page
 

@@ -20,6 +20,7 @@ import {
 import { poll } from './poll.ts';
 import { whence } from './whence.ts';
 import { drawTicket } from './ticket.ts';
+import { drawTried, type Tried } from './try.ts';
 import { drawTypes } from './types.ts';
 import { drawWhen, load } from './when.ts';
 
@@ -66,7 +67,8 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
       return show(o, true);
     }
     const dates = S.dates.filter((d) => d.free).map((d) => d.start),
-      o = await ask<Ticket & { key: string }>('POST', 'book', {
+      o = await ask<Ticket & { key: string; tried?: Tried }>('POST', 'book', {
+        ...(root.dataset.try === undefined ? {} : { try: true }),
         ...S.form,
         ...{ who: S.who, lang: said },
         ...whence(S.who),
@@ -77,6 +79,7 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
         ...(S.made ? { made: S.made } : {}),
         ...{ staff: S.staff, n: S.n, extras: S.extras, answers: S.answers, agree: S.agree },
       });
+    if (o.tried) return drawTried({ ...o, tried: o.tried });
     if (!o.key) return;
     S.key = o.key;
     if (!inside) history.replaceState(null, '', '/cal/b/' + o.key);
@@ -214,6 +217,7 @@ const act: Record<string, (b: HTMLButtonElement) => unknown> = {
       say((e as Error).message);
     }
   },
+  retry: () => location.reload(),
   cancel: (b) => cancel(b, false),
   cancelall: (b) => cancel(b, true),
 };

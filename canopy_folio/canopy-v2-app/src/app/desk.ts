@@ -26,7 +26,7 @@ export const warm = () => {
 };
 
 /* the calendar's own screens, loaded only when they are opened */
-export const desk = async () => {
+export const desk = async (only?: 'reach') => {
   if (!globalThis.CanopyDesk) {
     try {
       const l = document.createElement('link');
@@ -51,6 +51,7 @@ export const desk = async () => {
   const e = $('#cd');
   if (e) {
     globalThis.CanopyDesk!(e, {
+      ...(only ? { only } : {}),
       who: S.user!.id,
       types: S.on,
       link: S.page!.url + '/book',
@@ -70,4 +71,13 @@ export const desk = async () => {
           .catch(() => {}),
     });
   }
+};
+/** Only the owner's mailbox and text account. A calendar is made quietly the first time. Online booking stays off. */
+export const mailbox = async () => {
+  try {
+    await api('POST', '/api/cal/begin', { tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  } catch (e) {
+    return say((e as Error).message);
+  }
+  await desk('reach');
 };

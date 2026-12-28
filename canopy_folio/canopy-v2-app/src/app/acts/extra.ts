@@ -1,5 +1,5 @@
 /* What buttons do: the parts somebody adds to their page. */
-import { readPrices } from '../../lists.ts';
+import { readPrices, readReviews } from '../../lists.ts';
 import { amount, moneyOf } from '../../rules.ts';
 import type { Bit, BlockKind } from '../../types.ts';
 import { api, save } from '../api.ts';
@@ -48,7 +48,9 @@ export const saveRow = async (k: BlockKind): Promise<void> => {
   /* in code, the spaces at the start of a line mean something */
   if (k === 'note' && v.c) v.d = (F.v.d || '').replace(/^\n+|\s+$/g, '');
   if (k === 'form' && F.v.k) v.k = F.v.k;
-  if (k === 'tip' && v.a) v.m = moneyOf(S.page?.draft.cc || S.cc);
+  if ((k === 'tip' && v.a) || k === 'give') v.m = moneyOf(S.page?.draft.cc || S.cc);
+  /* numbers about followers grow old: the page says when they were written down */
+  if (k === 'kit') v.m = new Date().toISOString().slice(0, 7);
   if (k === 'file' && F.v.n) v.n = F.v.n;
   if (k === 'file' && F.v.w) v.w = F.v.w;
   if (['price', 'pack'].includes(k) && v.p) v.p = priced(v.p);
@@ -173,5 +175,25 @@ export const extraActs = {
     fill();
     save();
     say(n === 1 ? 'One price added' : n + ' prices added');
+  },
+  pasterev() {
+    const from = $('#rps')!.value.trim();
+    const l = readReviews($('#rp')!.value, from);
+    if (!l.length) {
+      $('#rpx')!.textContent =
+        'No review was found in that. Put the name, then the words, and an empty line between two.';
+      return;
+    }
+    if (!from) {
+      $('#rpx')!.textContent = 'Say where they are from. The page shows it beside each one.';
+      return $('#rps')!.focus();
+    }
+    let b = blockOf('say');
+    if (!b) S.extra.push((b = { k: 'say', l: [] }));
+    const had = new Set(b.l.map((x) => x.d));
+    const add = l.filter((x) => !had.has(x.d)).slice(0, 8 - b.l.length);
+    b.l.push(...add);
+    endForm();
+    say(add.length === 1 ? 'One review added' : add.length + ' reviews added');
   },
 };

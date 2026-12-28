@@ -27,7 +27,7 @@ const cal = calendar({
 // give it every request under /cal/ and /api/cal/
 const out = await cal.handle({ method, path, query, body, owner, ip, base });
 
-cal.page(person, query);  // the booking page, to serve at any address you like
+cal.page(person, query, me);  // the booking page, to serve at any address you like. `me`: the id of the signed-in person, if any
 cal.about(owner);   // { on, types, next, news } for menus and badges
 cal.remove(owner);  // delete everything about somebody
 cal.list(owner);    // every booking, for an export
@@ -36,7 +36,7 @@ cal.knows(owner, reply); // did this email or phone number book before?
 
 `owner` is your own id for the signed-in person, or undefined. **Your product must check the sign-in and that requests come from your own site** (the `Origin` header) before calling `handle`; `server.ts` shows how.
 
-Pass the address’s query on to `page`: `v` opens a hidden visit, `o` is a one-time link, `embed` is for showing the page inside another website. When a reply says `frame: true`, allow framing for that reply only.
+Pass the address’s query on to `page`: `v` opens a hidden visit, `o` is a one-time link, `embed` is for showing the page inside another website, and `try` lets the owner (`me`) practise a booking. When a reply says `frame: true`, allow framing for that reply only.
 
 The owner's screens: load `/cal/web/calendar.css` and `/cal/web/desk.js`, then `CanopyDesk(element, { types, link, changed })`. Colours are the `--cc-` values in `calendar.css`.
 
@@ -60,6 +60,7 @@ Canopy uses it exactly this way, in `canopy-v2-app/server/calendar.ts`. Without 
 - **Gift cards**: a code with money on it that works until it is empty. Sold on the page, or made by you.
 - **Seven languages** for visitors: English, French, Spanish, German, Portuguese, Hindi and Indonesian. No native speaker has read them yet. The phone decides, and people can switch.
 - **Where bookings come from**: the post, advert or website that led to each booking, from `?utm_source=…&utm_campaign=…` in the address. Nothing is kept for visitors who ask not to be tracked.
+- **Practice**: the owner books as a client would, also while booking is off, and sees the messages that would go out. Nothing is saved or sent.
 - **Signals**: other software hears about new, moved and cancelled bookings.
 - **Desk**: week view, add, move, block time, came or missed, a reminder text to send from your own phone, clients with notes and history, numbers, a spreadsheet.
 

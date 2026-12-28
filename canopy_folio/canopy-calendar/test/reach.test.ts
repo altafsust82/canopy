@@ -199,3 +199,28 @@ test('the shared mailbox works for everybody and is no way to advertise', async 
     assert.equal(x.db.prepare(`SELECT count(*) n FROM cal_${t} WHERE cal<>''`).get()!.n, 0, t);
   assert.ok(make);
 });
+
+test('the product around it sends its own letters through the same mailbox', async () => {
+  const x = await set(),
+    m = { to: 'v@v.example', subject: 'News', title: 'News', words: 'One.\n\nTwo <b>.', short: 'Short' };
+  assert.deepEqual(x.cal.ways('o1'), { mail: '', from: '', text: '', me: '' });
+  assert.equal(x.cal.ways('o2'), null);
+  assert.equal((await x.cal.send('o1', m)).ok, false);
+  ok(await x.own('POST', 'reach', { ...OWN, mail: 'own', me: 'boss@a.example' }));
+  assert.deepEqual(x.cal.ways('o1'), { mail: 'own', from: 'ana@a.example', text: '', me: 'boss@a.example' });
+  assert.deepEqual(
+    await x.cal.send('o1', { ...m, how: 'news', leave: ['No more', 'https://c.example/news/no/1/2'] }),
+    { ok: true },
+  );
+  const l = x.mails[0]!.m;
+  assert.equal(l.how, 'news');
+  assert.equal(l.back, 'boss@a.example');
+  assert.match(l.html, /<p[^>]*>One\.<\/p><p[^>]*>Two &#60;b&#62;\.<\/p>/);
+  assert.match(l.text, /No more: https:\/\/c\.example\/news\/no\/1\/2/);
+  /* a phone number needs a text account, another try helps when the mailbox does not answer, and not when nobody is there */
+  assert.deepEqual(await x.cal.send('o1', { ...m, to: '+14165550100' }), {
+    ...{ ok: false, why: 'Enough for today to this address.', again: false },
+  });
+  x.fail(new Never('Nobody'));
+  assert.deepEqual(await x.cal.send('o1', m), { ok: false, why: 'Nobody', again: false });
+});

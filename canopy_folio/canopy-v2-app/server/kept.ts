@@ -351,7 +351,7 @@ const ways = () => (at() === base ? oidc.list : []);
 
 /* pages and addresses */
 const TAKEN = new Set(
-  'buffer switch names mcp go review status meet card api auth p cal calendar book booking bookings desk directory build fonts profiles data figma tools server storage screens admin login signin signup account settings help support about terms privacy legal blog news press jobs careers status security contact pricing canopy canopy-folio www mail app dashboard search explore home index new edit publish draft me user users team billing pay payments shop store report abuse robots sitemap llms favicon well-known static assets public null undefined'.split(
+  'ideas picks roadmap event events buffer switch names mcp go review status meet card api auth p cal calendar book booking bookings desk directory build fonts profiles data figma tools server storage screens admin login signin signup account settings help support about terms privacy legal blog news press jobs careers status security contact pricing canopy canopy-folio www mail app dashboard search explore home index new edit publish draft me user users team billing pay payments shop store report abuse robots sitemap llms favicon well-known static assets public null undefined'.split(
     ' ',
   ),
 );
@@ -456,23 +456,25 @@ export const state = (u?: User | null) => {
 
 export const sweep = (u: User) => {
   const p = mine(u);
+  /* the draft, the page that is live, and the copies the owner keeps */
+  const all: Kept[] = p
+    ? [
+        p.draft,
+        p.live,
+        ...s.all<{ json: string }>('SELECT json FROM editions WHERE page=?', p.id).map((x) => x.json),
+      ]
+        .filter((x): x is string => !!x)
+        .map((x) => JSON.parse(x))
+    : [];
   const use = new Set(
-    p
-      ? [...pics(JSON.parse(p.draft), p.card), ...pics(p.live && JSON.parse(p.live))].map((x) =>
-          x.slice(3, 35),
-        )
-      : [],
+    [...all.flatMap((d) => pics(d)), ...(p?.card ? [p.card] : [])].map((x) => x.slice(3, 35)),
   );
   for (const f of s.all('SELECT id FROM photos WHERE user=? AND created<?', u.id, Date.now() - 36e5)) {
     if (!use.has(f.id)) {
       s.run('DELETE FROM photos WHERE id=?', f.id);
     }
   }
-  const keep = new Set(
-    p
-      ? [...papers(JSON.parse(p.draft)), ...papers(p.live && JSON.parse(p.live))].map((x) => x.slice(3, 35))
-      : [],
-  );
+  const keep = new Set(all.flatMap((d) => papers(d)).map((x) => x.slice(3, 35)));
   for (const f of s.all('SELECT id FROM files WHERE user=? AND created<?', u.id, Date.now() - 36e5)) {
     if (!keep.has(f.id)) {
       s.run('DELETE FROM files WHERE id=?', f.id);

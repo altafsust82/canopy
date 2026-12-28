@@ -36,6 +36,8 @@ export type Found = {
   hours?: string;
   own?: { t: string; p?: string }[];
   pics?: string[];
+  /** What each of those pictures is called. */
+  names?: string[];
   saved?: number;
 };
 
@@ -151,7 +153,7 @@ const once = async (
               new Oops(
                 r.statusCode === 404
                   ? 'That page does not exist any more.'
-                  : 'That page did not let Canopy read it. You can add your links by hand.',
+                  : 'That page did not let Canopy read it.',
               ),
               { gone: r.statusCode === 404 || r.statusCode === 410 },
             ),
@@ -287,11 +289,11 @@ const attr = (t: string, n: string) => {
   return m ? un(m[2] ?? m[3] ?? m[4] ?? '') : '';
 };
 const BUILDER =
-  /(^|\.)(linktr\.ee|carrd\.co|start\.page|buffer\.com|bento\.me|read\.cv|tap\.bio|beacons\.ai|lnk\.bio|linkin\.bio|milkshake\.app|about\.me|campsite\.bio|bio\.link|solo\.to|snipfeed\.co|stan\.store|web\.archive\.org|archive\.org)$/;
+  /(^|\.)(linktr\.ee|carrd\.co|start\.page|buffer\.com|bento\.me|read\.cv|tap\.bio|beacons\.ai|lnk\.bio|linkin\.bio|milkshake\.app|about\.me|campsite\.bio|bio\.link|solo\.to|snipfeed\.co|stan\.store|bio\.site|biosites\.com|zaap\.bio|heylink\.me|hey\.link|msha\.ke|taplink\.cc|web\.archive\.org|archive\.org)$/;
 const NOISE =
   /^(privacy|terms|cookie|report|sign up|log ?in|sign in|join|learn more|skip to|menu|home|close|share|subscribe now|get started|create your|make your own|powered by|made with|built with|contact support|help|accept|manage|download the app)/i;
 const SHARE =
-  /(facebook\.com\/(sharer|share)|twitter\.com\/(intent|share)|x\.com\/intent|linkedin\.com\/share|pinterest\.[a-z.]+\/pin\/create|wa\.me\/\?text|t\.me\/share)/i;
+  /(facebook\.com\/(sharer|share)|twitter\.com\/(intent|share)|x\.com\/intent|linkedin\.com\/(share|sharing)|reddit\.com\/submit|line\.me\/(lineit|r\/msg|R\/msg)|kakao\.com\/share|threads\.(net|com)\/intent|bsky\.app\/intent|pinterest\.[a-z.]+\/pin\/create|wa\.me\/\?text|t\.me\/share)/i;
 const old = (u: string) =>
   u.replace(/^https?:\/\/web\.archive\.org\/web\/\d+(?:[a-z_]+)?\/(https?:\/\/)/i, '$1');
 /** The Start Page somebody had at Buffer, live or as a kept copy: "name.start.page". Empty for any other address. */
@@ -323,6 +325,19 @@ const feels = (t: string): string => {
     .sort((a, b) => b[1] - a[1]);
   const [a, b] = sc as [[string, number], [string, number]];
   return a[1] >= 6 && a[1] >= b[1] * 1.3 ? a[0] : '';
+};
+/* a card has a title, and often a sentence under it. The title is the first part with a word in it. */
+const heading = (inner: string): string =>
+  /<(?:div|p|h[1-6]|br)\b/i.test(inner)
+    ? inner.split(/<\/(?:div|p|h[1-6])>|<br\b[^>]{0,200}>/i).find((x) => /\p{L}{2}/u.test(text(x))) || inner
+    : inner;
+/** The address a browser writes at the top of a page it saves, or the one the page gives itself. */
+export const savedFrom = (html: string): string => {
+  const top = html.slice(0, 2e5);
+  const u =
+    /<!-- saved from url=\(\d{1,5}\)(https?:\/\/[^\s]{4,500}) -->/i.exec(top.slice(0, 1500))?.[1] ||
+    attr(/<link\s[^>]{0,300}rel=["']?canonical[^>]{0,600}>/i.exec(top)?.[0] || '', 'href');
+  return /^https?:/i.test(u) && URL.canParse(u) ? u : '';
 };
 export const read = (html: string, url: string, h: Help): Found => {
   html = whole(html);
@@ -431,8 +446,12 @@ export const read = (html: string, url: string, h: Help): Found => {
   }
   for (const { tag, inner } of pairs(html, 'a')) {
     const u = attr(tag, 'href');
+    /* links nobody can see are adverts of the service */
+    if (/\shidden[\s>=]/i.test(tag.replace(/"[^"]*"/g, '""')) || /display:\s*none/i.test(tag)) {
+      continue;
+    }
     if (u && u[0] !== '#') {
-      add(inner || attr(tag, 'aria-label') || '', u);
+      add(heading(inner) || attr(tag, 'aria-label') || '', u);
     }
     const l = links.at(-1);
     if (l && !l.t) {
@@ -442,10 +461,15 @@ export const read = (html: string, url: string, h: Help): Found => {
   const h1 = pairs(html, 'h1').next().value?.inner;
   const title = text(pairs(html, 'title').next().value?.inner || '');
   name = text(name || (own ? meta['og:site_name'] || h1 : h1) || meta['og:title'] || title)
-    .replace(/\s*[|–—·-]\s*(linktree|instagram|carrd|bento|start page|home|official site).*$/i, '')
+    .replace(/^@\S+\s+(?=\S.*link in bio)/i, '')
+    .replace(
+      /\s*[|–—·-]\s*(link in bio|linktree|instagram|carrd|bento|start page|home|official site).*$/i,
+      '',
+    )
     .replace(/^@/, '')
     .slice(0, 40);
   line = text(line)
+    .replace(/^.*\bProfile and social media links for .*$/i, '')
     .replace(/^View .{0,80}?('s|’s) (Linktree|links?).*$/i, '')
     .replace(/^.*\bLinktree\. Make your link do more\.?$/i, '');
   const nets: Record<string, string> = {};

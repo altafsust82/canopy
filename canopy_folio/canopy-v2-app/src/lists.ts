@@ -40,3 +40,41 @@ export const readPrices = (text: string): Bit[] => {
   });
   return out.slice(0, 40);
 };
+
+const STARS = /[★⭐✭✩☆]/u;
+/** Reviews copied from another site: a name, sometimes stars and a date, then the words. An empty line starts the next. */
+export const readReviews = (raw: string, from = ''): { t: string; s: string; d: string }[] =>
+  raw
+    .replace(/\r/g, '')
+    .split(/\n\s*\n/)
+    .map((part) => {
+      const lines = part
+        .split('\n')
+        .map((l) => l.replace(/\s+/g, ' ').trim())
+        .filter(
+          (l) =>
+            l &&
+            !STARS.test(l.charAt(0)) &&
+            !/^(\d+([.,]\d)?\s*(\/|out of)\s*5|\d+ (reviews?|photos?)\b.*|local guide\b.*|(a|an|\d+) (day|week|month|year)s? ago|edited .*|like|share|verified.*)$/i.test(
+              l,
+            ),
+        );
+      const words = (s: string) => s.replace(/^["“„«]+|["”»]+$/g, '').trim();
+      if (!lines.length) return null;
+      /* the short line is the name, before or after the words */
+      const short = (l: string) => l.length <= 40 && (!/[.!?…"”]$/.test(l) || /\p{Lu}\.$/u.test(l));
+      const last = lines[lines.length - 1]!;
+      const first = lines[0]!;
+      const name =
+        lines.length > 1 && short(first)
+          ? (lines.shift(), first)
+          : lines.length > 1 && short(last)
+            ? (lines.pop(), last)
+            : '';
+      const d = words(lines.join(' '));
+      return name && d.length > 3
+        ? { t: name.replace(/^[-–—]\s*/, '').slice(0, 40), s: from.slice(0, 40), d: d.slice(0, 300) }
+        : null;
+    })
+    .filter((x) => x !== null)
+    .slice(0, 20);

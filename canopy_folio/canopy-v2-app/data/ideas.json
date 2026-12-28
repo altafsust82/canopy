@@ -1,0 +1,13 @@
+[
+  { "id": "wallet", "at": "maybe", "t": "My card in a phone wallet", "d": "Show your code from the wallet of your phone, without opening anything." },
+  { "id": "domain", "at": "maybe", "t": "My own web address", "d": "Your page at an address you own." },
+  { "id": "editor-languages", "at": "maybe", "t": "The editor in more languages", "d": "Make and change your page in your own language." },
+  { "id": "shop", "at": "maybe", "t": "Show things from my shop", "d": "A few products beside your services, with a link to buy." },
+  { "id": "team", "at": "maybe", "t": "One page for a whole team", "d": "Everybody with a place of their own on one page." },
+  { "id": "video-top", "at": "maybe", "t": "A short film at the top", "d": "Moving pictures in place of the photo." },
+  { "id": "paid-visits", "at": "next", "t": "Pay when booking", "d": "Take a deposit or the full price by card with a booking." },
+  { "id": "map", "at": "maybe", "t": "Page styles with a real map", "d": "For places people have to find." },
+  { "id": "letters", "at": "done", "t": "News by email", "d": "People sign up on your page, and you write to them from Canopy." },
+  { "id": "copies", "at": "done", "t": "Copies of a page", "d": "One for each season or campaign, back with one tap." },
+  { "id": "five-looks", "at": "done", "t": "Five more page styles", "d": "White room, Swiss poster, Parchment, Tube amp and Neon lime." }
+]

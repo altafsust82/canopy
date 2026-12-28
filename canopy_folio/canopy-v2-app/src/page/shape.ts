@@ -6,7 +6,7 @@ const CORNER: Record<string, string> = { square: '5px', soft: '15px', round: '34
 const LINE: Record<string, string> = { thin: '1.5px', bold: '3px' };
 const CARD =
   '.r,.t,.rw,.inf,.big>*,.act>*,.gs>*,.bt,.br>*,.pj,.card1,.sl,.mb,.gal>*,.film>*,.hd.pc,.sxa,.bdg li,.av1,' +
-  '.pkg,.qa,.vd,.vf,.fl,.sy,.cd0 span,.plc,.lkd';
+  '.pkg,.qa,.vd,.vf,.fl,.sy,.cd0 span,.plc,.lkd,.rqf,.nwf,.nms div,.tp1,.rt1,.kt1,.gvj';
 const ROWS = '.r,.rw,.gs>*,.ls>*,.sv>*,.sl,.li1';
 const LINED = '.r,.t,.rw,.inf,.big>*,.act>*,.gs>*,.bt,.br>*,.pj,.card1,.sl,.mb,.qa,.fl,.sy,.plc';
 const ROOM: Record<string, string> = {

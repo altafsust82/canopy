@@ -29,9 +29,10 @@ export const publishViews = {
     const up = S.acc === 'up';
     const pub = S.after === 'publish';
     const fo = S.after === 'follow' && S.follow;
+    const vote = S.after === 'ideas';
     const x = S.ticket
       ? stepTwo()
-      : `<h1 tabindex="-1">${fo ? 'Follow @' + esc(fo) : up ? (pub ? 'Save it and go live' : 'Make an account') : 'Welcome back'}</h1><p class="sub2">${fo ? 'Following needs a free Canopy account.' : up ? 'So you can change your page from any device.' : 'Sign in to open your page.'}</p>
+      : `<h1 tabindex="-1">${fo ? 'Follow @' + esc(fo) : vote && up ? 'Vote for an idea' : up ? (pub ? 'Save it and go live' : 'Make an account') : 'Welcome back'}</h1><p class="sub2">${fo ? 'Following needs a free Canopy account.' : vote ? 'Voting needs a free Canopy account, so everybody has one vote.' : up ? 'So you can change your page from any device.' : 'Sign in to open your page.'}</p>
 ${S.with.length ? `<div class="idp">${S.with.map((x) => `<button data-idp="${esc(x.id)}">${IDP[x.id] || ''}Continue with ${esc(x.name)}</button>`).join('')}</div><p class="or"><span>or use email</span></p>` : ''}
 <form id="af" novalidate><label class="nf"><span>Email</span><input id="ae" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="200" value="${esc(S.login ?? S.email)}"></label><label class="nf pw"><span>Password${up ? ', 8 characters or more' : ''}</span><input id="ap" type="password" name="password" autocomplete="${up ? 'new' : 'current'}-password" maxlength="200"><button type="button" data-a="peek" aria-pressed="false">Show</button></label><p class="err" id="ax" role="alert">${esc(S.word)}</p><button class="btn">${up ? (pub ? 'Create account and publish' : 'Create account') : pub ? 'Sign in and publish' : 'Sign in'}</button></form>
 ${!up && canKey() ? `<button class="pkb" data-a="keyin">${svg(I.lock, 20, 2)}Use a passkey</button>` : ''}<button class="txt" data-a="flip">${up ? 'I already have an account' : 'I am new here'}</button>`;

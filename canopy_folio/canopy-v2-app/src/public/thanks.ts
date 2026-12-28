@@ -1,4 +1,4 @@
-/* After a tip the visitor comes back from another website. Canopy cannot see whether anything was paid,
+/* After a tip or a donation the visitor comes back from another website. Canopy cannot see whether anything was paid,
    so it thanks for the thought, once, and claims nothing. */
 import { $$, hit } from './dom.ts';
 
@@ -15,8 +15,8 @@ const kept = (v?: string): string => {
 };
 
 document.addEventListener('click', (e) => {
-  const a = hit(e).closest<HTMLElement>('.tpj a');
-  if (a) kept(Date.now() + ' ' + $$('.tpj').indexOf(a.closest<HTMLElement>('.tpj')!));
+  const a = hit(e).closest<HTMLElement>('[data-thx] a');
+  if (a) kept(Date.now() + ' ' + $$('[data-thx]').indexOf(a.closest<HTMLElement>('[data-thx]')!));
 });
 const back = () => {
   if (document.visibilityState !== 'visible') return;
@@ -24,7 +24,7 @@ const back = () => {
   /* less than a moment away is a tap by mistake, an hour away is another day */
   if (!at || Date.now() - at < 3000) return;
   kept('');
-  const t = $$('.tpj')[n!];
+  const t = $$('[data-thx]')[n!];
   if (!t || Date.now() - at > 36e5) return;
   t.querySelector('.thx')?.remove();
   const p = document.createElement('div');

@@ -4,7 +4,10 @@ import { patch } from '../page/patch.ts';
 import { QS, paint } from './share/poster.ts';
 import { S, now } from './state.ts';
 import { count } from './bring.ts';
-import { desk, warm } from './desk.ts';
+import { desk, mailbox, warm } from './desk.ts';
+import { letters } from './acts/post.ts';
+import { copies } from './acts/copies.ts';
+import { event, events } from './acts/events.ts';
 import { fresh } from './api.ts';
 import { eb } from './sheet.ts';
 import { fill, front } from './frame.ts';
@@ -81,6 +84,21 @@ export const draw = (way: Way = 1) => {
   }
   if (S.step === 'cal' && !same) {
     desk();
+  }
+  if (S.step === 'mailbox' && !same) {
+    mailbox();
+  }
+  if (!same && (S.step === 'auto' || S.step === 'news' || S.step === 'write')) {
+    letters();
+  }
+  if (S.step === 'copies' && !same) {
+    copies();
+  }
+  if (S.step === 'events' && !same) {
+    events();
+  }
+  if (S.step === 'event' && !same) {
+    event();
   }
   if (S.step === 'stats' && !same) {
     count();

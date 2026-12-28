@@ -96,6 +96,10 @@ const ADDED = [
   ['highlights', 'highlights'],
   ['tips', 'tips'],
   ['guest_book', 'guest_book'],
+  ['newsletter', 'newsletter'],
+  ['ratings', 'ratings'],
+  ['donations', 'donations'],
+  ['media_kit', 'media_kit'],
 ] as const;
 /** What an owner can keep from assistants, one by one: the names of the parts and the fields they stand for. */
 export const PARTS: Record<string, (keyof Told)[]> = {

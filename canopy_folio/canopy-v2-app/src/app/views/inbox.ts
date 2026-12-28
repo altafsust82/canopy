@@ -7,6 +7,7 @@ import { head as top, I, seg, since, soon, svg } from '../icons.ts';
 import { S, tint } from '../state.ts';
 import { nudge } from '../tools.ts';
 
+const MAIL = 'M4 6.500h16v11H4zM4.500 7l7.500 6 7.500-6';
 const DAY = 864e5;
 const CLOCK = 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4.300l2.700 1.700';
 const FIND = 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4 4';
@@ -239,6 +240,10 @@ export const inboxViews = {
     const l = S.msgs;
     const open = l?.find((m) => m.id === S.mo);
     const head = top();
+    const more =
+      S.page?.cal === null
+        ? ''
+        : `<button class="mlk" data-a="auto">${svg(I.spark, 21, 1.9)}Automatic</button><button class="mlk" data-a="news">${svg(MAIL, 21, 1.9)}News</button>`;
     const how = l?.length
       ? `<div class="bdt">${seg(
           'Show as',
@@ -253,10 +258,10 @@ export const inboxViews = {
     if (!l)
       return `${head}<main class="pub ibx full"><section class="ml"><h1 tabindex="-1">Messages</h1>${soon('Opening your messages', 4)}</section></main>`;
     if (!l.length)
-      return `${head}<main class="pub acc ibx"><h1 tabindex="-1">Messages</h1><div class="none"><i>${svg(I.chat, 34, 1.7)}</i><b>No messages yet</b><p>${S.page?.live ? 'Share your page so people can write to you.' : 'Publish your page so people can write to you.'}</p><button class="btn" data-a="${S.page?.live ? 'code' : 'resume'}">${S.page?.live ? 'Show my QR code' : 'Open my page'}</button></div></main>`;
+      return `${head}<main class="pub acc ibx"><h1 tabindex="-1">Messages</h1><div class="none"><i>${svg(I.chat, 34, 1.7)}</i><b>No messages yet</b><p>${S.page?.live ? 'Share your page so people can write to you.' : 'Publish your page so people can write to you.'}</p><button class="btn" data-a="${S.page?.live ? 'code' : 'resume'}">${S.page?.live ? 'Show my QR code' : 'Open my page'}</button></div>${more ? `<div class="srr mid3">${more}</div>` : ''}</main>`;
     const n = (p: Pile) => l.filter((m) => pile(m) === p).length;
     const heat = l.filter((m) => m.heat && pile(m) === 'ask').length > 1;
-    return `${head}<main class="pub ibx full${open ? ' open' : ''}${S.mb ? ' board' : ''}"><section class="ml"><div class="hd1"><h1 tabindex="-1">Messages</h1>${how}</div><label class="srch">${svg(FIND, 21, 2)}<input id="mq" type="search" maxlength="60" autocomplete="off" placeholder="Search" aria-label="Search your messages" value="${esc(S.mq)}"></label>${
+    return `${head}<main class="pub ibx full${open ? ' open' : ''}${S.mb ? ' board' : ''}"><section class="ml"><div class="hd1"><h1 tabindex="-1">Messages</h1>${how}</div><div class="srr"><label class="srch">${svg(FIND, 21, 2)}<input id="mq" type="search" maxlength="60" autocomplete="off" placeholder="Search" aria-label="Search your messages" value="${esc(S.mq)}"></label>${more}</div>${
       S.mb
         ? board()
         : `<div class="pls1" role="group" aria-label="Which messages">${PILES.map(([k, t]) => `<button data-fl="${k}" aria-pressed="${S.mf === k && !S.mq.trim()}">${t}<b>${n(k) || ''}</b></button>`).join('')}</div>${tagRow()}${heat && S.mf === 'ask' ? `<button class="best" data-hot="${S.hot ? 0 : 1}" aria-pressed="${S.hot}">${svg(S.hot ? I.ok : 'M8 5v14M4.500 15.500L8 19l3.500-3.500M14 7h6M14 12h4M14 17h2', 18, 2.2)}Best chances first</button>` : ''}<div id="mls">${rows()}</div>`

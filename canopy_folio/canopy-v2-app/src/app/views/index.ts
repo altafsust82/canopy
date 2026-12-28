@@ -4,6 +4,9 @@ import { editViews } from './edit.ts';
 import { aiViews } from './ai.ts';
 import { homeViews } from './home.ts';
 import { inboxViews } from './inbox.ts';
+import { postViews } from './post.ts';
+import { copyViews } from './copies.ts';
+import { eventViews } from './events.ts';
 import { publishViews } from './publish.ts';
 import { startViews } from './start.ts';
 
@@ -14,4 +17,7 @@ export const views = (): Record<Step, () => string> => ({
   ...aiViews,
   ...homeViews,
   ...inboxViews,
+  ...postViews,
+  ...copyViews,
+  ...eventViews,
 });

@@ -57,7 +57,11 @@ export const retool = (f?: string) => {
   }
 };
 
-const SHAPES: [key: 'shade' | 'round' | 'edge' | 'room', words: string, choices: [string, string][]][] = [
+const SHAPES: [
+  key: 'shade' | 'round' | 'edge' | 'room' | 'skin' | 'top',
+  words: string,
+  choices: [string, string][],
+][] = [
   [
     'shade',
     'Light',
@@ -66,6 +70,28 @@ const SHAPES: [key: 'shade' | 'round' | 'edge' | 'room', words: string, choices:
       ['light', 'Light'],
       ['dark', 'Dark'],
       ['auto', 'Auto'],
+    ],
+  ],
+  [
+    'top',
+    'Top',
+    [
+      ['', 'As is'],
+      ['split', 'Split'],
+      ['poster', 'Poster'],
+      ['card', 'Card'],
+      ['rail', 'Side'],
+    ],
+  ],
+  [
+    'skin',
+    'Cards',
+    [
+      ['', 'As is'],
+      ['matte', 'Matte'],
+      ['glass', 'Glass'],
+      ['paper', 'Paper'],
+      ['wire', 'Lines'],
     ],
   ],
   [
@@ -80,7 +106,7 @@ const SHAPES: [key: 'shade' | 'round' | 'edge' | 'room', words: string, choices:
   ],
   [
     'edge',
-    'Lines',
+    'Edges',
     [
       ['', 'None'],
       ['thin', 'Thin'],
@@ -99,10 +125,16 @@ const SHAPES: [key: 'shade' | 'round' | 'edge' | 'room', words: string, choices:
 ];
 
 const shapes = () =>
-  `<div class="adj">${SHAPES.map(
-    ([k, t, l]) =>
-      `<div class="ajr"><h2>${t}</h2><div class="seg" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-sh="${k}:${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`,
-  ).join('')}<p class="hint">Auto is light or dark to match each visitor’s phone.</p></div>`;
+  `<div class="adj">${SHAPES.filter(([k]) => k !== 'top' || looks()[S.look] === 'photo')
+    .map(
+      ([k, t, l]) =>
+        `<div class="ajr"><h2>${t}</h2><div class="seg" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-sh="${k}:${v}" aria-pressed="${S[k] === v}">${n}</button>`).join('')}</div></div>`,
+    )
+    .join('')}<p class="hint">${
+    looks()[S.look] === 'photo' && ['split', 'poster'].includes(S.top) && !S.photo && !S.work.length
+      ? 'This top needs a photo. Add one under “You”.'
+      : 'Auto is light or dark to match each visitor’s phone.'
+  }</p></div>`;
 
 /* a reminder with the words ready. The owner reads it, changes it and sends it from their own phone or email. */
 export const nudge = (m: Message) => {

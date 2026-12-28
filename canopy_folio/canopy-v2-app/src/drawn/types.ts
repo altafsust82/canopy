@@ -28,8 +28,10 @@ export type NextId =
   | 'panel-grid';
 /** The last four of the older designs. */
 export type LastId = 'two-tabs' | 'small-site' | 'cut-steel' | 'block-bento';
+/** New in the second release. */
+export type FiveId = 'white-room' | 'swiss-poster' | 'parchment' | 'tube-amp' | 'neon-lime';
 export type SwipeId = 'cards' | 'deck';
-export type DrawnId = TenId | NextId | LastId | SwipeId;
+export type DrawnId = TenId | NextId | LastId | FiveId | SwipeId;
 
 /** Page, words, quieter words, card, hairline, accent, words on the accent, and what only this style needs. */
 export type Palette = [

@@ -34,7 +34,7 @@ const LIGHT: Record<string, string> = {
   cinema: `${S1}{background:#f7f1ea;color:#1d1311}${S1}.lens{background:radial-gradient(ellipse 88% 40% at 96% 11%,#ffd9a8,transparent 74%),radial-gradient(ellipse 84% 36% at 84% 36%,color-mix(in srgb,var(--g1) 26%,transparent),transparent 76%),radial-gradient(ellipse 84% 30% at 0% 69%,color-mix(in srgb,var(--g2) 20%,transparent),transparent 78%),#f7f1ea}${S1} .sh .tt{color:#f7eadb}${S1} .sv>*{border-color:#1d131133}${S1} .gs>*{background:#fff;box-shadow:inset 0 0 0 1px #1d13111f}${S1} :is(.gs small,dt){color:#5b4c47}${S1} .so>*{background:#1d1311;color:#f7eadb}${S1} .br>*{color:#f7eadb}`,
 };
 const NIGHT: Record<string, string> = {
-  photo: `${S1}{background:var(--c)}${S1} .bd{background:radial-gradient(ellipse 95% 58% at 100% 50%,color-mix(in srgb,var(--g1) 50%,transparent),transparent 82%),var(--c);color:#fff}${S1} :is(.r,.t){background:#ffffff1c;box-shadow:inset 0 0 0 1px #ffffff2e;color:#fff}${S1} .act :is(span,a){color:#180b12}${S1} :is(.bd small,dt){color:#ffffffd9}`,
+  photo: `${S1}{background:var(--c);--gs:var(--c);--gc:#ffffff1c}${S1} .bd{background:radial-gradient(ellipse 95% 58% at 100% 50%,color-mix(in srgb,var(--g1) 50%,transparent),transparent 82%),var(--c);color:#fff}${S1} :is(.r,.t){background:#ffffff1c;box-shadow:inset 0 0 0 1px #ffffff2e;color:#fff}${S1} .act :is(span,a){color:#180b12}${S1} :is(.bd small,dt){color:#ffffffd9}`,
   wall: `${S1}{background:#171412;color:#f3ece4}${S1} .nm{color:inherit}${S1} :is(.jb,.un,.ls small,dt){color:#cfc3b8}${S1} .bt{background:#f3ece4;color:#171412!important}${S1} .bt.lt{background:none;color:#f3ece4!important;box-shadow:inset 0 0 0 1px #f3ece466}${S1} .ls,${S1} .ls>*{border-color:#f3ece43d}${S1} .so>*{background:#f3ece4;color:#171412!important}${S1} .lit{background:linear-gradient(#2a2420,#1d1916 62%,#171412)}${S1} .lit::before{opacity:.16}${S1} .lit::after{background:linear-gradient(#17141200,#171412)}`,
 };
 
@@ -117,6 +117,8 @@ const SET_COLOURS: Record<SetId, Palettes> = {
   },
 };
 
+/** Cards of glass let the page through. */
+const thin = (p: Palette): Palette => p.with(3, `color-mix(in srgb,${p[3]} 80%,transparent)`) as Palette;
 const variables = ([page, ink, soft, card, line, accent, onAccent, extra]: Palette): string =>
   `.fnt{--bg:${page};--ink:${ink};--soft:${soft};--cd:${card};--hl:${line};--a:${accent};--at:${onAccent}` +
   `${extra ? ';' + extra : ''}}`;
@@ -126,7 +128,9 @@ const when = (scheme: 'light' | 'dark', css = ''): string =>
 /** The rules for the shade this page has. */
 export const shade = (id: string, me: Me, tint: Tint): string => {
   if (isSet(id)) {
-    const [light, dark] = SET_COLOURS[id]({ hex }, tint, me).map(variables) as [string, string];
+    const [light, dark] = SET_COLOURS[id]({ hex }, tint, me).map((p) =>
+      variables(me.skin === 'glass' ? thin(p) : p),
+    ) as [string, string];
     return me.shade === 'auto' ? light + when('dark', dark) : isDark(id, me) ? dark : light;
   }
   if (me.shade === 'light') return LIGHT[id] ?? '';

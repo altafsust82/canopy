@@ -27,6 +27,15 @@ type Once = { id: string; type: string; until: number };
 const words = (v: unknown): string[] =>
   Array.isArray(v) ? (v as unknown[]).slice(0, 20).filter((x): x is string => typeof x === 'string') : [];
 
+/** Carries what a practice booking showed out of the transaction that is taken back. */
+class Tried extends Error {
+  seen: object;
+  constructor(seen: object) {
+    super('tried');
+    this.seen = seen;
+  }
+}
+
 export const visitor = (C: Core) => {
   const { get, all, run, safe, slow, rules, open, byKey, whoOf } = C;
 
@@ -204,8 +213,8 @@ export const visitor = (C: Core) => {
     ...giftVisitor(C),
     ...pollVisitor(C),
     ...crewVisitor(C),
-    'GET open'({ query }) {
-      const { w, c, r } = open(query.who),
+    'GET open'({ query, owner }) {
+      const { w, c, r } = open(query.who, owner),
         one = ticketOf(c.id, query.o),
         shown = r.types.filter((t) => (one ? t.id === one.type : !t.hidden || t.id === query.v));
       return {
@@ -241,9 +250,9 @@ export const visitor = (C: Core) => {
     },
 
     /* what a code is worth, before booking */
-    'POST code'({ body, ip }) {
+    'POST code'({ body, ip, owner }) {
       slow('p' + ip, 30, 60);
-      const { c, r } = open(body.who),
+      const { c, r } = open(body.who, owner),
         code = text(body.code, 30),
         t = typeOf(r, body.type),
         day = local(r.tz, Date.now()).date,
@@ -256,9 +265,9 @@ export const visitor = (C: Core) => {
     },
 
     /* free start times for one kind of visit. "first" is the next free moment, so an empty month can point to a full one. */
-    'GET times'({ query, ip }) {
+    'GET times'({ query, ip, owner }) {
       slow('t' + ip, 400, 10);
-      const { c, r } = open(query.who),
+      const { c, r } = open(query.who, owner),
         had = query.t ? byKey(query.t, query.id) : null,
         b = had?.cal === c.id ? had : null,
         base = b ? r.types.find((t) => t.id === b.type) : typeOf(r, query.type),
@@ -290,9 +299,9 @@ export const visitor = (C: Core) => {
     },
 
     /* the same time every week, or every second or fourth: which of those dates are free? */
-    'GET again'({ query, ip }) {
+    'GET again'({ query, ip, owner }) {
       slow('t' + ip, 400, 10);
-      const { c, r } = open(query.who),
+      const { c, r } = open(query.who, owner),
         base = typeOf(r, query.type),
         start = Number(query.start),
         weeks = [1, 2, 4].includes(Number(query.weeks)) ? Number(query.weeks) : 1,
@@ -312,9 +321,10 @@ export const visitor = (C: Core) => {
       };
     },
 
-    async 'POST book'({ body, ip, base, quiet }) {
+    async 'POST book'({ body, ip, base, quiet, owner }) {
       if (body.site) return { key: '', start: 0 };
-      const { w, c, r } = open(body.who),
+      const { w, c, r } = open(body.who, owner),
+        trial = body.try === true,
         one = ticketOf(c.id, body.once),
         plain = typeOf(r, one ? one.type : body.type),
         { type, names, cost } = sized(plain, words(body.extras)),
@@ -327,6 +337,9 @@ export const visitor = (C: Core) => {
         addr = text(body.addr, 160);
       if (type.place === 'yours' && !addr) throw new No(400, 'Add the address to come to.', 'addr');
       if (starts.length > 1 && !plain.repeat) throw new No(400, 'This visit cannot be repeated.');
+      /* practice: everything happens as for a client, then all of it is taken back */
+      if (trial && c.owner !== owner) throw new No(403, 'Only the owner of this calendar can practise.');
+      if (!trial && !r.on) throw new No(404, 'This calendar is not open for bookings.');
       const more: More = { answers: answers(plain, body.answers), extras: names };
       const by = typeof body.made === 'string' && body.made ? C.helper?.(c.owner, body.made) : '';
       if (by) more.by = by.slice(0, 40);
@@ -335,8 +348,11 @@ export const visitor = (C: Core) => {
         via = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? C.named(host).slice(0, 60) : '';
       if (r.policy && body.agree !== true)
         throw new No(400, 'Please accept the rules for bookings.', 'agree');
-      slow('b' + ip, 10, 60);
-      slow('c' + c.id, 120, 60);
+      if (trial) slow('y' + c.id, 60, 60);
+      else {
+        slow('b' + ip, 10, 60);
+        slow('c' + c.id, 120, 60);
+      }
       const code = text(body.pass, 30);
       if (code) slow('p' + ip, 30, 60);
       C.near.delete(c.id);
@@ -347,7 +363,7 @@ export const visitor = (C: Core) => {
         Object.values(get<Record<string, string | number>>('SELECT * FROM cal_once WHERE id=?', one.id)!);
       let key = '';
       const made: string[] = [];
-      safe(() => {
+      const write = () => {
         const now = Date.now();
         if (r.each) {
           const ahead = C.count(
@@ -419,7 +435,21 @@ export const visitor = (C: Core) => {
             run('UPDATE cal_bookings SET due=0 WHERE id=?', k);
             C.fresh(k, true);
           }
-      });
+        if (trial) {
+          const l = made.map((k) => get<Booking>('SELECT * FROM cal_bookings WHERE id=?', k)!),
+            sum = card && !r.ask ? cents(l.reduce((a, b) => a + b.price, 0)) : 0;
+          throw new Tried({
+            ...{ key: '', ...seenBy(byKey(key), w, base), due: 0 },
+            tried: { open: r.on, sum, must: first && sum > 0, ...C.reach.would(c, l) },
+          });
+        }
+      };
+      try {
+        safe(write);
+      } catch (e) {
+        if (e instanceof Tried) return e.seen;
+        throw e;
+      }
       const rows = made.map((k) => get<Booking>('SELECT * FROM cal_bookings WHERE id=?', k)!);
       if (card && !r.ask && rows.some((b) => b.price > 0))
         try {
@@ -439,9 +469,9 @@ export const visitor = (C: Core) => {
     },
 
     /* nothing suits: leave a name for when a place comes free */
-    'POST queue'({ body, ip }) {
+    'POST queue'({ body, ip, owner }) {
       if (body.site) return { ok: 1 };
-      const { c, r } = open(body.who),
+      const { c, r } = open(body.who, owner),
         type = typeOf(r, body.type),
         { name, reply } = contact(body),
         today = local(r.tz, Date.now()).date,

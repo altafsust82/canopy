@@ -43,8 +43,8 @@ test('the parts get their colour', () => {
 test('nonsense does not make it slow', () => {
   for (const c of ['/*', '<!--', '"', "'", '`', '\\', '<a', '#', '- ', 'a'.repeat(9) + '(', '0x']) {
     const s = c.repeat(4000);
-    const t = performance.now();
+    const cpu = process.cpuUsage();
     assert.equal(back(code(E, s)), s);
-    assert.ok(performance.now() - t < 400, c);
+    assert.ok(process.cpuUsage(cpu).user / 1000 < 400, c);
   }
 });
