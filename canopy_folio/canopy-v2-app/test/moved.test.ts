@@ -3,8 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { fromBuffer } from '../server/import.ts';
+import { fileURLToPath } from 'node:url';
+import { fromBuffer, read, readText } from '../server/import.ts';
+import { loadLibrary } from '../server/library.ts';
 import { open } from '../server/store.ts';
+
+loadLibrary(fileURLToPath(new URL('..', import.meta.url)));
+const { help } = await import('../server/render.ts');
 
 test('only pages of Buffer count as pages of Buffer', () => {
   for (const [u, ref] of [
@@ -35,4 +40,29 @@ test('a free year is given once for each old page and each account', () => {
   assert.equal(s.count('SELECT count(*) n FROM perks'), 1);
   s.db.close();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a page or a text made to keep the server busy is read in no time', () => {
+  const full = (x: string, n: number) => x.repeat(Math.floor(n / x.length));
+  for (const x of [
+    '<',
+    '<a ',
+    '<a>',
+    '<meta ',
+    '<script',
+    '<script>',
+    '<script type="application/json">',
+    '<svg><style>',
+    '<h1>',
+    '<title>',
+    '&amp;',
+    'a.b@',
+    'a.',
+    '- ',
+  ]) {
+    const t0 = performance.now();
+    read(full(x, 4e5) + '>', 'https://a.example/', help);
+    readText(full(x, 6e4), help);
+    assert.ok(performance.now() - t0 < 1500, `${x} took too long`);
+  }
 });

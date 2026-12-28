@@ -7,7 +7,7 @@ import { S } from './state.ts';
 import { esc } from './dom.ts';
 import { nets } from './nets.ts';
 
-const ownLooks = () => (job(S.job)?.looks || ['two-tabs', 'ledger-lines']).slice(0, 2);
+const ownLooks = () => (job(S.job)?.looks || ['two-tabs', 'small-site']).slice(0, 2);
 
 export const looks = () => {
   const three = first(S.job, job(S.job), S.feel);
@@ -69,7 +69,7 @@ export const page = (id: string, j: string, cls: string, n: number, tag = 'div',
   `<${tag} class="page ${cls}" style="--n:${n}" ${extra}><div class="z"><div data-look="" data-n="${n}" data-card="${card}" data-p="${esc(id + '|' + j)}"></div></div></${tag}>`;
 
 export const nth = (j: string, id: string) =>
-  Math.max(0, (job(j)?.looks || ['two-tabs', 'ledger-lines']).indexOf(id));
+  Math.max(0, (job(j)?.looks || ['two-tabs', 'small-site']).indexOf(id));
 
 export const about1 = (j: string, live: boolean): Me => ({
   name: S.name,

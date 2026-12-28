@@ -14,8 +14,20 @@ export type TenId =
   | 'arch-keystone'
   | 'tile-flip'
   | 'grid-portrait';
+/** The second ten. */
+export type NextId =
+  | 'terminal'
+  | 'home-screen'
+  | 'pop-up-book'
+  | 'film-strip'
+  | 'black-varnish'
+  | 'pipe-run'
+  | 'painted-sign'
+  | 'veg-crate'
+  | 'ledger-lines'
+  | 'panel-grid';
 export type SwipeId = 'cards' | 'deck';
-export type DrawnId = TenId | SwipeId;
+export type DrawnId = TenId | NextId | SwipeId;
 
 /** Page, words, quieter words, card, hairline, accent, words on the accent, and what only this style needs. */
 export type Palette = [

@@ -248,8 +248,38 @@ const un = (s: string) =>
         )
       : (ENT[k.toLowerCase()] ?? m),
   );
+/** A page up to its last ">", so a search for one always ends quickly. */
+const whole = (html: string): string => html.slice(0, html.lastIndexOf('>') + 1);
+/* After the last ">" there is no tag left. Looking for one there, again for every "<", would take very long. */
+const untag = (h: string): string => {
+  const end = h.lastIndexOf('>') + 1;
+  return h.slice(0, end).replace(/<[^>]+>/g, ' ') + h.slice(end);
+};
+type Pair = { tag: string; inner: string; from: number; to: number };
+/** Every <x …>…</x>, in one walk through the page. A page with thousands of tags that never close costs no more. */
+export function* pairs(h: string, name: string): Generator<Pair> {
+  const page = h.slice(0, h.lastIndexOf('>') + 1);
+  const open = new RegExp(`<${name}\\b[^>]*>`, 'gi');
+  const shut = new RegExp(`</${name}>`, 'gi');
+  for (let a = open.exec(page); a; a = open.exec(page)) {
+    shut.lastIndex = open.lastIndex;
+    const b = shut.exec(page);
+    if (!b) return;
+    yield { tag: a[0], inner: page.slice(open.lastIndex, b.index), from: a.index, to: shut.lastIndex };
+    open.lastIndex = shut.lastIndex;
+  }
+}
+const without = (h: string, name: string): string => {
+  let out = '';
+  let at = 0;
+  for (const x of pairs(h, name)) {
+    out += h.slice(at, x.from) + ' ';
+    at = x.to;
+  }
+  return out + h.slice(at);
+};
 export const text = (h: string) =>
-  un(h.replace(/<(script|style|svg|noscript)[^]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' '))
+  un(untag(['script', 'style', 'svg', 'noscript'].reduce(without, h)))
     .replace(/\s+/g, ' ')
     .trim();
 const attr = (t: string, n: string) => {
@@ -295,6 +325,7 @@ const feels = (t: string): string => {
   return a[1] >= 6 && a[1] >= b[1] * 1.3 ? a[0] : '';
 };
 export const read = (html: string, url: string, h: Help): Found => {
+  html = whole(html);
   url = old(url);
   let host = '';
   try {
@@ -350,12 +381,11 @@ export const read = (html: string, url: string, h: Help): Found => {
     links.push({ t, u: x.href });
   };
   /* pages built with Linktree and others carry their content as data */
-  for (const m of html.matchAll(
-    /<script[^>]*(?:id="__NEXT_DATA__"|type="application\/(?:ld\+)?json")[^>]*>([^]*?)<\/script>/gi,
-  )) {
+  for (const { tag, inner } of pairs(html, 'script')) {
+    if (!/id="__NEXT_DATA__"|type="application\/(?:ld\+)?json"/i.test(tag)) continue;
     let j: unknown;
     try {
-      j = JSON.parse(m[1]!);
+      j = JSON.parse(inner);
     } catch {
       continue;
     }
@@ -399,18 +429,18 @@ export const read = (html: string, url: string, h: Help): Found => {
     };
     walk(j, 0);
   }
-  for (const m of html.matchAll(/<a\b([^>]*)>([^]*?)<\/a>/gi)) {
-    const u = attr(m[0].slice(0, m[0].indexOf('>') + 1), 'href');
+  for (const { tag, inner } of pairs(html, 'a')) {
+    const u = attr(tag, 'href');
     if (u && u[0] !== '#') {
-      add(m[2] || attr(m[1] + ' ', 'aria-label') || '', u);
+      add(inner || attr(tag, 'aria-label') || '', u);
     }
     const l = links.at(-1);
     if (l && !l.t) {
-      l.t = attr('<a ' + m[1] + '>', 'aria-label').slice(0, 80);
+      l.t = attr(tag, 'aria-label').slice(0, 80);
     }
   }
-  const h1 = (html.match(/<h1\b[^>]*>([^]*?)<\/h1>/i) || [])[1];
-  const title = text((html.match(/<title[^>]*>([^]*?)<\/title>/i) || [])[1] || '');
+  const h1 = pairs(html, 'h1').next().value?.inner;
+  const title = text(pairs(html, 'title').next().value?.inner || '');
   name = text(name || (own ? meta['og:site_name'] || h1 : h1) || meta['og:title'] || title)
     .replace(/\s*[|–—·-]\s*(linktree|instagram|carrd|bento|start page|home|official site).*$/i, '')
     .replace(/^@/, '')
@@ -463,7 +493,7 @@ export const read = (html: string, url: string, h: Help): Found => {
 };
 /** Whose profile this is, from the title it gives to other apps: "Ada (@ada) on X" is Ada. */
 export const called = (html: string): string => {
-  const m = (html.match(/<meta\b[^>]*>/gi) || []).find((t) => attr(t, 'property') === 'og:title');
+  const m = (whole(html).match(/<meta\b[^>]*>/gi) || []).find((t) => attr(t, 'property') === 'og:title');
   return text((m && attr(m, 'content')) || '')
     .replace(/\s*(\(@?[\w.]+\)|[|•–—·-]\s).*$/, '')
     .slice(0, 40);
@@ -539,13 +569,15 @@ export const oldGoogle = async (typed: string, h: Help): Promise<Found> => {
 /* words and links somebody copied by hand: "My shop: shop.com", a name above its link, or "Instagram: @me" */
 export const readText = (t: string, h: Help): Found => {
   const e = (s: string) => s.replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';');
-  const LK = /(?:https?:\/\/|www\.)[^\s<>"]+|(?<![@\w.])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"]*)?/i;
-  const MAIL = /[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}/;
+  const LK =
+    /(?:https?:\/\/|www\.)[^\s<>"]+|(?<![@\w.])(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}(?:\/[^\s<>"]*)?/i;
+  const MAIL = /[^\s@<>"']{1,64}@[^\s@<>"']{1,250}\.[^\s@<>"']{2,63}/;
   const said: string[] = [];
   const as: string[] = [];
   let wait = '';
   for (const raw of t.slice(0, 2e5).split(/\r?\n/).slice(0, 400)) {
     const l = raw
+      .slice(0, 2000)
       .replace(/\s+/g, ' ')
       .replace(/^[-*•\d.)\s]+(?=\S)/, '')
       .trim();

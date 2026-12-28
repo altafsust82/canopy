@@ -1,6 +1,6 @@
 /* Drawings used by the ten drawn styles. They are plain SVG and take their colours from the page. */
 
-const art = (vb: string, x: string, c = '', o = ''): string =>
+export const art = (vb: string, x: string, c = '', o = ''): string =>
   '<svg class="ar ' + c + '" viewBox="' + vb + '" aria-hidden="true"' + o + '>' + x + '</svg>';
 /* one decimal is enough for a drawing */
 const f1 = (n: number): number => +n.toFixed(1);

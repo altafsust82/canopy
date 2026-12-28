@@ -22,6 +22,8 @@ test('no style from outside the page lands on a part of the page', () => {
     for (const m of s.matchAll(/' ([a-z][\w-]*)'/g)) drawn.add(m[1]!);
   }
   assert.ok(drawn.has('ab') && drawn.has('nm'), 'the classes of the page were found');
+  /* the page itself wears these: a part with the same name would take its colours away */
+  for (const c of ['dk', 'au', 'front']) assert.ok(!drawn.has(c), `${c} belongs to the whole page`);
   const css = fs
     .readFileSync(path.join(root, 'public.css'), 'utf8')
     .replace(/\/\*[^]*?\*\//g, '')

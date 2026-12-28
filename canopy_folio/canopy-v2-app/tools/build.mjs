@@ -5,9 +5,9 @@ const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'),P=f=>pat
 const order=[...Array.from({length:24},(_,i)=>`d${i+1}.js`),'icons.js','links.js','social.js','fv.js','near.js','front.js','kit.js','run.js'];
 const kit=R('kit.js').split('\n'),at=s=>{const i=kit.findIndex(l=>l.startsWith(s));if(i<0)throw Error('kit.js has no '+s);return i},soc=R('icons.js').split('\n').find(l=>l.startsWith('const SOC='));
 /* The older designs that are still offered. The other sources stay in profiles/, so any of them can come back by adding its name here.
-   Ten that were drawn again are full styles in src/drawn/. PER: what a kind of work gets when its own designs are not on the list. */
-const KEEP=['two-tabs','small-site','ledger-lines','painted-sign','cut-steel','pipe-run','panel-grid','block-bento','home-screen','pop-up-book','film-strip','terminal','black-varnish','veg-crate'];
-const PER=[['cut-steel','pipe-run','panel-grid'],['veg-crate','painted-sign','small-site'],['painted-sign','small-site','block-bento'],['ledger-lines','small-site','home-screen'],['block-bento','film-strip','home-screen'],['pop-up-book','ledger-lines','small-site'],['two-tabs','ledger-lines','small-site'],['film-strip','block-bento','terminal'],['film-strip','block-bento','black-varnish'],['veg-crate','painted-sign','black-varnish'],['painted-sign','block-bento','veg-crate'],['pop-up-book','block-bento','film-strip'],['black-varnish','film-strip','block-bento']];
+   Twenty that were drawn again are full styles in src/drawn/. PER: what a kind of work gets when its own designs are not on the list. */
+const KEEP=['two-tabs','small-site','cut-steel','block-bento'];
+const PER=[['cut-steel','two-tabs'],['small-site','block-bento'],['small-site','block-bento'],['small-site','two-tabs'],['block-bento','two-tabs'],['small-site','block-bento'],['two-tabs','small-site'],['block-bento','two-tabs'],['block-bento','two-tabs'],['block-bento','small-site'],['block-bento','small-site'],['block-bento','small-site'],['block-bento','two-tabs']];
 const parses=t=>{try{new Function(t);return true}catch{return false}},found=new Set();
 /* takes out the designs that are not kept: each one is a single call that starts a line */
 const only=s=>{const L=s.split('\n'),o=[];for(let i=0;i<L.length;i++){const m=L[i].match(/^(?:n\("[^"]*","[^"]*",|d\()"([a-z0-9-]+)",/);if(!m){o.push(L[i]);continue}let j=i;while(!parses(L.slice(i,j+1).join('\n')))if(++j>=L.length)throw Error('cannot read '+m[1]);if(KEEP.includes(m[1])){found.add(m[1]);o.push(...L.slice(i,j+1))}i=j}return o.join('\n')};

@@ -4,7 +4,7 @@
 import * as art from './art.ts';
 import type { Helpers, Page, Row, TenId } from './types.ts';
 
-const centred = (html: string): string => `<div class="ctr">${html}</div>`;
+export const centred = (html: string): string => `<div class="ctr">${html}</div>`;
 const letters = (word: string): string[] => [...word]; // whole letters, so an accent or emoji is never cut
 /** A poster name: one line under another, as big as fits. */
 const poster = ({ E, n, tag, lines, px }: Page, width: number, largest: number): string => {
@@ -12,8 +12,8 @@ const poster = ({ E, n, tag, lines, px }: Page, width: number, largest: number):
   return `<${tag} class="nm" style="${px(s)}">${l.map((x) => `<span>${E(x)} </span>`).join('')}</${tag}>`;
 };
 
-/** What every one of the ten starts from. */
-const parts = (c: Page, h: Helpers) => {
+/** What every drawn style starts from. */
+export const parts = (c: Page, h: Helpers) => {
   const { work, face } = c;
   const pic = work[0] || face;
   const left = work.slice(1);
@@ -34,7 +34,7 @@ const parts = (c: Page, h: Helpers) => {
   return {
     pic,
     /** Extra class for a picture that is a portrait, not a photo of the work. */
-    portrait: pic === face ? ' p' : '',
+    portrait: pic && pic === face ? ' p' : '',
     left,
     list,
     /** Photos, projects, accounts and facts. */

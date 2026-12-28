@@ -1,5 +1,6 @@
 /* The colours of each style, light and dark. A colour the owner picked (me.tone) turns the whole set to that hue. */
-import type { DrawnId, Mixer, Palettes, SwipeId, TenId } from './types.ts';
+import { NEXT_PALETTES } from './next-palettes.ts';
+import type { DrawnId, Mixer, NextId, Palettes, SwipeId, TenId } from './types.ts';
 
 export const TEN: readonly TenId[] = [
   'leafy-gate',
@@ -13,9 +14,21 @@ export const TEN: readonly TenId[] = [
   'tile-flip',
   'grid-portrait',
 ];
+export const NEXT: readonly NextId[] = [
+  'terminal',
+  'home-screen',
+  'pop-up-book',
+  'film-strip',
+  'black-varnish',
+  'pipe-run',
+  'painted-sign',
+  'veg-crate',
+  'ledger-lines',
+  'panel-grid',
+];
 export const SWIPE: readonly SwipeId[] = ['cards', 'deck'];
 /** Every style in this folder, in the order people see them. */
-export const IDS: readonly DrawnId[] = [...TEN, ...SWIPE];
+export const IDS: readonly DrawnId[] = [...TEN, ...NEXT, ...SWIPE];
 
 /** 1: the version drawn in Figma is the dark one, so a page starts dark until its owner says otherwise. */
 export const DARK: Readonly<Record<DrawnId, 0 | 1>> = {
@@ -29,6 +42,16 @@ export const DARK: Readonly<Record<DrawnId, 0 | 1>> = {
   'arch-keystone': 1,
   'tile-flip': 0,
   'grid-portrait': 0,
+  terminal: 1,
+  'home-screen': 0,
+  'pop-up-book': 0,
+  'film-strip': 0,
+  'black-varnish': 1,
+  'pipe-run': 0,
+  'painted-sign': 1,
+  'veg-crate': 0,
+  'ledger-lines': 0,
+  'panel-grid': 0,
   cards: 0,
   deck: 0,
 };
@@ -42,6 +65,14 @@ export const FONTS: readonly DrawnId[] = [
   'coffee-counter',
   'food-truck',
   'arch-keystone',
+  'terminal',
+  'pop-up-book',
+  'film-strip',
+  'black-varnish',
+  'painted-sign',
+  'veg-crate',
+  'ledger-lines',
+  'panel-grid',
 ];
 
 /* the glow behind a swipe card */
@@ -376,6 +407,7 @@ export const PALETTES: Record<DrawnId, Palettes> = {
       ],
     ];
   },
+  ...NEXT_PALETTES,
   cards: swipe,
   deck: swipe,
 };

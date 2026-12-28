@@ -22,6 +22,25 @@ const feels = (feel = ''): Three | undefined => (Object.hasOwn(FEEL, feel) ? FEE
 
 /* the drawn style made for this work */
 const MADE: [RegExp, string][] = [
+  [/plumb|heating|boiler|drain|^(bathroom fitter|air conditioning technician|pool cleaner)$/i, 'pipe-run'],
+  [
+    /^(it support|web developer|app developer|coding teacher|ai consultant|.*software.*|.*programmer)$/i,
+    'terminal',
+  ],
+  [/^(ux designer|web designer|product designer|social media manager|phone repair)$/i, 'home-screen'],
+  [/^(babysitter|nanny|daycare|storyteller|children[’']s entertainer|.*nursery.*|toy shop)$/i, 'pop-up-book'],
+  [/^(videographer|filmmaker|video editor|film studio)$/i, 'film-strip'],
+  [/nail|lash|^(brow artist|beautician|beauty creator)$/i, 'black-varnish'],
+  [
+    /^(clothing shop|bookshop|sign painter|tailor|locksmith|dog groomer|gift shop|antiques?.*)$/i,
+    'painted-sign',
+  ],
+  [/grocer|farm|fruit|vegetable|market stall|^(butcher|meal prep cook)$/i, 'veg-crate'],
+  [
+    /^(accountant|bookkeeper|tax preparer|financial planner|copywriter|resume writer|book club|writer|author)$/i,
+    'ledger-lines',
+  ],
+  [/comic|cartoon|^(illustrator|animator|comedian|comedy club)$/i, 'panel-grid'],
   [/^(florist|plant shop|gardener|dietitian|acupuncturist|doula|midwife|home organiser)$/i, 'leafy-gate'],
   [
     /^(event planner|wedding dj|bartender|caterer|mc and host|balloon decorator|children|magician|singer|violinist|pianist)/i,

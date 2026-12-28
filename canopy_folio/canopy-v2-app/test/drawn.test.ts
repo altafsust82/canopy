@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { css, DARK, draw, IDS, V } from '../src/drawn/index.ts';
 import type { Helpers, Page, Row } from '../src/drawn/types.ts';
+import { hex } from '../src/page/colour.ts';
 
 const E = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const row = (cls: string) => (o: Row) => `<p class="${cls}">${o.i ?? ''}${E(o.t)}</p>`;
@@ -96,3 +97,41 @@ for (const id of IDS) {
     assert.ok(css(id, 'BASE').startsWith('BASE') && !css(id, '').includes('undefined'));
   });
 }
+
+test('words are easy to read in every look, light and dark, in every colour an owner can pick', () => {
+  const rgb = (c: string) => [1, 3, 5, 7].map((i) => (c.length > i ? parseInt(c.slice(i, i + 2), 16) : 255));
+  const over = (top: string, below: string): number[] => {
+    const [a, b] = [rgb(top), rgb(below)];
+    return [0, 1, 2].map((i) => (a[i]! * a[3]! + b[i]! * (255 - a[3]!)) / 255);
+  };
+  const light = (c: number[]) =>
+    [0.2126, 0.7152, 0.0722].reduce((n, w, i) => {
+      const v = c[i]! / 255;
+      return n + w * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  const apart = (a: number[], b: number[]) => {
+    const [x, y] = [light(a), light(b)].sort((p, q) => q - p) as [number, number];
+    return (x + 0.05) / (y + 0.05);
+  };
+  const weak: string[] = [];
+  for (const id of IDS)
+    for (const h of [0.05, 5.76, 4.92, 4.42, 3.42, 2.62, 0.85, 0.3])
+      for (const tone of ['', 'teal'])
+        V[id]({ hex }, { h, c: '#8a1f4f', soft: '#f6dbe6', g1: '#8a1f4f', g2: '#d37db8' }, { tone }).forEach(
+          ([page, ink, soft, card, , accent, on, more = ''], i) => {
+            const at = (words: string, t: number[]) => apart(over(words, page), t);
+            /* a pale card on a dark page brings its own ink */
+            const own = (name: string) => new RegExp(`--${name}:(#\\w+)`).exec(more)?.[1];
+            const [bg, box] = [over(page, page), over(card, page)];
+            for (const [what, n] of [
+              ['words', at(ink, bg)],
+              ['small words', at(soft, bg)],
+              ['words on a card', at(own('ct') || ink, box)],
+              ['small words on a card', at(own('cs') || soft, box)],
+              ['button', at(on, over(accent, page))],
+            ] as [string, number][])
+              if (n < 4.5) weak.push(`${id} ${i ? 'dark' : 'light'} ${h}: ${what} ${n.toFixed(2)}`);
+          },
+        );
+  assert.deepEqual([...new Set(weak)], []);
+});

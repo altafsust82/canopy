@@ -19,7 +19,7 @@ A page for your work in seconds: say what you do, add where people can find you,
 - Messages with search, ready answers, private notes, a day to come back and a board from New to Won.
 - A check of links and missing details before publishing.
 - Messages from visitors, work photos, following, a QR code and a link preview picture.
-- 34 page looks, two of them made of cards people swipe through, each with light, dark and automatic.
+- 34 page looks, two of them made of cards people swipe through, each with light, dark and automatic. Each job sees the looks that fit it first: copper pipes for a plumber, a comic page for an illustrator.
 - Other calendars block busy times, and video bookings get a private room.
 - Booking: visitors pick a free time, with classes, repeat visits, extras, a team and a waiting list. This is [Canopy Calendar](canopy_folio/canopy-calendar/), which also runs on its own.
 - The calendar writes to people before their visit, takes card payments through Invoice Optic, sells gift cards and speaks five languages.
