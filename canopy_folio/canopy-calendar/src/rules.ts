@@ -37,6 +37,7 @@ const PLAIN: Omit<Visit, 'id' | 'name' | 'mins' | 'place'> = {
   extras: [],
   staff: [],
   needs: [],
+  months: [],
 };
 const MORE: Omit<
   Rules,
@@ -247,6 +248,13 @@ export const clean = (
       extras: extras(t.extras),
       staff: only(t.staff, known),
       needs: only(t.needs, have),
+      months: Array.isArray(t.months)
+        ? ((l) => (l.length === 12 ? [] : l))(
+            [...new Set(t.months as unknown[])]
+              .filter((m): m is number => Number.isInteger(m) && (m as number) >= 1 && (m as number) <= 12)
+              .sort((a, b) => a - b),
+          )
+        : [],
     };
   });
   if (types.some((t) => !t.name)) return { error: 'Give every visit a name.' };

@@ -18,7 +18,7 @@ export const api = async (m: 'GET' | 'POST' | 'PUT', u: string, b?: Blob | objec
       method: m,
       signal: AbortSignal.timeout?.(b instanceof Blob && b.size > 1.5e6 ? 115e3 : 6e4),
       headers: {
-        ...(S.user && !/sign(in|up)$/.test(u) ? { 'x-canopy-who': S.user.id } : {}),
+        ...(S.user && !/(sign(in|up)|step|passkey\/in)$/.test(u) ? { 'x-canopy-who': S.user.id } : {}),
         ...(b instanceof Blob
           ? { 'content-type': b.type || 'image/jpeg' }
           : b
@@ -82,8 +82,14 @@ export const pack = (): Saved => ({
   room: S.room,
   extra: S.extra,
   pin: S.pin,
+  bye: S.bye,
+  ban: S.ban,
   ai: S.ai,
   shy: S.shy,
+  adult: S.adult,
+  less: S.less,
+  hint: S.hint,
+  mute: S.mute,
   mark: S.mark,
   marked: S.marked,
   markBy: S.markBy,

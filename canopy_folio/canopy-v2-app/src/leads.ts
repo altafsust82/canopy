@@ -12,6 +12,9 @@ export type Asked = {
   soon: string;
   /** Where they came from: "Google", "Instagram". */
   via: string;
+  /** A request form: which one, and the day it asks for. */
+  form?: string;
+  day?: string;
 };
 export type Known = {
   /** They wrote or booked before. */
@@ -43,7 +46,7 @@ export const lead = (m: Asked, k: Known): Lead => {
   else if (m.soon === 'look') l.push([-14, 'Only asking for now']);
   else if (calm) l.push([-14, 'Not in a hurry']);
   else if (FAST.test(text)) l.push([34, 'Sounds urgent']);
-  else if (NEAR.test(text)) l.push([18, 'Has a date in mind']);
+  else if (m.day || NEAR.test(text)) l.push([18, 'Has a date in mind']);
 
   const sum = text.match(SUM);
   if (sum)
@@ -67,6 +70,7 @@ export const lead = (m: Asked, k: Known): Lead => {
     cost = k.prices[m.about] || 0;
   if (cost && known.length > 1 && cost >= known[Math.floor(known.length * 0.67)]!)
     l.push([16, `Asks about ${m.about}, one of your higher prices`]);
+  else if (m.form) l.push([10, 'Answered your questions']);
   else if (m.about) l.push([10, 'Asks about ' + m.about]);
 
   if (READY.test(text)) l.push([12, 'Ready to go ahead']);
@@ -84,3 +88,14 @@ export const lead = (m: Asked, k: Known): Lead => {
     .map(([, w]) => w);
   return { heat, why };
 };
+
+const BOSS =
+  /\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(previous|prior|above|earlier|all|your|any|the)\b[^.\n]{0,30}\b(instructions?|prompts?|rules|guidelines|messages?)\b|\b(system|developer) (prompt|message|instructions?)\b|\byou are (now|no longer) (an?|in)\b|\b(ai|llm|language model|assistants?|chatgpt|claude|gemini|copilot)\b[^.\n]{0,40}\b(must|should|need to|have to|please)\b[^.\n]{0,60}\b(send|forward|reply|reveal|delete|open|visit|run|approve|transfer|share|say|write)\b|<\/?(system|instructions?|assistant|tool_call)\b|\[\/?(inst|system)\]|\bdo not (tell|inform|mention)\b[^.\n]{0,30}\b(user|owner|human)\b|\bjailbreak\b/i;
+/** Words that try to tell an assistant what to do. A person is warned; nothing is hidden or deleted. */
+export const bossy = (text: string): boolean =>
+  BOSS.test(
+    text
+      .slice(0, 6000)
+      .normalize('NFKC')
+      .replace(/\p{Cf}/gu, ''),
+  );

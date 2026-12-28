@@ -7,3 +7,7 @@ import './assistant.ts';
 import './follow.ts';
 import './swipe.ts';
 import './parts.ts';
+import './ask.ts';
+import './show.ts';
+import './review.ts';
+import './viewer.ts';

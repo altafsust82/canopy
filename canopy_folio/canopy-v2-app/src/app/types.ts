@@ -1,6 +1,6 @@
 /* What the app holds while somebody works on their page, and what the server tells it. */
 import type { Kind } from '../page/library.ts';
-import type { Block, BlockKind, Detail, Moment, OwnLink, Project } from '../types.ts';
+import type { Block, BlockKind, Bye, Detail, Moment, Note, OwnLink, Post, Project, Said } from '../types.ts';
 
 /** The screens. */
 export type Step =
@@ -21,6 +21,7 @@ export type Step =
   | 'people'
   | 'stats'
   | 'code'
+  | 'meet'
   | 'rename'
   | 'ai'
   | 'cal';
@@ -55,8 +56,15 @@ export type Saved = {
   room: string;
   extra: Block[];
   pin: string;
+  bye: Bye;
+  ban: string;
   ai: boolean;
   shy: boolean;
+  /** Only for adults: visitors say so first. */
+  adult?: boolean;
+  less?: boolean;
+  hint?: string;
+  mute?: string[];
   mark: boolean;
   marked: Record<string, string>;
   markBy: string;
@@ -83,6 +91,9 @@ export type Account = {
   password: boolean;
   seats: number;
   linked: string[];
+  /** A code after the password is on, and the devices with a passkey. */
+  steps: boolean;
+  keys: { id: string; name: string; at: number }[];
   /** The first year of Canopy Pro is promised to them. */
   pro?: boolean;
 };
@@ -120,6 +131,17 @@ export type Mine = {
   bots: number;
   /** How many messages became work. */
   won: number;
+  /** Notes and reviews that wait for a yes, and people on a waiting list who were not told yet. */
+  wait: number;
+  joined: number;
+  /** What came in from others and shows on the page. */
+  alive: {
+    posts?: Record<string, Post[]>;
+    notes?: Note[];
+    said?: Said[];
+    /** Lists of posts that stopped answering, and when they last did. */
+    stuck?: { u: string; good: number }[];
+  };
 };
 /** Who is here. Most answers of the server carry it. */
 export type Who = {
@@ -152,15 +174,49 @@ export type Message = {
   note: string;
   later: number;
   stage: Stage;
+  /** Tags, one on each line. */
+  tags: string;
+  /** A request form: which one, the questions with their answers, the day they ask for and whether something is on it already. */
+  form: string;
+  answers: [question: string, answer: string][];
+  day: string;
+  busy?: boolean;
+  held?: boolean;
+  /** The advert or post they came through, the assistant that wrote it, and what they agreed to. */
+  camp: string;
+  bot: string;
+  okay: string;
+  /** Files they sent. */
+  files?: { id: string; kind: 'jpg' | 'png' | 'pdf'; size: number }[];
+  /** It holds words that try to steer an assistant. */
+  warn?: boolean;
+  /** A link for a review was made, and whether they wrote one. */
+  asked?: 0 | 1 | 2;
   /** An answer being written, before it is sent. */
   txt?: string;
 };
 export type Stage = '' | 'new' | 'talk' | 'quote' | 'won';
 /** An answer somebody uses again and again. */
 export type Ready = { id: string; name: string; body: string };
+/** The page as assistants get it, and the parts that can be kept back. */
+export type Sees = { data: object; parts: { id: string; n: number; on: boolean }[] };
 /** Something an assistant did on the page. */
 export type Asked = { at: number; who: string; tool: string; ok: number };
 export type Someone = { name: string; un: string; job: string; photo: string; at: number };
+/** What waits for the owner's yes, and who is on a list. */
+export type Crowd = {
+  notes: { id: string; name: string; body: string; answer: string; at: number; shown: number }[];
+  joins: { id: string; what: string; name: string; reply: string; at: number; told: number }[];
+  reviews: {
+    id: string;
+    name: string;
+    body: string;
+    stars: number;
+    asked: number;
+    at: number;
+    shown: number;
+  }[];
+};
 export type People = { following: Someone[]; followers: Someone[]; all: number };
 export type Numbers = {
   days: number;
@@ -172,8 +228,15 @@ export type Numbers = {
   books: number;
   direct: number;
   paid: { n: number; sum: number };
+  /** What came in through links that an assistant prepared. */
+  helped: { msgs: number; books: number; sum: number };
+  /** Day by day, and what each service brought in. */
+  lines?: { views: number[]; taps: number[]; touch: number[] };
+  earned?: { t: string; sum: number }[];
   top: { label: string; n: number }[];
   from: { label: string; n: number }[];
+  /** Adverts and posts, from the end of their addresses. */
+  camps: { label: string; n: number }[];
   /** Visits by people, and what assistants asked. */
   each: [day: string, people: number, bots: number][];
   bots: number;
@@ -201,6 +264,13 @@ export type Found = {
   path?: { y: string; t: string }[];
   badge?: string[];
   story?: { t: string; b: string }[];
+  /** Lists that keep themselves up to date: projects at GitHub, published work at ORCID. */
+  feeds?: { u: string; t: string; posts: Post[] }[];
+  /** The pages it was read from, and which of them gave each item. */
+  src?: string[];
+  from?: Record<string, number>;
+  /** Pages that did not open. `link`: added as a link only. */
+  missed?: { u: string; link: boolean }[];
   /** They came from Buffer: a code for a free first year. */
   perk?: string;
   /** It comes from a CV: show five looks. */
@@ -306,7 +376,10 @@ export type State = {
   /** What the link check found, by address. */
   chk: Record<string, string>;
   people: People | null;
-  tab: 'following' | 'followers';
+  tab: 'following' | 'followers' | 'lists' | 'notes' | 'reviews';
+  crowd: Crowd | null;
+  /** Messages: only those with this tag. */
+  mt1: string;
   chg: boolean;
   more_: OwnLink[];
   star: string;
@@ -315,6 +388,23 @@ export type State = {
   stat: string;
   ai: boolean;
   shy: boolean;
+  /** For assistants: only hours and forms, what they should know, and parts they do not get. */
+  less: boolean;
+  hint: string;
+  mute: string[];
+  adult: boolean;
+  /** Signing in: the ticket for the second step, and a spare code instead. */
+  ticket: string;
+  spare: boolean;
+  /** What is being set up: the code for the app, or the spare codes to save. */
+  lock: { url?: string; secret?: string; spares?: string[] } | null;
+  /** Short links, colours found in their pictures, and the event they are at. */
+  shorts: { code: string; url: string; n: number }[] | null;
+  pals: string[] | null;
+  event: string;
+  /** The page as assistants get it, and whether that list is open. */
+  sees: Sees | null;
+  seeing: boolean;
   /** The link being written: which one, its words, its address. */
   mi: number;
   mt: string;
@@ -322,6 +412,8 @@ export type State = {
   /** Its last day, or ''. */
   ml: string;
   got: Found | null;
+  /** More links to bring over together with the one in the box. */
+  bus: string[];
   /** Services that were brought over, kept until a look is chosen. */
   brought: { t: string; p?: string }[] | null;
   /** Five looks to choose from instead of three. */
@@ -346,6 +438,12 @@ export type State = {
   /** The parts they added, the code for private ones, and which part is open in the editor. */
   extra: Block[];
   pin: string;
+  bye: Bye;
+  ban: string;
+  /** Newest posts that were looked up while editing. */
+  posts: Record<string, Post[]>;
+  /** The QR code of one part, or of the whole page. */
+  qp: BlockKind | '';
   blk: BlockKind | '';
   form: Form | null;
   /** Choosing a look: open tool, whole pages at once, and the public view. */

@@ -579,6 +579,17 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       }
       o[k] = on.length === S.R.staff.length ? [] : on;
       save();
+    } else if (d.mon) {
+      const [o, k] = place(d.mon),
+        on = [...root.querySelectorAll<HTMLInputElement>(`[data-mon="${d.mon}"]:checked`)].map(
+          (x) => +x.value,
+        );
+      if (!on.length) {
+        t.checked = true;
+        return note('Leave at least one month.', true);
+      }
+      o[k] = on.length === 12 ? [] : on;
+      save();
     } else if (d.need) {
       const [o, k] = place(d.need);
       o[k] = [...root.querySelectorAll<HTMLInputElement>(`[data-need="${d.need}"]:checked`)].map(

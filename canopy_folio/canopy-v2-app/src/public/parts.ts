@@ -13,6 +13,7 @@ document.addEventListener('click', (e) => {
   const own = /\.(mp4|webm)([?#]|$)/i.test(src);
   const f = document.createElement(own ? 'video' : 'iframe') as HTMLVideoElement & HTMLIFrameElement;
   f.className = 'vf';
+  if (v.dataset.shape) f.dataset.shape = v.dataset.shape;
   f.src = own ? src : src + (src.includes('?') ? '&' : '?') + 'autoplay=1';
   if (own) {
     f.controls = f.playsInline = f.autoplay = true;
@@ -110,6 +111,7 @@ document.addEventListener('submit', async (e) => {
     }
     say('Open');
     clock();
+    dispatchEvent(new Event('opened'));
   } catch (x) {
     err.textContent = (x as Refused).message;
     i.select();

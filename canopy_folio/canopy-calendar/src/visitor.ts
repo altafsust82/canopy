@@ -218,7 +218,13 @@ export const visitor = (C: Core) => {
         today: local(r.tz, Date.now()).date,
         types: shown.map((t) => ({
           ...{ id: t.id, name: t.name, mins: t.mins, place: t.place, about: t.about, price: t.price },
-          ...{ seats: t.seats, repeat: t.repeat && !one, asks: t.asks, extras: t.extras },
+          ...{
+            seats: t.seats,
+            repeat: t.repeat && !one,
+            asks: t.asks,
+            extras: t.extras,
+            months: t.months || [],
+          },
           staff: r.staff.length > 1 ? C.team(r, t) : [],
         })),
         money: r.money,
@@ -322,6 +328,8 @@ export const visitor = (C: Core) => {
       if (type.place === 'yours' && !addr) throw new No(400, 'Add the address to come to.', 'addr');
       if (starts.length > 1 && !plain.repeat) throw new No(400, 'This visit cannot be repeated.');
       const more: More = { answers: answers(plain, body.answers), extras: names };
+      const by = typeof body.made === 'string' && body.made ? C.helper?.(c.owner, body.made) : '';
+      if (by) more.by = by.slice(0, 40);
       if (r.policy && body.agree !== true)
         throw new No(400, 'Please accept the rules for bookings.', 'agree');
       slow('b' + ip, 10, 60);
@@ -388,7 +396,9 @@ export const visitor = (C: Core) => {
               ...{ price, code: cut?.id || '', gift: used ? gift!.id : '', gsum: used },
               ...{ lang: isLang(body.lang) ? body.lang : '', due: first ? now + HOLD * 6e4 : 0 },
               more:
-                more.answers.length || more.extras.length || more.code || used ? JSON.stringify(more) : '',
+                more.answers.length || more.extras.length || more.code || used || by
+                  ? JSON.stringify(more)
+                  : '',
             },
             true,
           );

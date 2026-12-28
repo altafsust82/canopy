@@ -12,7 +12,7 @@ const lengths = (m: number) =>
   );
 export const newVisit = (place: Visit['place']): Visit => ({
   ...{ id: newId(), name: '', mins: 60, place, about: '', price: 0, seats: 1, gap: null },
-  ...{ hidden: false, repeat: false, asks: [], extras: [], staff: [], needs: [] },
+  ...{ hidden: false, repeat: false, asks: [], extras: [], staff: [], needs: [], months: [] },
 });
 
 /** Where people come to, or how they meet. Asked only when a visit needs it. */
@@ -45,6 +45,7 @@ export const visitList = (K: Desk): string => {
         PLACE[t.place].toLowerCase(),
         t.price ? K.price(t.price) : '',
         t.seats > 1 ? `up to ${t.seats} people` : '',
+        t.months?.length ? monthWords(t.months) : '',
         t.hidden ? 'hidden' : '',
       ].filter(Boolean);
       return `<button data-sub="visit:${i}"><span><b>${E(t.name) || 'No name yet'}</b><small>${E(facts.join(', '))}</small></span>${icon.next}</button>`;
@@ -52,6 +53,19 @@ export const visitList = (K: Desk): string => {
     .join(
       '',
     )}</div>${R.types.length < 12 ? `<button class="cd-add" data-a="kind">${icon.plus}Add another visit</button>` : ''}${meet(K)}`;
+};
+
+const MONTHS = 'January February March April May June July August September October November December'.split(
+  ' ',
+);
+/** "May to September", or the months one by one. A season can go over the new year. */
+const monthWords = (l: number[]): string => {
+  const at = l.findIndex((m) => !l.includes(m === 1 ? 12 : m - 1)),
+    run = l.map((_, i) => ((l[at]! - 1 + i) % 12) + 1),
+    name = (m: number) => MONTHS[m - 1]!;
+  return l.length > 2 && run.every((m) => l.includes(m))
+    ? `${name(run[0]!)} to ${name(run.at(-1)!)}`
+    : l.map((m) => (l.length > 3 ? name(m).slice(0, 3) : name(m))).join(', ');
 };
 
 const GAPS: [number, string][] = [
@@ -79,6 +93,7 @@ export const visitPage = (K: Desk, i: number): string => {
       t.repeat ||
       t.staff.length > 0 ||
       t.needs.length > 0 ||
+      !!t.months?.length ||
       t.asks.length > 0 ||
       t.extras.length > 0;
   const extras = `<h2>Extras people can add</h2>${t.extras
@@ -100,6 +115,8 @@ export const visitPage = (K: Desk, i: number): string => {
   const team = R.staff.length
     ? `<h2>Who does this visit?</h2><div class="cd-ticks">${R.staff.map((s) => `<label><input type="checkbox" data-has="${p}staff" value="${s.id}"${!t.staff.length || t.staff.includes(s.id) ? ' checked' : ''}><span>${E(s.name)}</span></label>`).join('')}</div>`
     : '';
+  const some = t.months?.length ? t.months : null,
+    season = `<h2>In which months?</h2><div class="cd-ticks cd-mon">${MONTHS.map((m, k) => `<label><input type="checkbox" data-mon="${p}months" value="${k + 1}"${!some || some.includes(k + 1) ? ' checked' : ''}><span>${m}</span></label>`).join('')}</div>`;
   const needs = R.things.length
     ? `<h2>What does it need?</h2><div class="cd-ticks">${R.things.map((s) => `<label><input type="checkbox" data-need="${p}needs" value="${s.id}"${t.needs.includes(s.id) ? ' checked' : ''}><span>${E(s.name)}</span></label>`).join('')}</div>`
     : '';
@@ -113,6 +130,6 @@ export const visitPage = (K: Desk, i: number): string => {
   ${toggle(p + 'repeat', 'People can repeat it', 'Every week, or every 2 or 4 weeks, up to 12 times.', t.repeat)}
   ${toggle(p + 'hidden', 'Hide it from my booking page', 'Only people with the link can book it.', t.hidden, 'data-draw')}
   ${t.hidden ? `<div class="cd-feed"><code>${E(K.link)}?v=${t.id}</code><button data-a="copy">Copy</button></div>` : ''}
-  ${team}${needs}${extras}${asks}</details>
+  ${season}${team}${needs}${extras}${asks}</details>
   ${R.types.length > 1 ? `<button class="cd-add" data-cut="types.${i}" data-back="visits" data-sure="Remove this visit? Bookings people already made stay.">${icon.x}Remove this visit</button>` : ''}`;
 };

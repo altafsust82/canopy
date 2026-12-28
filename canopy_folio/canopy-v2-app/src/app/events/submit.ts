@@ -1,12 +1,15 @@
 /* Sent forms. */
+import { assist } from '../acts/assist.ts';
 import { $, app, el, type Trouble } from '../dom.ts';
 import { KEY, S } from '../state.ts';
 import { api, keep, took } from '../api.ts';
 import { draw } from '../draw.ts';
-import { fetch1 } from '../bring.ts';
+import { bringAll } from '../bring.ts';
 import { landed } from '../flow.ts';
 import { say } from '../say.ts';
 import { signed } from '../ask.ts';
+import { lockForm } from '../locks.ts';
+import { handForm } from '../hand.ts';
 
 export const FAILED = 'That sign-in did not finish. Please try again.';
 
@@ -24,10 +27,15 @@ export const AUTH: Record<string, string> = {
 app.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (el(e).id === 'bf') {
-    return fetch1({ url: $('#bu')!.value.trim() });
+    return bringAll();
+  }
+  if (el(e).id === 'hf') {
+    $('#hx')!.textContent = '';
+    return assist({ hint: $('#ht')!.value.trim() });
   }
   const f = el(e);
-  const b = f.querySelector<HTMLButtonElement>('.btn:not([type=button])');
+  const by = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+  const b = by?.value ? by : f.querySelector<HTMLButtonElement>('.btn:not([type=button])');
   const t = b!.textContent;
   const x = f.querySelector<HTMLElement>('.err')!;
   const v = (s: string) => $(s)?.value || '';
@@ -37,15 +45,22 @@ app.addEventListener('submit', async (e) => {
   b!.disabled = true;
   x.textContent = '';
   try {
+    if ((await lockForm(f.id, by?.value)) || (await handForm(f.id))) return;
     if (f.id === 'af') {
       S.login = v('#ae');
       b!.textContent = 'One moment…';
-      took(
-        await api('POST', S.acc === 'up' ? '/api/signup' : '/api/signin', {
-          email: v('#ae'),
-          password: v('#ap'),
-        }),
-      );
+      const o = await api('POST', S.acc === 'up' ? '/api/signup' : '/api/signin', {
+        email: v('#ae'),
+        password: v('#ap'),
+      });
+      if (o.step) {
+        S.ticket = o.step;
+        S.spare = false;
+        S.word = '';
+        draw();
+        return $('#tc')?.focus();
+      }
+      took(o);
       S.word = '';
       return await signed();
     }
@@ -79,9 +94,14 @@ app.addEventListener('submit', async (e) => {
         (
           {
             email: '#ae',
-            password: f.id === 'df' ? '#d1' : f.id === 'pf' ? '#p1' : '#ap',
+            password:
+              f.id === 'df'
+                ? '#d1'
+                : ({ pf: '#p1', l1: '#lp', l3: '#kp' } as Record<string, string>)[f.id] || '#ap',
             old: '#p0',
             slug: '#s1',
+            code: f.id === 'tf' ? '#tc' : f.id === 'shf' ? '#sc' : '#lc',
+            url: '#su',
           } as Record<string, string>
         )[e.at || ''] || '#none',
       )?.focus();

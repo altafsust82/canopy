@@ -1,6 +1,6 @@
 /* Screens: my account, people, visits, assistants and bringing in a page. */
-import type { Step } from '../types.ts';
-import { BACK, head, I, LOGO, netIcon, netName, petals, seg, since, soon, svg } from '../icons.ts';
+import type { Numbers, Step } from '../types.ts';
+import { BACK, head, I, LOGO, netIcon, netName, petals, seg, soon, svg } from '../icons.ts';
 import { IDP } from './publish.ts';
 import { J, S, TABLES, tint } from '../state.ts';
 import { esc, ini } from '../dom.ts';
@@ -8,41 +8,37 @@ import { looks, page } from '../page.ts';
 import { chart } from '../chart.ts';
 import { money, tables } from '../forms/fields.ts';
 import { nextCard } from '../next.ts';
+import { crowd } from './crowd.ts';
+import { locks } from '../locks.ts';
 
-/** What an assistant asked for, in plain words. */
-const DID: Record<string, string> = {
-  get_tree_summary: 'Read who you are',
-  list_capabilities: 'Asked what it can do here',
-  get_node_details: 'Read a part of your page',
-  get_available_slots: 'Looked at your free times',
-  draft_booking: 'Prepared a booking',
-  draft_message: 'Prepared a message',
-  'read the page': 'Read your page',
-};
-const did = (): string => {
-  const l = S.calls;
-  const n = l?.length || 0;
-  return l
-    ? `<section class="did"><h2>What assistants did</h2>${
-        n
-          ? `<ul>${l
-              .slice(0, 12)
-              .map(
-                (c) =>
-                  `<li><b>${DID[c.tool] || 'Tried something that is not here'}${c.ok || !DID[c.tool] ? '' : ', but it did not work'}</b><small>${esc(c.who)}, ${since(c.at).toLowerCase()}</small></li>`,
-              )
-              .join('')}</ul>`
-          : '<p>Nothing yet. When one reads your page, you see it here.</p>'
-      }<p>Only what programs say about themselves. No visitor is named.</p></section>`
+/** What came in through links that an assistant prepared. */
+const helped = (h: Numbers['helped']): string =>
+  h.msgs || h.books
+    ? `<section class="cdx hlp"><h2>With help from assistants</h2><p><b>${[h.msgs && `${h.msgs} ${h.msgs === 1 ? 'message' : 'messages'}`, h.books && `${h.books} ${h.books === 1 ? 'booking' : 'bookings'}`].filter(Boolean).join(' and ')}</b>${h.sum ? `${money(h.sum)} of what you earned came this way.` : 'An assistant prepared them, a person sent them.'}</p></section>`
     : '';
+
+/** A small line of the last days: only its shape, the numbers are in the chart. */
+const spark = (l?: number[]): string => {
+  if (!l || l.length < 2 || !l.some(Boolean)) return '';
+  const m = Math.max(...l);
+  const at = l.map((v, i) => `${((i / (l.length - 1)) * 60).toFixed(1)} ${(17 - (v / m) * 14).toFixed(1)}`);
+  const [x, y] = at.at(-1)!.split(' ');
+  return `<svg class="spk" viewBox="-3 0 66 20" aria-hidden="true"><path d="M${at.join('L')}"/><circle cx="${x}" cy="${y}" r="2.6"/></svg>`;
+};
+/** Money by service, most first. */
+const earned = (l: Numbers['earned']): string => {
+  if (!l?.length) return '';
+  const all = l.reduce((a, x) => a + x.sum, 0);
+  return `<section class="cdx"><h2>What brings in the money</h2><div class="brs">${l.map((x) => `<div><span><b>${esc(x.t)}</b><em>${money(x.sum)}</em></span><i><s style="width:${((x.sum / l[0]!.sum) * 100).toFixed(1)}%"></s></i><small>${Math.round((x.sum / all) * 100)}% of it</small></div>`).join('')}</div><p class="hint">From what you wrote down. Costs are not taken off.</p></section>`;
 };
 
 export const homeViews = {
   bring() {
-    return `<header class="bar">${BACK}<span></span></header><main class="pub bri"><h1 tabindex="-1">Bring your page over</h1><p class="sub2">Paste a link to a page you already have.</p><form id="bf" class="field" novalidate><input id="bu" aria-label="Link to your page" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="500" placeholder="linktr.ee/you" value="${esc(S.bu || '')}"><button class="go btn1" aria-label="Read this page">${svg(I.go, 26, 2.2)}</button></form><p class="err" id="bx" role="alert">${['google', 'cards'].includes(S.bk || '') ? '' : esc(S.word || '')}</p><div class="tap">${[
+    return `<header class="bar">${BACK}<span></span></header><main class="pub bri"><h1 tabindex="-1">Bring your page over</h1><p class="sub2">Paste a link to a page you already have. Up to 4 at once.</p>${S.bus.length ? `<ul class="bus">${S.bus.map((u, i) => `<li>${svg(I.link, 18, 2)}<span>${esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</span><button data-bd="${i}" aria-label="Remove ${esc(u)}">${svg(I.x, 18, 2.2)}</button></li>`).join('')}</ul>` : ''}<form id="bf" class="field" novalidate><input id="bu" aria-label="Link to your page" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="500" placeholder="${S.bus.length ? 'Another page' : 'linktr.ee/you'}" value="${esc(S.bu || '')}"><button class="go btn1" aria-label="Read this page">${svg(I.go, 26, 2.2)}</button></form><p class="err" id="bx" role="alert">${['google', 'cards'].includes(S.bk || '') ? '' : esc(S.word || '')}</p>${S.bus.length < 3 ? `<button class="txt pl1" data-a="plusone">${svg(I.plus, 18, 2.4)}Add another page</button>` : ''}<div class="tap">${[
       ['linktr.ee/', 'Linktree'],
-      ['', 'Carrd'],
       ['', 'Your website'],
+      ['github.com/', 'GitHub'],
+      ['orcid.org/', 'ORCID'],
     ]
       .map(([u, t]) => `<button data-bu="${u}">${t}</button>`)
       .join(
@@ -56,7 +52,34 @@ export const homeViews = {
     const g = S.got;
     const ph = (v: string) => (v.length > 46 ? v.slice(0, 44) + '…' : v);
     const row = (k: string, t: string, v: string, i?: string) =>
-      `<label class="kp"><i>${i || ''}</i><span><b>${esc(t)}</b>${v ? `<small>${esc(ph(v))}</small>` : ''}</span><input type="checkbox" data-kp="${esc(k)}"${S.drop[k] ? '' : ' checked'}><u>${svg(I.ok, 17, 3)}</u></label>`;
+      `<label class="kp"><i>${i || ''}</i><span><b>${esc(t)}</b>${v ? `<small>${esc(ph(v))}</small>` : ''}${
+        (g!.src?.length || 0) > 1 && g!.from?.[k] !== undefined
+          ? `<small class="whc" data-sr="${g!.from[k]}">From ${esc(
+              g!
+                .src![g!.from[k]]!.replace(/^https?:\/\/(www\.)?/, '')
+                .split('/')
+                .slice(0, 2)
+                .join('/')
+                .slice(0, 40),
+            )}</small>`
+          : ''
+      }</span><input type="checkbox" data-kp="${esc(k)}"${S.drop[k] ? '' : ' checked'}><u>${svg(I.ok, 17, 3)}</u></label>`;
+    /* where it was read. One page: said once, on top. More: beside every item. */
+    const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/[/?#]+$/, '');
+    const link = (u: string) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(ph(host(u)))}</a>`;
+    const src = g!.src || [];
+    const where =
+      src.length === 1
+        ? `<p class="src">Everything here was read from ${link(src[0]!)} just now.</p>`
+        : src.length
+          ? `<p class="src">Read just now from ${src.map(link).join(', ')}. Each item says where it came from.</p>`
+          : '';
+    const miss = (g!.missed || [])
+      .map(
+        (m) =>
+          `<p class="hint">${esc(host(m.u))} could not be read.${m.link ? ' It is in the list as a link.' : ''}</p>`,
+      )
+      .join('');
     const group = (t: string, l: string) =>
       l ? `<h2 class="fh">${t}</h2>${l.startsWith('<div') ? l : `<div class="kps">${l}</div>`}` : '';
     const short = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -71,13 +94,13 @@ export const homeViews = {
       .map(([k, t]) => `<button data-fe="${k}" aria-pressed="${S.feel === k}"><span>${t}</span></button>`)
       .join(
         '',
-      )}</div>${g!.feel ? `<p class="hint">Chosen from the words on your page. Change it if it is wrong.</p>` : ''}${g!.more.length > 12 ? `<p class="hint">A Canopy page holds 12 links of your own. The first 12 are ticked.</p>` : ''}${g!.left ? `<p class="hint">${g!.left === 1 ? 'One link was' : g!.left + ' links were'} left out: on a list of harmful websites.</p>` : ''}<div class="kps">${g!.name ? row('name', 'Name', g!.name) : ''}${g!.photo ? row('photo', 'Photo', '') : ''}${g!.line ? row('line', 'Line about you', g!.line) : ''}${g!.town ? row('town', 'Town', g!.town) : ''}${g!.hours ? row('hours', 'Opening hours', g!.hours) : ''}${Object.entries(
+      )}</div>${g!.feel ? `<p class="hint">Chosen from the words on your page. Change it if it is wrong.</p>` : ''}${g!.more.length > 12 ? `<p class="hint">A Canopy page holds 12 links of your own. The first 12 are ticked.</p>` : ''}${g!.left ? `<p class="hint">${g!.left === 1 ? 'One link was' : g!.left + ' links were'} left out: on a list of harmful websites.</p>` : ''}${where}${miss}<div class="kps">${g!.name ? row('name', 'Name', g!.name) : ''}${g!.photo ? row('photo', 'Photo', '') : ''}${g!.line ? row('line', 'Line about you', g!.line) : ''}${g!.town ? row('town', 'Town', g!.town) : ''}${g!.hours ? row('hours', 'Opening hours', g!.hours) : ''}${Object.entries(
       g!.nets,
     )
       .map(([n, u]) => row('n:' + n, netName(n), short(u), netIcon(n, 22)))
       .join(
         '',
-      )}${g!.more.map((m, i) => row('m:' + i, m.t, short(m.u), svg(I.link, 22, 1.9))).join('')}${g!.mail ? row('mail', 'Email, kept private', g!.mail, svg(I.lock, 22, 1.9)) : ''}${g!.tel ? row('tel', 'Phone, kept private', g!.tel, svg(I.lock, 22, 1.9)) : ''}</div>${group(S.bk === 'cards' ? 'Your cards' : 'Photos', g!.pics?.length ? `<div class="kpi">${g!.pics.map((u, i) => `<label><img alt="" src="${u}"><input type="checkbox" data-kp="i:${i}" aria-label="Photo ${i + 1}"${S.drop['i:' + i] ? '' : ' checked'}><u>${svg(I.ok, 15, 3)}</u></label>`).join('')}</div>` : '')}${group(g!.cv ? 'What you do' : 'Services', (g!.own || []).map((x, i) => row('s:' + i, x.t, x.p || '')).join(''))}${group('Timeline', (g!.path || []).map((x, i) => row('p:' + i, x.t, x.y)).join(''))}${group('Projects', (g!.story || []).map((x, i) => row('y:' + i, x.t, x.b)).join(''))}${group('Certificates and awards', (g!.badge || []).map((x, i) => row('b:' + i, x, '')).join(''))}</main><div class="end"><button class="btn" data-a="made">Make my page</button></div>`;
+      )}${g!.more.map((m, i) => row('m:' + i, m.t, short(m.u), svg(I.link, 22, 1.9))).join('')}${g!.mail ? row('mail', 'Email, kept private', g!.mail, svg(I.lock, 22, 1.9)) : ''}${g!.tel ? row('tel', 'Phone, kept private', g!.tel, svg(I.lock, 22, 1.9)) : ''}</div>${group(S.bk === 'cards' ? 'Your cards' : 'Photos', g!.pics?.length ? `<div class="kpi">${g!.pics.map((u, i) => `<label><img alt="" src="${u}"><input type="checkbox" data-kp="i:${i}" aria-label="Photo ${i + 1}"${S.drop['i:' + i] ? '' : ' checked'}><u>${svg(I.ok, 15, 3)}</u></label>`).join('')}</div>` : '')}${group('Keeps itself up to date', (g!.feeds || []).map((x, i) => row('f:' + i, x.t, `${x.posts.length} ${/orcid/.test(x.u) ? 'newest works' : 'projects'}, checked every hour`)).join(''))}${group(g!.cv || g!.feeds ? 'What you do' : 'Services', (g!.own || []).map((x, i) => row('s:' + i, x.t, x.p || '')).join(''))}${group('Timeline', (g!.path || []).map((x, i) => row('p:' + i, x.t, x.y)).join(''))}${group('Projects', (g!.story || []).map((x, i) => row('y:' + i, x.t, x.b)).join(''))}${group('Certificates and awards', (g!.badge || []).map((x, i) => row('b:' + i, x, '')).join(''))}</main><div class="end"><button class="btn" data-a="made">Make my page</button></div>`;
   },
   stats() {
     const d = S.num;
@@ -108,7 +131,7 @@ export const homeViews = {
             )
               .map(
                 ([t, n], i) =>
-                  `<p class="q${i}" style="--i:${i}"><svg viewBox="0 0 120 216" preserveAspectRatio="none" aria-hidden="true"><path d="M60 214C22 154 2 112 2 60a58 58 0 0 1 116 0c0 52-20 94-58 154z"/></svg><span>${t}</span><b class="${n > 9999 ? 'xs' : n > 999 ? 'sm' : ''}">${n.toLocaleString()}</b></p>`,
+                  `<p class="q${i}" style="--i:${i}"><svg viewBox="0 0 120 216" preserveAspectRatio="none" aria-hidden="true"><path d="M60 214C22 154 2 112 2 60a58 58 0 0 1 116 0c0 52-20 94-58 154z"/></svg><span>${t}</span><b class="${n > 9999 ? 'xs' : n > 999 ? 'sm' : ''}">${n.toLocaleString()}</b>${spark(d.lines?.[(['views', 'taps', 'touch'] as const)[i]!])}</p>`,
               )
               .join(
                 '',
@@ -125,15 +148,8 @@ export const homeViews = {
               )
               .join(
                 '',
-              )}</div><p class="erd"><b>${money(d.paid.sum)}</b>${d.paid.n ? `earned from ${d.paid.n} ${d.paid.n === 1 ? 'job' : 'jobs'} you wrote down` : 'Write down what a message or visit brought in, and it adds up here.'}</p></section>${bar(d.top, 'What people tapped')}${bar(d.from, 'Where they came from')}</section></div>`
+              )}</div><p class="erd"><b>${money(d.paid.sum)}</b>${d.paid.n ? `earned from ${d.paid.n} ${d.paid.n === 1 ? 'job' : 'jobs'} you wrote down` : 'Write down what a message or visit brought in, and it adds up here.'}</p></section>${earned(d.earned)}${helped(d.helped)}${bar(d.top, 'What people tapped')}${bar(d.from, 'Where they came from')}${bar(d.camps, 'Which post or advert')}</section></div>`
     }<p class="hint cen">Numbers only. Canopy does not track or recognise anyone.</p></main>`;
-  },
-  ai() {
-    const p = S.page;
-    const n = (S.name || 'you').split(' ')[0];
-    const on = p!.draft.ai !== false;
-    const c = p!.cal?.on;
-    return `${head()}<main class="pub aip"><h1 tabindex="-1">Let assistants help people find you</h1><p class="sub3">ChatGPT, Claude and others can read your page and prepare a message or booking. A person always confirms it.</p>${on ? `<div class="cht" id="ch" role="log">${S.chat.length ? S.chat.map(([w, t]) => `<p class="${w}">${esc(t)}</p>`).join('') : `<p class="hint2">Try it. The answers come from your real page.</p>`}</div><div class="asks"><button data-ask1="get_tree_summary">What does ${esc(n)} do?</button>${c ? `<button data-ask1="get_available_slots">When is ${esc(n)} free?</button>` : ''}<button data-ask1="draft_message">Send ${esc(n)} a message</button></div>` : ''}<div class="gls"><p>${svg(I.ok, 20, 2.6)}They can read what visitors see</p><p>${svg(c ? I.ok : I.x, 20, 2.6)}${c ? 'They can see your free times' : 'Free times: turn on your calendar first'}</p><p>${svg(I.lock, 20, 2)}They can never send or book by themselves</p></div>${did()}<label class="tg"><span><b>Assistants can use my page</b><small>Off means they get no answer from Canopy.</small></span><input type="checkbox" role="switch" data-as="ai"${on ? ' checked' : ''}></label><label class="tg"><span><b>Keep AI training robots out</b><small>Robots that say who they are get no page and no pictures. Your pictures carry a “not for AI training” label. One that hides its name can still slip in.</small></span><input type="checkbox" role="switch" data-as="shy"${p!.draft.shy ? ' checked' : ''}></label>${on ? `<details><summary>For technical people</summary><p>Tools address (MCP)</p><div class="cpy"><code>${esc(p!.url)}/mcp</code><button data-cp="${esc(p!.url)}/mcp">Copy</button></div><p>Text for assistants</p><div class="cpy"><code>${esc(p!.url)}/llms.txt</code><button data-cp="${esc(p!.url)}/llms.txt">Copy</button></div></details>` : ''}</main>`;
   },
   home() {
     const p = S.page;
@@ -165,7 +181,7 @@ export const homeViews = {
           c.news > 0,
         )
       : cell('people', p!.fans, p!.fans === 1 ? 'follower' : 'followers');
-    return `<header class="bar hb">${LOGO()}<button class="ico" data-a="me" aria-label="My account">${svg(I.you, 23, 1.9)}</button></header><main class="pub hom${p!.live ? '' : ' dft'}"><div class="hmt">${page(looks()[S.look]!, S.job, 'thumb', S.look, 'button', 'data-a="resume" aria-label="Edit my page"').replace('data-look', 'data-live="1" data-look')}<div><p class="st ${st[0]}"><i></i>${st[1]}</p><h1 tabindex="-1" class="${n.length > 14 ? 'lg' : ''}">${esc(n)}</h1>${p!.live ? `<a class="vw" href="/${esc(p!.slug)}">@${esc(p!.slug)}${svg('M7 17L17 7M9 7h8v8', 18, 2.2)}</a><button class="shr" data-a="share">${svg(I.share, 20, 2)}Share</button>` : `<p class="vw">${esc(S.job)}</p>`}</div></div>${p!.bad?.length ? `<button class="wait warn2" data-a="resume"><span><b>“${esc(p!.bad[0])}” is hidden</b>It leads to an address on a list of harmful websites. Tap to change it.</span>${svg(I.go)}</button>` : ''}${p!.live && p!.changed ? `<button class="wait" data-a="publish"><span><b>Publish your changes</b>Visitors still see the old version</span>${svg(I.go)}</button>` : ''}${p!.live ? `<section class="tdy" aria-label="Today">${mail}${next}${cell('stats', wk.toLocaleString(), wk === 1 ? 'visit in 7 days' : 'visits in 7 days')}</section>` : '<button class="btn" data-a="resume">Finish my page</button>'}${nextCard()}<div class="tg4">${tile('people', I.two, 'People', p!.fans ? p!.fans + (p!.fans === 1 ? ' follower' : ' followers') : S.follows ? 'You follow ' + S.follows : 'Find someone')}${p!.live ? tile('ai', I.spark, 'AI assistants', p!.draft.ai === false ? 'Switched off' : p!.bots ? p!.bots + (p!.bots === 1 ? ' visit' : ' visits') + ' in 7 days' : 'Switched on', ' nt') : ''}${p!.live ? tile('code', I.qr, 'QR code', 'Print or show it') : ''}${tile('relook', I.pal, 'New look', 'Try another style')}</div>${
+    return `<header class="bar hb">${LOGO()}<button class="ico" data-a="me" aria-label="My account">${svg(I.you, 23, 1.9)}</button></header><main class="pub hom${p!.live ? '' : ' dft'}"><div class="hmt">${page(looks()[S.look]!, S.job, 'thumb', S.look, 'button', 'data-a="resume" aria-label="Edit my page"').replace('data-look', 'data-live="1" data-look')}<div><p class="st ${st[0]}"><i></i>${st[1]}</p><h1 tabindex="-1" class="${n.length > 14 ? 'lg' : ''}">${esc(n)}</h1>${p!.live ? `<a class="vw" href="/${esc(p!.slug)}">@${esc(p!.slug)}${svg('M7 17L17 7M9 7h8v8', 18, 2.2)}</a><button class="shr" data-a="share">${svg(I.share, 20, 2)}Share</button>` : `<p class="vw">${esc(S.job)}</p>`}</div></div>${p!.bad?.length ? `<button class="wait warn2" data-a="resume"><span><b>“${esc(p!.bad[0])}” is hidden</b>It leads to an address on a list of harmful websites. Tap to change it.</span>${svg(I.go)}</button>` : ''}${p!.live && p!.changed ? `<button class="wait" data-a="publish"><span><b>Publish your changes</b>Visitors still see the old version</span>${svg(I.go)}</button>` : ''}${p!.live ? `<section class="tdy" aria-label="Today">${mail}${next}${cell('stats', wk.toLocaleString(), wk === 1 ? 'visit in 7 days' : 'visits in 7 days')}</section>` : '<button class="btn" data-a="resume">Finish my page</button>'}${nextCard()}<div class="tg4">${tile('people', I.two, 'People', p!.fans ? p!.fans + (p!.fans === 1 ? ' follower' : ' followers') : S.follows ? 'You follow ' + S.follows : 'Find someone')}${p!.live ? tile('ai', I.spark, 'AI assistants', p!.draft.ai === false ? 'Switched off' : p!.draft.less ? 'Only hours and forms' : p!.bots ? p!.bots + (p!.bots === 1 ? ' visit' : ' visits') + ' in 7 days' : 'Switched on', ' nt') : ''}${p!.live ? tile('code', I.qr, 'QR code', 'Print or show it') : ''}${tile('relook', I.pal, 'New look', 'Try another style')}</div>${
       p!.live && tables()
         ? `<div class="tbl"><h2>Tables right now</h2><div class="seg" role="group" aria-label="Tables right now">${[
             ['tables', 'Free'],
@@ -182,7 +198,7 @@ export const homeViews = {
     }</main>`;
   },
   cal() {
-    return `${head(S.page!.cal?.on ? `<a class="txt vb" href="/${esc(S.page!.slug)}/book">See booking page</a>` : '')}<main class="pub calp"><div id="cd" data-hold></div></main>`;
+    return `${head()}<main class="pub calp">${S.page!.cal?.on ? `<a class="txt vb seb" href="/${esc(S.page!.slug)}/book">See booking page</a>` : ''}<div id="cd" data-hold></div></main>`;
   },
   me() {
     const u = S.user;
@@ -192,20 +208,34 @@ ${p ? '' : `<div class="ops"><button class="op" data-a="people"><i>${svg(I.two, 
 ${S.with.length ? `<h2>Ways to sign in</h2>${S.with.map((x) => `<div class="lk1">${IDP[x.id] || ''}<b>${esc(x.name)}</b>${u!.linked.includes(x.id) ? '<span>Connected</span>' : `<button data-idp="${esc(x.id)}">Connect</button>`}</div>`).join('')}` : ''}
 <details><summary>${u!.password ? 'Change password' : 'Add a password'}</summary><form id="pf" novalidate>${u!.password ? '<label class="nf"><span>Old password</span><input id="p0" type="password" autocomplete="current-password" maxlength="200"></label>' : ''}<label class="nf"><span>New password, 8 characters or more</span><input id="p1" type="password" autocomplete="new-password" maxlength="200"></label><p class="err" id="px" role="alert"></p><button class="btn w">Save password</button></form></details>
 ${u!.seats > 1 ? `<details><summary>Signed in on ${u!.seats} devices or browsers</summary><p class="hint" style="margin-bottom:14px">Lost a phone, or used a shared computer? This one stays signed in.</p><button class="btn w" style="margin-bottom:18px" data-a="others">Sign out the others</button></details>` : ''}
-<details><summary>Delete my account</summary><form id="df" novalidate><p class="hint">This deletes your page, photo and account now. It cannot be undone.</p>${u!.password ? '<label class="nf"><span>Password</span><input id="d1" type="password" autocomplete="current-password" maxlength="200"></label>' : '<label class="ck"><input type="checkbox" id="d2"> Yes, delete everything</label>'}<p class="err" id="dx" role="alert"></p><button class="btn w">Delete my account</button></form></details>
+${locks()}
+<h2>Leaving</h2><details><summary>Delete my account</summary><form id="df" novalidate><p class="hint">This deletes your page, photo and account now. It cannot be undone.</p>${u!.password ? '<label class="nf"><span>Password</span><input id="d1" type="password" autocomplete="current-password" maxlength="200"></label>' : '<label class="ck"><input type="checkbox" id="d2"> Yes, delete everything</label>'}<p class="err" id="dx" role="alert"></p><button class="btn w">Delete my account</button></form></details>
 ${p ? `<a class="lk2" href="/api/export" download>${svg('M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14', 22, 1.9)}<span><b>Download everything</b><small>Your page, photos, messages and bookings</small></span></a>` : ''}<p class="lks2"><a href="/new">What is new</a><a href="/privacy">Your privacy</a></p><button class="txt" data-a="out">Sign out</button></main>`;
   },
   people() {
     const o = S.people;
-    const l = o?.[S.tab];
-    return `${head()}<main class="pub acc ppl"><h1 tabindex="-1">People</h1><div class="pt">${seg(
-      'Show',
-      [
-        ['following', 'Following'],
-        ['followers', 'Followers'],
-      ],
-      S.tab,
-      'pt',
-    )}<a class="fnd" href="/directory">Find someone</a></div>${!o ? soon('One moment', 3) : l!.length ? `<ul class="pgd">${l!.map((x, i) => `<li style="--n:${Math.min(i, 8)}"><a href="/${esc(x.un)}" class="pc t${tint(x.un)}">${x.photo ? `<img alt="" src="${esc(x.photo)}">` : `<i aria-hidden="true">${ini(x.name)}</i>`}<span><b>${esc(x.name)}</b><small>@${esc(x.un)}</small><small>${esc(x.job)}</small></span></a><button data-un="${esc(x.un)}" aria-label="${S.tab === 'following' ? 'Stop following' : 'Remove follower'} ${esc(x.name)}">${svg(I.x, 18, 2.4)}</button></li>`).join('')}</ul>` : `<div class="none"><i>${svg(I.two, 34, 1.7)}</i><b>${S.tab === 'following' ? 'You follow nobody yet' : 'No followers to show yet'}</b><p>${S.tab === 'following' ? 'Tap Follow on any Canopy page and it lands here.' : 'People who follow your page and have a page of their own show here.'}</p></div>`}${o && S.tab === 'followers' && o.all > l!.length ? `<p class="hint">${o.all - l!.length} more ${o.all - l!.length === 1 ? 'follower has' : 'followers have'} no page online.</p>` : ''}</main>`;
+    const mine = S.tab === 'following' || S.tab === 'followers';
+    const l = o?.[mine ? (S.tab as 'following') : 'following'];
+    const w = S.page?.wait || 0;
+    return `${head()}<main class="pub acc ppl"><h1 tabindex="-1">People</h1>${
+      S.page
+        ? `<div class="pls1" role="group" aria-label="Show">${(
+            [
+              ['following', 'Following', S.follows || 0],
+              ['followers', 'Followers', S.page.fans],
+              ['reviews', 'Reviews', 0],
+              ['notes', 'Notes', 0],
+              ['lists', 'Waiting lists', S.page.joined || 0],
+            ] as const
+          )
+            .map(
+              ([k, t, n]) =>
+                `<button data-pt="${k}" aria-pressed="${S.tab === k}">${t}<b>${n || ''}</b></button>`,
+            )
+            .join(
+              '',
+            )}</div>${w && mine ? `<button class="best" data-pt="notes">${svg(I.star, 18, 2)}${w === 1 ? 'One note or review waits' : w + ' notes and reviews wait'} for you</button>` : ''}`
+        : ''
+    }${mine ? '<p class="fnp"><a class="fnd" href="/directory">Find someone</a></p>' : ''}${!mine ? crowd() : !o ? soon('One moment', 3) : l!.length ? `<ul class="pgd">${l!.map((x, i) => `<li style="--n:${Math.min(i, 8)}"><a href="/${esc(x.un)}" class="pc t${tint(x.un)}">${x.photo ? `<img alt="" src="${esc(x.photo)}">` : `<i aria-hidden="true">${ini(x.name)}</i>`}<span><b>${esc(x.name)}</b><small>@${esc(x.un)}</small><small>${esc(x.job)}</small></span></a><button data-un="${esc(x.un)}" aria-label="${S.tab === 'following' ? 'Stop following' : 'Remove follower'} ${esc(x.name)}">${svg(I.x, 18, 2.4)}</button></li>`).join('')}</ul>` : `<div class="none"><i>${svg(I.two, 34, 1.7)}</i><b>${S.tab === 'following' ? 'You follow nobody yet' : 'No followers to show yet'}</b><p>${S.tab === 'following' ? 'Tap Follow on any Canopy page and it lands here.' : 'People who follow your page and have a page of their own show here.'}</p></div>`}${o && S.tab === 'followers' && o.all > l!.length ? `<p class="hint">${o.all - l!.length} more ${o.all - l!.length === 1 ? 'follower has' : 'followers have'} no page online.</p>` : ''}</main>`;
   },
 } satisfies Partial<Record<Step, () => string>>;

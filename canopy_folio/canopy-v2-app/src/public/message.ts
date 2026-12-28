@@ -1,6 +1,8 @@
 /* Message: a small sheet over the page. The address #message opens it too. */
-import { hit, post, say } from './dom.ts';
+import { hit, post } from './dom.ts';
 import type { Refused } from './dom.ts';
+import { about as who, E, prepared } from './sheet.ts';
+import { came, camp, event } from './visits.ts';
 
 const box = document.getElementById('message') as HTMLDialogElement | null;
 if (box) {
@@ -10,21 +12,8 @@ if (box) {
   const btn = f.querySelector<HTMLButtonElement>('.b')!;
   let about = '';
   let sent = false;
-  /* which website led here, so the owner knows what works. Not told when the visitor asks not to be followed. */
-  const came = () => {
-    if (
-      (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl ||
-      navigator.doNotTrack === '1'
-    ) {
-      return '';
-    }
-    try {
-      const u = new URL(document.referrer);
-      return u.host === location.host ? '' : u.hostname;
-    } catch {
-      return '';
-    }
-  };
+  let made = '';
+  let camper = '';
   const open = (a?: string) => {
     if (sent) {
       location.hash = 'message';
@@ -77,6 +66,8 @@ if (box) {
         about,
         soon: f.querySelector<HTMLInputElement>('[name=soon]:checked')?.value || '',
         via: came(),
+        camp: camper || camp(),
+        made,
       });
       sent = true;
       const to = v('reply').trim();
@@ -84,6 +75,15 @@ if (box) {
       f.innerHTML =
         '<h2 id="mh" tabindex="-1">Message sent</h2><p></p><button type="button" class="b mx">Done</button>';
       f.querySelector('p')!.textContent = n + ' can reply to ' + to + '.';
+      const b = who().bye;
+      if (b?.d) f.querySelector('p')!.insertAdjacentHTML('beforebegin', `<p>${E(b.d)}</p>`);
+      if (b?.u) {
+        f.querySelector('.b')!.insertAdjacentHTML(
+          'beforebegin',
+          `<a class="b" href="${E(b.u)}" target="_blank" rel="noopener">${E(b.t!)}</a>`,
+        );
+        f.querySelector('button.b')!.className = 'lkt mx';
+      }
       const w = document.createElement('a');
       w.href = '/?like=' + encodeURIComponent(f.dataset.to!);
       w.textContent = 'Get a page like this';
@@ -102,10 +102,41 @@ if (box) {
   if (location.hash === '#message') {
     open();
   }
+  /* they just met: the card says so, keeps the contact, and asks for a name */
+  const at = event();
+  if (at) {
+    history.replaceState(null, '', location.pathname);
+    const n = who().n;
+    open();
+    box.classList.add('met');
+    box.querySelector('h2')!.textContent = 'Nice to meet you';
+    const m = box.querySelector<HTMLElement>('.ma')!;
+    m.hidden = false;
+    m.textContent = `${n} is at ${at} too. Leave your name, so you find each other again.`;
+    field('body')!.value = `We met at ${at}.`;
+    btn.textContent = `Send to ${n.split(' ')[0]}`;
+    const card = document.querySelector<HTMLElement>('[data-vcf]');
+    if (card) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lkt';
+      b.textContent = `Save ${n.split(' ')[0]} to my contacts`;
+      b.addEventListener('click', () => card.click());
+      btn.after(b);
+    }
+    f.addEventListener('submit', () => (camper = 'Met at ' + at), { capture: true });
+  }
   /* an assistant can prepare a message. The person sees it here and sends it, or not. */
-  const drafted = () => {
+  const drafted = async () => {
     const w = new URLSearchParams(location.hash.slice(1));
     if (w.get('write')) {
+      const link = location.hash.slice(1);
+      history.replaceState(null, '', location.pathname);
+      const x = await prepared(link);
+      open();
+      box.querySelector('.byw')?.remove();
+      f.querySelector('.ma')!.insertAdjacentHTML('beforebegin', x.say);
+      if (!x.ok) return;
       for (const [k, n] of [
         ['body', 'write'],
         ['name', 'name'],
@@ -113,12 +144,10 @@ if (box) {
       ] as const) {
         field(k)!.value = (w.get(n) || '').slice(0, 1000);
       }
-      history.replaceState(null, '', location.pathname);
-      open();
+      made = link;
       err.textContent = '';
-      say('Check this message, then tap Send');
     }
   };
-  drafted();
-  addEventListener('hashchange', drafted);
+  void drafted();
+  addEventListener('hashchange', () => void drafted());
 }

@@ -27,6 +27,8 @@ export type Visit = {
   person: string;
   told: number;
   answers: [string, string][];
+  /** The assistant that prepared it. */
+  helper: string;
   extras: string[];
   code: string;
   room?: string;

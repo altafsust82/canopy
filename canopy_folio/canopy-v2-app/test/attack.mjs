@@ -5,13 +5,113 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 const port = process.argv[2] || '5790',
   app = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'),
   B = 'http://localhost:' + port,
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canopy-attack-'));
 const out = [];
+/* plays GitHub, ORCID and other websites, and answers with nonsense in the right shape */
+const odd = () => {
+  const V = [
+    null,
+    5,
+    '',
+    'x'.repeat(3000),
+    [],
+    {},
+    [null],
+    { value: 9 },
+    { value: '2020' },
+    { value: '<img src=x onerror=1>' },
+  ];
+  const v = () => V[(Math.random() * V.length) | 0];
+  const o = (...k) => Object.fromEntries(k.map((x) => [x, Math.random() < 0.6 ? v() : { value: 'A' }]));
+  const stay = () => ({
+    summaries: [
+      { s: { ...o('role-title', 'department-name', 'start-date', 'end-date'), organization: v() } },
+      v(),
+    ],
+  });
+  return JSON.stringify(
+    Math.random() < 0.15
+      ? v()
+      : {
+          login: 'ada',
+          name: v(),
+          bio: v(),
+          location: v(),
+          blog: v(),
+          avatar_url: v(),
+          twitter_username: v(),
+          type: v(),
+          person: {
+            name: Math.random() < 0.5 ? v() : o('given-names', 'family-name', 'credit-name'),
+            biography: { content: v() },
+            'researcher-urls': { 'researcher-url': [{ 'url-name': v(), url: v() }, v()] },
+          },
+          'activities-summary': {
+            employments: Math.random() < 0.3 ? v() : { 'affiliation-group': [stay(), v()] },
+            educations: { 'affiliation-group': v() },
+            distinctions: { 'affiliation-group': [stay()] },
+            fundings: { group: [{ 'funding-summary': [{ title: v(), 'start-date': v() }, v()] }, v()] },
+            works: {
+              group: [
+                {
+                  'work-summary': [
+                    {
+                      title: { title: v() },
+                      'publication-date': o('year', 'month', 'day'),
+                      'external-ids': v(),
+                      url: v(),
+                    },
+                  ],
+                },
+                {
+                  'work-summary': [
+                    {
+                      title: { title: { value: 'T' } },
+                      'publication-date': o('year'),
+                      'external-ids': {
+                        'external-id': [{ 'external-id-type': 'doi', 'external-id-value': v() }, v()],
+                      },
+                    },
+                  ],
+                },
+                v(),
+              ],
+            },
+          },
+        },
+  );
+};
+const other = http.createServer((q, r) => {
+  if (/github\.com\/[^/]+$/.test(q.url) && !q.url.includes('api.'))
+    return r
+      .setHeader('content-type', 'text/html')
+      .end(
+        '<span itemprop="name">Ada</span>' +
+          'pinned-item-list-item-content <a href="/a/b'
+            .concat(
+              Math.random() < 0.5 ? '"' : '',
+              '> aria-label="stars"</svg> 9k <p class="pinned-item-desc"><img src=x onerror=1>',
+            )
+            .repeat(3),
+      );
+  if (Math.random() < 0.1) r.statusCode = 500;
+  r.setHeader('content-type', q.url.includes('.html') ? 'text/html' : 'application/json').end(odd());
+});
+await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+const there = 'localhost:' + other.address().port;
 const srv = spawn(process.execPath, [app + '/server/server.mjs'], {
-  env: { ...process.env, PORT: port, CANOPY_DATA: dir, CANOPY_LIMIT: '100000', CANOPY_LINKCHECK: '0' },
+  env: {
+    ...process.env,
+    PORT: port,
+    CANOPY_DATA: dir,
+    CANOPY_LIMIT: '100000',
+    CANOPY_LINKCHECK: '0',
+    CANOPY_IMPORT_TEST: there,
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 for (const s of [srv.stdout, srv.stderr]) s.on('data', (d) => out.push(String(d)));
@@ -53,11 +153,14 @@ const rq = async (m, p, b, h = {}) => {
 };
 let r = await rq('POST', '/api/signup', { email: 'a@a.example', password: 'three random words' });
 ck = r.h.get('set-cookie').split(';')[0];
-const src = fs.readFileSync(app + '/server/api.ts', 'utf8'),
+const src = ['api', 'talk', 'entry', 'shorts']
+    .map((x) => fs.readFileSync(app + '/server/' + x + '.ts', 'utf8'))
+    .join(''),
   apis = [
     ...new Set([...src.matchAll(/'(GET|POST|PUT) (\/api\/[\w/]+)'/g)].map((m) => m[1] + ' ' + m[2])),
   ].filter(
-    (x) => !/delete$|signout|password|signup|signin|import|prove/.test(x) || /messages\/delete/.test(x),
+    (x) =>
+      !/delete$|signout|password|signup|signin|import|prove|api\/feed/.test(x) || /messages\/delete/.test(x),
   );
 const csrc = ['visitor', 'owner', 'crew', 'polls', 'gifts']
     .map((x) => fs.readFileSync(app + '/../canopy-calendar/src/' + x + '.ts', 'utf8'))
@@ -118,7 +221,7 @@ const V = [
   '%',
 ];
 const F =
-    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links pin later stage body drop email file'.split(
+    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links pin later stage body drop email file what news answers answer files form tags stars show key id code u word client auth sig ticket trust camp via made told soon look'.split(
       ' ',
     ),
   R = (a) => a[(Math.random() * a.length) | 0];
@@ -134,6 +237,8 @@ const obj = () => {
   }
   if (Math.random() < 0.5) o.start = R([1e15, 8.7e15, 9e15, -9e15, Date.now() + 864e5, 'x']);
   delete o.site;
+  if (Math.random() < 0.3) o.what = R(['Course', 'Cut']);
+  if (Math.random() < 0.3) o.form = R(['Start', R(V)]);
   if (Math.random() < 0.4) o.to = 'fuzzone';
   if (Math.random() < 0.2) o.pin = 'LEMON42';
   if (Math.random() < 0.3) o.file = lent;
@@ -149,13 +254,23 @@ const part = () => {
       { t: 'Cut', p: '£30', g: 'Cuts', d: 'One\nTwo', n: 'New', b: '1' },
       { u: 'https://youtu.be/dQw4w9WgXcQ', t: 'Watch' },
       { f: lent, t: 'Rates', b: R(['1', '']) },
+      { t: 'Start', q: R(['When?\nWhere? *', '[One | Two] Which?', R(V)]), b: '1' },
+      {
+        u: R(['https://github.com/ada', 'https://orcid.org/0000-0002-1825-0097', `http://${there}/x`]),
+        t: 'New',
+      },
+      { t: 'Course', v: '12+', n: '3' },
       { t: 'Open day', at: R(['2099-01-01T10:00', '1999-01-01T10:00', '275760-09-13']), d: 'Now' },
       { t: 'Mia', d: 'Good', r: R([5, 99, -1, 'x']), s: 'Google' },
     ]);
     return Math.random() < 0.4 ? { ...x, [R(['t', 'd', 'u', 'f', 'at', 'r', 'p', 'g'])]: R(V) } : x;
   };
   return {
-    k: R(['price', 'pack', 'ask', 'video', 'file', 'say', 'seen', 'count', 'place', R(V)]),
+    k: R(
+      'price pack ask video file say seen count place form feed wall num high note tip wait'
+        .split(' ')
+        .concat(R(V)),
+    ),
     lock: R([true, false, R(V)]),
     l: R([[line(), line()], [line()], R(V)]),
   };
@@ -176,6 +291,7 @@ const dr = () => {
       ]);
   return d;
 };
+const late = [];
 let i = 0;
 while (Date.now() < end && !dead) {
   i++;
@@ -223,6 +339,56 @@ while (Date.now() < end && !dead) {
       },
     }),
   );
+  if (i % 2 === 0) {
+    const u = () =>
+      R([
+        'github.com/ada',
+        'https://orcid.org/0000-0002-1825-0097',
+        `http://${there}/x.html`,
+        'http://127.0.0.1/',
+        'http://[::1]/',
+        'ftp://a',
+        'https://github.com:1/a',
+      ]);
+    /* looking up a name takes a while: nothing waits for it */
+    if (late.length < 400)
+      late.push(
+        rq(
+          'POST',
+          '/api/import',
+          Math.random() < 0.5
+            ? { url: u() }
+            : { urls: R([[u(), u(), u()], [u(), R([5, {}, null])], 'x', {}]) },
+        ),
+      );
+    jobs.push(rq('POST', '/api/feed', { u: u() }));
+    jobs.push(
+      rq('POST', '/mcp', {
+        jsonrpc: '2.0',
+        id: R(V),
+        method: R(['tools/call', 'tools/list', 'initialize', R(V)]),
+        params: R([
+          ...V,
+          {
+            name: R(['find_people', 'get_page', R(V)]),
+            arguments: R([...V, { q: R(V), name: R(V), page: 'fuzzone', part: R(V) }]),
+          },
+        ]),
+      }),
+    );
+    jobs.push(
+      rq('POST', '/api/shorts', {
+        word: R(['fair', 'x', R(V)]),
+        url: R(['', '#prices', R(V)]),
+        to: R(['', R(V)]),
+      }),
+    );
+    jobs.push(
+      rq('POST', '/api/attach?to=fuzzone', R(['%PDF-1.4\n' + 'a'.repeat(300), 'MZ' + 'a'.repeat(300), '']), {
+        'content-type': R(['application/pdf', 'image/jpeg', 'text/html']),
+      }),
+    );
+  }
   if (i % 3 === 0) {
     const a = await rq('PUT', '/api/draft', { draft: dr(), force: true });
     if (a.s === 200) {
@@ -234,6 +400,12 @@ while (Date.now() < end && !dead) {
         '/fuzzone/book',
         '/api/export',
         '/api/numbers.csv',
+        '/api/lists.csv',
+        '/fuzzone?easy=1',
+        '/fuzzone?18=1',
+        '/fuzzone?meet=Leeds%20Fair',
+        '/fuzzone/icon.svg',
+        '/fuzzone/fair',
       ])
         jobs.push(
           rq('GET', x).then((q) => {
@@ -271,6 +443,15 @@ while (Date.now() < end && !dead) {
       lent,
       lent + '?until=9e99&key=' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 200),
       '/.git/config',
+      '/status',
+      '/status.json',
+      '/names',
+      '/canopy.key',
+      '/storage/canopy.key',
+      '/t/' + R(['0'.repeat(32), '..%2fcanopy.db', 'x']),
+      '/a/' + R(['0'.repeat(32), '..%2fcanopy.db', 'x']),
+      '/review/' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 300),
+      '/fuzzone/' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 300),
       '/cal/web/../src/get.ts',
       '/cal/web/%2e%2e/src/get.ts',
       '/constructor',
@@ -281,11 +462,13 @@ while (Date.now() < end && !dead) {
   ])
     jobs.push(
       rq('GET', x).then((q) => {
-        if (/server\/|storage|\.git|\/src\/|canopy\.db/.test(x) && q.s === 200) bad.push(['LEAK', x]);
+        if (/server\/|storage|\.git|\/src\/|canopy\.db|canopy\.key/.test(x) && q.s === 200)
+          bad.push(['LEAK', x]);
       }),
     );
   await Promise.all(jobs.map((j) => j.catch((e) => bad.push(['NET', e.cause?.code || e.message]))));
 }
+await Promise.all(late.map((j) => j.catch((e) => bad.push(['NET', e.cause?.code || e.message]))));
 const seen = new Map();
 for (const b of bad) {
   const k = [b[0], b[1], b[2]?.split?.('?')[0]].join(' ');

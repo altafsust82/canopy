@@ -77,12 +77,15 @@ export const about1 = (j: string, live: boolean): Me => ({
   photo: S.photo,
   kind: S.step === 'ask' ? '' : S.kind,
   ...shown(),
+  posts: { ...S.page?.alive?.posts, ...S.posts },
   ...(live
     ? {
         un: S.page?.slug || S.idea,
         ...(S.page?.cal?.on
           ? { book: '/' + S.page.slug + '/book', bookTypes: S.page.cal.types, next: S.page.cal.soon }
           : {}),
+        notes: S.page?.alive?.notes,
+        said: S.page?.alive?.said,
         sure: S.links.web === S.page?.draft.links.web && S.page?.sure,
       }
     : { work: [] }),

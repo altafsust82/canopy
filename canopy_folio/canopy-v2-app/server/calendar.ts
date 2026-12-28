@@ -63,6 +63,7 @@ type Reply = {
 export type Calendar = {
   about(owner: string): About;
   soon(owner: string): string;
+  zone(owner: string): string;
   visits(owner: string): {
     tz: string;
     money: string;
@@ -74,6 +75,10 @@ export type Calendar = {
   /** Did somebody with this email or phone number book before? */
   knows(owner: string, reply: string): boolean;
   paid(owner: string, since: number): { n: number; sum: number };
+  /** Bookings that an assistant prepared, and the money they brought in. */
+  /** Money by the kind of visit. Not in older calendars. */
+  paidBy?(owner: string, since: number): { t: string; sum: number }[];
+  helped(owner: string, since: number): { n: number; paid: number; sum: number };
   remove(owner: string): void;
   /** query: v shows a hidden visit, o is a link for one booking, embed is for inside another website. */
   page(of: Owner, query?: Record<string, string>): Reply;
@@ -101,6 +106,7 @@ type Module = {
     site: string;
     app: App;
     invoices?: string;
+    helper(owner: string, link: string): string;
     find(name: string | null, owner?: string): Owner | null;
   }): Calendar;
 };

@@ -13,18 +13,36 @@ import { go } from './flow.ts';
 import { mark } from './road.ts';
 import { say } from './say.ts';
 
-type Ask = { url?: string; file?: string; zip?: boolean; paste?: boolean; google?: string };
+type Ask = { url?: string; urls?: string[]; file?: string; zip?: boolean; paste?: boolean; google?: string };
 export const fetch1 = (b: Ask, pics: string[] = []) => {
-  if (!b.file && !b.url && b.google === undefined) {
+  if (!b.file && !b.url && !b.urls && b.google === undefined) {
     $('#bx')!.textContent = 'Paste a link first.';
     return $('#bu')!.focus();
   }
-  S.bu = b.url || S.bu;
+  S.bu = b.urls ? '' : b.url || S.bu;
+  S.bus = b.urls || [];
   S.bk = b.google === undefined ? '' : 'google';
   return found(async () => {
     const o: Found = await api('POST', '/api/import', b);
     return pics.length ? { ...o, pics } : o;
   }, !!b.paste);
+};
+
+/** Takes what is in the box, or several links at once, and puts them in a list above it. false: nothing new. */
+export const another = (typed: string): boolean => {
+  const l = typed.split(/[\s,]+/).filter((x) => x.length > 3 && x.includes('.'));
+  const had = S.bus.length;
+  S.bus = [...new Set([...S.bus, ...l])].slice(0, 4);
+  return S.bus.length > had;
+};
+/** Reads every link that is in the list or in the box. */
+export const bringAll = () => {
+  const typed = $('#bu')!.value.trim();
+  if (!S.bus.length && !/\s/.test(typed)) {
+    return fetch1({ url: typed });
+  }
+  another(typed);
+  return S.bus.length > 1 ? fetch1({ urls: S.bus }) : fetch1({ url: S.bus[0] || typed });
 };
 
 /* a CV is opened on this device by a part of the app that loads only now */
@@ -187,6 +205,8 @@ const found = async (get: () => Promise<Found>, paste = false) => {
       o.name && 'Found your name',
       o.photo && 'Found your photo',
       o.line && 'Found a line about you',
+      o.feeds?.length &&
+        `Found ${o.feeds.map((x) => x.posts.length).reduce((a, x) => a + x, 0)} ${/orcid/.test(o.feeds[0]!.u) ? 'published works' : 'projects'}`,
       o.path?.length && `Found ${o.path.length} moment${o.path.length === 1 ? '' : 's'} for your timeline`,
       o.own?.length && `Found ${o.own.length} ${o.cv ? 'skill' : 'service'}${o.own.length === 1 ? '' : 's'}`,
       o.hours && 'Found your opening hours',

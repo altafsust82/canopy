@@ -1,11 +1,12 @@
 /* Pages, @names, visits and bookings, as they are kept. */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
-import type * as agent from './agent.ts';
+import * as agent from './agent.ts';
 import { id, sessions } from './auth.ts';
 import { findCalendar, type Ice } from './calendar.ts';
 import { over } from '../src/rules.ts';
-import type { Block } from '../src/types.ts';
+import type { Block, Note, Post, Said } from '../src/types.ts';
+import { feeds } from './feeds.ts';
 import { pub, type Kept, type Public } from './clean.ts';
 import { providers } from './oidc.ts';
 import * as R from './render.ts';
@@ -13,6 +14,9 @@ import { open, type LiveRow, type PageRow, type User } from './store.ts';
 import { guard } from './unsafe.ts';
 import { LIM, base, env, log, secure, store } from './settings.ts';
 import { No, at } from './web.ts';
+import { bossy } from '../src/leads.ts';
+import { sign, signed } from './locker.ts';
+import { AWAY, brandOf } from './names.ts';
 
 export const s = open(store);
 
@@ -33,7 +37,45 @@ const ices = (v?: string): Ice[] =>
 /* links on the list of harmful addresses are never shown to anybody */
 export const safe = guard(store, env, log);
 
-type Links = Pick<Public, 'links' | 'more' | 'extra' | 'pin'>;
+export const posts = feeds(s, (u) => safe.bad(u), log);
+
+/** What visitors and customers added to a page, and the newest posts: only what its owner let in. */
+export const alive = (page: string, l: Pick<Public, 'extra'>, all = false) => {
+  const has = (k: Block['k']) => l.extra?.find((b) => b.k === k && (all || !b.lock));
+  const feed = has('feed');
+  return {
+    ...(feed
+      ? { posts: Object.fromEntries(feed.l.map((x): [string, Post[]] => [x.u!, posts.posts(x.u!)])) }
+      : {}),
+    /* only for the owner: lists that did not answer three times or more, and when they last did */
+    ...(feed && all
+      ? {
+          stuck: feed.l
+            .map((x) => ({ u: x.u!, ...posts.state(x.u!) }))
+            .filter((x) => x.fails > 2)
+            .map((x) => ({ u: x.u, good: x.good })),
+        }
+      : {}),
+    ...(has('wall') ? { notes: notesOf(page) } : {}),
+    said: saidOf(page),
+  };
+};
+export const notesOf = (page: string): Note[] =>
+  s
+    .all<{ id: string; name: string; body: string; answer: string; at: number }>(
+      'SELECT id,name,body,answer,at FROM notes WHERE page=? AND shown=1 ORDER BY at DESC LIMIT 60',
+      page,
+    )
+    .map((x) => ({ id: x.id, n: x.name, t: x.body, a: x.answer, at: x.at }));
+const saidOf = (page: string): Said[] =>
+  s
+    .all<{ name: string; body: string; stars: number; at: number }>(
+      'SELECT name,body,stars,at FROM reviews WHERE page=? AND shown=1 ORDER BY at DESC LIMIT 12',
+      page,
+    )
+    .map((x) => ({ n: x.name, t: x.body, r: x.stars, at: x.at }));
+
+type Links = Pick<Public, 'links' | 'more' | 'extra' | 'pin' | 'bye'>;
 
 export const bads = (l: Links) => R.out(l).filter((x) => safe.bad(x[1]));
 
@@ -48,6 +90,7 @@ export const kind = <T extends Links>(l: T): T => {
     ...o,
     links,
     more: (l.more || []).filter((m) => !over(m.until) && !safe.bad(m.u)),
+    ...(l.bye?.u && safe.bad(l.bye.u) ? { bye: { d: l.bye.d } } : {}),
     ...(l.extra ? { extra: l.extra.map((b) => (b.lock ? { k: b.k, l: [], lock: true } : fit(b))) } : {}),
   } as unknown as T;
 };
@@ -55,7 +98,7 @@ export const kind = <T extends Links>(l: T): T => {
 export const fit = (b: Block): Block => ({
   ...b,
   l: b.l
-    .filter((x) => b.k !== 'video' || !safe.bad(x.u!))
+    .filter((x) => !['video', 'feed', 'tip'].includes(b.k) || !safe.bad(x.u!))
     .map((x) => (x.u && safe.bad(x.u) ? { ...x, u: '' } : x)),
 });
 
@@ -90,6 +133,11 @@ export const cal =
     site: base,
     app: other.appFrom(env.CANOPY_MAIL, env.CANOPY_MAIL_FROM, env.CANOPY_TEXT),
     ...(env.CANOPY_INVOICES ? { invoices: env.CANOPY_INVOICES } : {}),
+    /* a booking that an assistant prepared: only a link that Canopy signed counts */
+    helper: (owner, link) => {
+      const p = s.get<{ id: string }>('SELECT id FROM pages WHERE user=?', owner);
+      return (p && prepared(p.id, link)?.by) || '';
+    },
     find: (name, owner) => {
       const p = owner
         ? s.get<PageRow>('SELECT * FROM pages WHERE user=?', owner)
@@ -132,9 +180,26 @@ export const booking = (user: string, slug: string) => {
   };
 };
 
+/** Is there anything on this day in the owner's calendar? Days are counted where the owner is. */
+export const busy = (user: string): ((day: string) => boolean) | null => {
+  const timeZone = cal?.zone(user);
+  if (!timeZone) return null;
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const l = cal!
+    .list(user)
+    .filter((b) => b.status !== 'off' && b.end > Date.now())
+    .map((b): [string, string] => [f.format(b.start), f.format(b.end - 1)]);
+  return (d) => l.some(([a, b]) => a <= d && d <= b);
+};
+
 export const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-export const hit = (page: string, kind: 'view' | 'from' | 'tap', label = '') =>
+export const hit = (page: string, kind: 'view' | 'from' | 'tap' | 'camp' | 'short', label = '') =>
   s.run(
     'INSERT INTO hits VALUES(?,?,?,?,1) ON CONFLICT(page,day,kind,label) DO UPDATE SET n=n+1',
     page,
@@ -143,15 +208,68 @@ export const hit = (page: string, kind: 'view' | 'from' | 'tap', label = '') =>
     label,
   );
 
-/* what an assistant may know about a page: only what every visitor can already see */
+/** A link that an assistant prepared. Null when it was changed on the way or is too old. */
+export const prepared = (page: string, link: unknown): { by: string; get: URLSearchParams } | null => {
+  if (typeof link !== 'string' || link.length > 12000) return null;
+  const get = new URLSearchParams(link);
+  const sig = get.get('sig') || '';
+  get.delete('sig');
+  return sig && signed('draft', page + '\n' + get, sig) && parseInt(get.get('till') || '', 36) > Date.now()
+    ? { by: get.get('by') || 'An assistant', get }
+    : null;
+};
+
+/* what an assistant may know about a page: only what every visitor can already see, without what the owner keeps back.
+   Kept for a few seconds, because assistants ask several things in a row. Free times are always asked anew. */
+const soonAgain = new Map<string, { live: string; till: number; v: agent.Known }>();
 export const forAgent = (x: LiveRow): agent.Known => {
+  const k = at() + ' ' + x.id;
+  const had = soonAgain.get(k);
+  if (had && had.live === x.live && had.till > Date.now()) return had.v;
+  const v = known(x);
+  if (soonAgain.size > 800) soonAgain.clear();
+  soonAgain.set(k, { live: x.live, till: Date.now() + 5000, v });
+  return v;
+};
+/** The whole page as data, before the owner's choices. */
+const everything = (x: LiveRow, l: Public) =>
+  R.json(l, {
+    ...{ base: at(), url: `${at()}/${x.slug}`, at: x.live_at, un: x.slug, sure: sureOf(x.user, l) },
+    ...booking(x.user, x.slug),
+    ...alive(x.id, l),
+  });
+/** For the owner: exactly what an assistant gets, and which parts can be kept back. */
+export const sees = (x: LiveRow) => {
   const l = kind<Public>(JSON.parse(x.live));
-  const v = cal?.visits(x.user);
+  const all = everything(x, l);
+  return {
+    data: forAgent(x).json,
+    parts: Object.entries(agent.PARTS)
+      .map(([id, keys]) => {
+        const v = keys.map((k) => all[k]).find((y) => y !== undefined);
+        const n = Array.isArray(v) ? v.length : v && id === 'contact' ? Object.keys(v).length : v ? 1 : 0;
+        return { id, n, on: !l.mute?.includes(id) };
+      })
+      .filter((y) => y.n),
+  };
+};
+const known = (x: LiveRow): agent.Known => {
+  const l = kind<Public>(JSON.parse(x.live));
+  const mute = l.mute || [];
+  const v = l.less || mute.includes('booking') ? null : cal?.visits(x.user);
   const url = `${at()}/${x.slug}`;
-  const k = booking(x.user, x.slug);
   return {
     url,
-    json: R.json(l, { base: at(), url, at: x.live_at, un: x.slug, sure: sureOf(x.user, l), ...k }),
+    json: agent.told(everything(x, l), l),
+    hint: l.hint && !bossy(l.hint) ? l.hint : '',
+    less: !!l.less,
+    forms: mute.includes('request_forms')
+      ? []
+      : (l.extra || [])
+          .filter((b) => b.k === 'form' && !b.lock)
+          .flatMap((b) => b.l.map((f) => ({ t: f.t!, q: f.q! })))
+          .filter((f) => f.q && !bossy(f.t + '\n' + f.q)),
+    seal: (text) => sign('draft', x.id + '\n' + text),
     book: v ? url + '/book' : '',
     types: (v?.types || []).map((t) => ({
       ...{ id: t.id, name: t.name, mins: t.mins, about: t.about },
@@ -172,12 +290,14 @@ const FAMILY: [RegExp, string][] = [
   [/mistral/i, 'Mistral'],
   [/cursor|vscode|visual studio/i, 'A coding assistant'],
 ];
+/** Which assistant this is, by the name it gives itself. '' when it is none we know. */
+export const family = (ua: string): string => FAMILY.find((x) => x[0].test(ua))?.[1] || '';
 export const called = (page: string, agent: string, tool: string, ok: boolean) => {
   s.run(
     'INSERT INTO calls(page,at,who,tool,ok) VALUES(?,?,?,?,?)',
     page,
     Date.now(),
-    FAMILY.find((x) => x[0].test(agent))?.[1] || 'An assistant',
+    family(agent) || 'An assistant',
     tool.slice(0, 40),
     ok ? 1 : 0,
   );
@@ -229,7 +349,7 @@ const ways = () => (at() === base ? oidc.list : []);
 
 /* pages and addresses */
 const TAKEN = new Set(
-  'buffer switch api auth p cal calendar book booking bookings desk directory build fonts profiles data figma tools server storage screens admin login signin signup account settings help support about terms privacy legal blog news press jobs careers status security contact pricing canopy canopy-folio www mail app dashboard search explore home index new edit publish draft me user users team billing pay payments shop store report abuse robots sitemap llms favicon well-known static assets public null undefined'.split(
+  'buffer switch names mcp go review status meet card api auth p cal calendar book booking bookings desk directory build fonts profiles data figma tools server storage screens admin login signin signup account settings help support about terms privacy legal blog news press jobs careers status security contact pricing canopy canopy-folio www mail app dashboard search explore home index new edit publish draft me user users team billing pay payments shop store report abuse robots sitemap llms favicon well-known static assets public null undefined'.split(
     ' ',
   ),
 );
@@ -275,6 +395,11 @@ export const state = (u?: User | null) => {
       password: !!u.pass,
       seats: ses.count(u.id),
       pro: !!s.get('SELECT 1 FROM perks WHERE user=?', u.id),
+      steps: !!s.get('SELECT 1 FROM steps WHERE user=? AND live=1', u.id),
+      keys: s.all<{ id: string; name: string; at: number }>(
+        'SELECT id,name,at FROM passkeys WHERE user=? ORDER BY at',
+        u.id,
+      ),
       linked: s.all('SELECT provider FROM identities WHERE user=?', u.id).map((x) => x.provider as string),
     },
     page:
@@ -312,6 +437,12 @@ export const state = (u?: User | null) => {
             bad: bads(d).map((x) => x[0]),
             won: s.count("SELECT count(*) n FROM messages WHERE page=? AND (won>0 OR stage='won')", p.id),
             /* which networks and places people came from is in the numbers; this is only whether assistants came at all */
+            /* notes and reviews that wait for a yes, and people on a waiting list */
+            wait:
+              s.count('SELECT count(*) n FROM notes WHERE page=? AND shown=0', p.id) +
+              s.count('SELECT count(*) n FROM reviews WHERE page=? AND at>0 AND shown=0', p.id),
+            joined: s.count('SELECT count(*) n FROM joins WHERE page=? AND told=0', p.id),
+            ...{ alive: alive(p.id, d, true) },
             bots: s.count('SELECT count(*) n FROM calls WHERE page=? AND at>?', p.id, Date.now() - 7 * 864e5),
           }
         : null,
@@ -357,8 +488,29 @@ const word = (n: string) =>
     .replace(/^-|-$/g, '');
 
 const free = (slug: string, page: string) => {
-  const x = s.get('SELECT page FROM slugs WHERE slug=?', slug);
-  return SLUG.test(slug) && !TAKEN.has(slug) && (!x || x.page === page);
+  const x = s.get<{ page: string | null }>('SELECT page FROM slugs WHERE slug=?', slug);
+  return SLUG.test(slug) && !TAKEN.has(slug) && (!x || x.page === page || left(x.page));
+};
+/** Is this name of nobody any more? The page is offline, and its owner has been away for a year. */
+const left = (page: string | null) =>
+  !!page &&
+  !!s.get(
+    'SELECT 1 FROM pages p JOIN users u ON u.id=p.user WHERE p.id=? AND p.live IS NULL AND u.seen<?',
+    page,
+    Date.now() - AWAY,
+  );
+/** A company's name is for somebody who proved that company's website. */
+const theirs = (slug: string, page: string): string => {
+  const d = brandOf(slug);
+  return d &&
+    !s.get(
+      'SELECT 1 FROM proofs f JOIN pages p ON p.user=f.user WHERE p.id=? AND f.site IN(?,?)',
+      page,
+      d,
+      '@' + d,
+    )
+    ? d
+    : '';
 };
 
 export const choose = (name: string, page: string) => {
@@ -366,7 +518,7 @@ export const choose = (name: string, page: string) => {
   const b = w.length > 2 ? w : w ? w + '-page' : 'page-' + id(3);
   for (let i = 1; i < 200; i++) {
     const x = i > 1 ? b + '-' + i : b;
-    if (free(x, page)) {
+    if (free(x, page) && !theirs(x, page)) {
       return x;
     }
   }
@@ -374,6 +526,8 @@ export const choose = (name: string, page: string) => {
 };
 
 export const setSlug = (p: PageRow, slug: string) => {
+  /* a name that was left: the old page keeps everything else */
+  s.run('UPDATE pages SET slug=NULL WHERE slug=? AND id<>?', slug, p.id);
   s.run('INSERT INTO slugs VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET page=excluded.page', slug, p.id);
   s.run('UPDATE pages SET slug=? WHERE id=?', slug, p.id);
 };
@@ -386,6 +540,14 @@ export const may = (p: PageRow, x: string) => {
   if (!free(x, p.id)) {
     throw new No(409, `@${x} is taken. Try another.`, 'slug');
   }
+  const site = theirs(x, p.id);
+  if (site) {
+    throw new No(
+      403,
+      `@${x} is kept for ${site}. If that is you, put the website on your page and prove it is yours, or sign in with your business email there.`,
+      'slug',
+    );
+  }
   if (
     !s.get('SELECT 1 FROM slugs WHERE slug=?', x) &&
     s.count('SELECT count(*) n FROM slugs WHERE page=?', p.id) >= 6
@@ -394,11 +556,12 @@ export const may = (p: PageRow, x: string) => {
   }
 };
 
-export const find = (w: string, n: number) => {
+export const find = (w: string, from: number, most = 25) => {
   const t = w.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
   return s.all<LiveRow>(
-    `SELECT slug,live,live_at FROM pages WHERE listed=1 AND live IS NOT NULL ${t.map(() => "AND find LIKE ? ESCAPE '!'").join(' ')} ORDER BY live_at DESC LIMIT 25 OFFSET ?`,
+    `SELECT id,user,slug,live,live_at FROM pages WHERE listed=1 AND live IS NOT NULL ${t.map(() => "AND find LIKE ? ESCAPE '!'").join(' ')} ORDER BY live_at DESC,id LIMIT ? OFFSET ?`,
     ...t.map((x) => '%' + x.replace(/[!%_]/g, '!$&') + '%'),
-    n * 24,
+    most,
+    from,
   );
 };

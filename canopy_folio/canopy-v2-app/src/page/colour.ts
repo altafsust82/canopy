@@ -66,10 +66,18 @@ const tint = (h: number, strength: number): Tint => {
   };
 };
 
+/** A colour of their own, from a logo or a photo. */
+export const OWN = /^#[0-9a-f]{6}$/;
 /** The colours of a page: the hue its owner picked, or else the one that suits the work. */
 export const hue = (work: string, picked = ''): Tint => {
   const own = Object.hasOwn(TONE, picked) ? TONE[picked] : undefined;
   if (own !== undefined) return tint(own, picked === 'ink' ? 0.16 : 1);
+  if (OWN.test(picked)) {
+    /* only the hue is taken: how light and strong it is stays ours, so words on it are always easy to read */
+    const [, strength, h] = lch(picked);
+    const full = (h + 2 * Math.PI) % (2 * Math.PI);
+    return strength < 0.03 ? tint(TONE.ink!, 0.16) : tint(full > 0.85 && full < 2.1 ? 0.85 : full, 1);
+  }
   const strongest = (profiles().FV[job(work)?.tint || 'two-tabs'] || [])
     .filter((c) => /^#[0-9a-f]{6}$/i.test(c))
     .map(lch)

@@ -53,6 +53,8 @@ export type Options = {
   app?: App;
   /** Where Invoice Optic is. */
   invoices?: string;
+  /** Which assistant prepared this link, or '' when it is not one of ours. */
+  helper?(owner: string, link: string): string;
   mail?(b: Box, m: Letter): Promise<void>;
   call?(method: string, url: string, head: Record<string, string>, body?: string): Promise<Heard>;
 };
@@ -381,7 +383,7 @@ export const core = (o: Options) => {
       ...{ name: b.name, reply: b.reply, addr: b.addr, note: b.note, status: b.status, at: b.at },
       ...{ seen: !!b.seen, paid: b.paid, staff: b.staff, n: b.n, price: b.price, mark: b.mark },
       ...{ series: b.series, pass: !!b.pass, person: b.person, told: b.told },
-      ...{ answers: m.answers, extras: m.extras, code: m.code || '', gift: b.gsum },
+      ...{ answers: m.answers, extras: m.extras, code: m.code || '', gift: b.gsum, helper: m.by || '' },
       ...{ total: b.total, due: b.due, card: b.settled ? 'paid' : b.inv ? 'open' : '' },
     };
   };
@@ -479,6 +481,7 @@ export const core = (o: Options) => {
       hostKey,
       video,
     },
+    helper: o.helper,
     ...{ near, refresh, find, fetch, home, ice, hooks: H, tell: H.tell },
   };
 };

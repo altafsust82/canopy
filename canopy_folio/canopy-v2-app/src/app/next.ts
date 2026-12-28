@@ -21,7 +21,7 @@ const addresses = (): { t: string; u: string; go: string }[] => [
     b.l
       .filter((x) => x.u)
       .map((x) => ({
-        t: x.t || 'Your video',
+        t: x.t || (b.k === 'video' ? 'Your video' : b.k === 'feed' ? 'Your posts' : 'Your tip link'),
         u: /^https?:/i.test(x.u!) ? x.u! : 'https://' + x.u,
         go: 'part:' + b.k,
       })),
@@ -139,6 +139,22 @@ export const nextStep = (): Next | null => {
   const off = later();
   const all: Next[] = [
     {
+      k: 'wait',
+      t: p.wait === 1 ? 'Somebody wrote about you' : p.wait + ' people wrote about you',
+      s: 'Read it, then choose if it shows on your page.',
+      b: 'Read it',
+      go: 'notes',
+      on: p.wait > 0,
+    },
+    {
+      k: 'stuck',
+      t: 'Your newest posts stopped coming in',
+      s: 'The address does not answer any more. Visitors still see the last list.',
+      b: 'Check the address',
+      go: 'part:feed',
+      on: !!p.alive?.stuck?.length,
+    },
+    {
       k: 'photo',
       t: 'Add your photo or logo',
       s: 'So people know they found the right page.',
@@ -197,10 +213,10 @@ export const nextStep = (): Next | null => {
     {
       k: 'say',
       t: 'Add what people say about you',
-      s: 'One real sentence from somebody you helped.',
-      b: 'Add a review',
-      go: 'part:say',
-      on: !has('say') && p.won > 0,
+      s: 'Open a finished message and tap “Ask for a review”.',
+      b: 'Open messages',
+      go: 'inbox',
+      on: !has('say') && !p.alive?.said?.length && p.won > 0,
     },
     {
       k: 'code',

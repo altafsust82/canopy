@@ -1,5 +1,6 @@
 /* Pressing and dragging. */
 
+import { assist } from '../acts/assist.ts';
 import * as Rules from '../../rules.ts';
 import type { Status } from '../../types.ts';
 import type { State } from '../types.ts';
@@ -22,6 +23,8 @@ import { sentIt, waNo } from '../forms/fields.ts';
 import { blockOf, isKind } from '../extra.ts';
 import { newRow, openPart } from '../acts/extra.ts';
 import { again } from '../acts/inbox.ts';
+import { dropKey } from '../locks.ts';
+import { dropShort } from '../hand.ts';
 
 app.addEventListener('click', (e) => {
   const p = el(e).closest<HTMLElement>('[data-idp]');
@@ -39,12 +42,20 @@ app.addEventListener('click', (e) => {
     return;
   }
   const b = el(e).closest<HTMLElement>(
-    '[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-cp],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot]',
+    '[data-bd],[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-may],[data-cp],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],[data-pkd],[data-shd]',
   );
   if (!b) {
     return;
   }
   const d = b.dataset;
+  if (d.pkd) {
+    void dropKey(d.pkd);
+    return;
+  }
+  if (d.shd) {
+    void dropShort(d.shd);
+    return;
+  }
   if (d.sn) {
     const m = S.msgs!.find((x) => x.id === d.sn)!;
     sentIt(m, !m.sent)
@@ -278,20 +289,28 @@ app.addEventListener('click', (e) => {
     S.hot = d.hot === '1';
     draw();
     $(`[data-hot="${d.hot}"]`)?.focus();
+  } else if (d.bd !== undefined) {
+    S.bus.splice(+d.bd, 1);
+    draw();
+    $('#bu')?.focus();
   } else if (d.bu !== undefined) {
     const i = $('#bu');
     i!.value = d.bu;
     i!.placeholder = (
-      { Linktree: 'linktr.ee/you', Carrd: 'you.carrd.co', 'Your website': 'yourname.com' } as Record<
-        string,
-        string
-      >
+      {
+        Linktree: 'linktr.ee/you',
+        'Your website': 'yourname.com',
+        GitHub: 'github.com/you',
+        ORCID: 'orcid.org/0000-0000-0000-0000',
+      } as Record<string, string>
     )[b.textContent]!;
     i!.focus();
   } else if (d.dy) {
     S.days = +d.dy;
     $$('[data-dy]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     count();
+  } else if (d.may) {
+    void assist({ ai: d.may !== 'none', less: d.may === 'less' });
   } else if (d.ask1) {
     ask1(b as HTMLButtonElement);
   } else if (d.cp) {
@@ -317,7 +336,7 @@ app.addEventListener('click', (e) => {
   } else if (d.pt) {
     S.tab = d.pt as State['tab'];
     draw();
-    $(`[data-pt="${d.pt}"]`)!.focus();
+    $(`[data-pt="${d.pt}"]`)?.focus();
   } else if (d.q) {
     S.qs = +d.q;
     $$('[data-q]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));

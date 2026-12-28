@@ -9,13 +9,15 @@ import { kind, looks, page } from '../page.ts';
 import { checkList } from '../next.ts';
 import { nameBox, pic } from '../frame.ts';
 import { shell } from '../sheet.ts';
+import { canKey, stepTwo } from '../locks.ts';
+import { handy, meet } from '../hand.ts';
 
 export const publishViews = {
   publish() {
     return shell(
-      `<div class="pbl"><h1 tabindex="-1">${S.page?.live ? 'Publish your changes?' : 'Ready to publish?'}</h1>${S.page?.live ? `<p class="lnk"><a href="${esc(S.page.url)}">${esc(S.page.url.replace(/^https?:\/\//, ''))}</a></p>` : ''}
+      `<div class="pbl"><h1 tabindex="-1">${S.page?.live ? (S.page.changed ? 'Publish your changes?' : 'Who can see your page') : 'Ready to publish?'}</h1>${S.page?.live ? `<p class="lnk"><a href="${esc(S.page.url)}">${esc(S.page.url.replace(/^https?:\/\//, ''))}</a></p>` : ''}
 <div class="two${S.photo ? '' : ' nologo'}">${pic(true)}${nameBox()}</div><p class="err" id="en" role="alert"></p>${WEB && !S.page?.slug ? `<label class="nf at"><span>Your @name and link</span><i>@</i><input id="hn" maxlength="40" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(S.handle || S.idea)}"></label><p class="hint" id="hl">${hlink()}</p>` : ''}
-<div id="chk">${checkList()}</div><label class="tg"><span><b>List me in the directory</b><small>People and AI assistants can find you there.</small></span><input type="checkbox" role="switch" data-c="list"${S.list ? ' checked' : ''}></label>${S.page?.live ? `<button class="txt off" data-a="off">Take my page offline</button>` : ''}</div>`,
+<div id="chk">${checkList()}</div><label class="tg${S.adult ? ' dim' : ''}"><span><b>List me in the directory</b><small>${S.adult ? 'Pages for adults are not listed.' : 'People and AI assistants can find you there.'}</small></span><input type="checkbox" role="switch" data-c="list"${S.list && !S.adult ? ' checked' : ''}${S.adult ? ' disabled' : ''}></label><label class="tg"><span><b>Only for adults</b><small>Visitors say they are 18 or older first.</small></span><input type="checkbox" role="switch" data-c="adult"${S.adult ? ' checked' : ''}></label>${S.page?.live ? `<button class="txt off" data-a="off">Take my page offline</button>` : ''}</div>`,
       `<button class="btn" data-a="send">${S.page?.live ? 'Publish changes' : 'Publish'}</button><p class="note">${S.page?.live ? 'Then you see your page as visitors do.' : `${svg(I.lock, 17)}Private until you tap Publish`}</p>`,
     );
   },
@@ -27,10 +29,12 @@ export const publishViews = {
     const up = S.acc === 'up';
     const pub = S.after === 'publish';
     const fo = S.after === 'follow' && S.follow;
-    const x = `<h1 tabindex="-1">${fo ? 'Follow @' + esc(fo) : up ? (pub ? 'Save it and go live' : 'Make an account') : 'Welcome back'}</h1><p class="sub2">${fo ? 'Following needs a free Canopy account.' : up ? 'So you can change your page from any device.' : 'Sign in to open your page.'}</p>
+    const x = S.ticket
+      ? stepTwo()
+      : `<h1 tabindex="-1">${fo ? 'Follow @' + esc(fo) : up ? (pub ? 'Save it and go live' : 'Make an account') : 'Welcome back'}</h1><p class="sub2">${fo ? 'Following needs a free Canopy account.' : up ? 'So you can change your page from any device.' : 'Sign in to open your page.'}</p>
 ${S.with.length ? `<div class="idp">${S.with.map((x) => `<button data-idp="${esc(x.id)}">${IDP[x.id] || ''}Continue with ${esc(x.name)}</button>`).join('')}</div><p class="or"><span>or use email</span></p>` : ''}
 <form id="af" novalidate><label class="nf"><span>Email</span><input id="ae" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="200" value="${esc(S.login ?? S.email)}"></label><label class="nf pw"><span>Password${up ? ', 8 characters or more' : ''}</span><input id="ap" type="password" name="password" autocomplete="${up ? 'new' : 'current'}-password" maxlength="200"><button type="button" data-a="peek" aria-pressed="false">Show</button></label><p class="err" id="ax" role="alert">${esc(S.word)}</p><button class="btn">${up ? (pub ? 'Create account and publish' : 'Create account') : pub ? 'Sign in and publish' : 'Sign in'}</button></form>
-<button class="txt" data-a="flip">${up ? 'I already have an account' : 'I am new here'}</button>`;
+${!up && canKey() ? `<button class="pkb" data-a="keyin">${svg(I.lock, 20, 2)}Use a passkey</button>` : ''}<button class="txt" data-a="flip">${up ? 'I already have an account' : 'I am new here'}</button>`;
     return pub && S.job
       ? shell(`<div class="pbl acc">${x}</div>`, '')
       : `<header class="bar">${BACK}<span></span></header><main class="pub acc">${x}</main>`;
@@ -39,12 +43,13 @@ ${S.with.length ? `<div class="idp">${S.with.map((x) => `<button data-idp="${esc
     const d = S.page!.draft;
     return `<header class="bar"><span></span></header><main class="pub acc"><h1 tabindex="-1">You already have a page</h1><p class="sub2">Your account has one page. Which one do you want to keep working on?</p><div class="ops"><button class="op" data-a="old"><span><b>${esc(d.name || d.job)}</b><small>${esc(d.job)}, ${S.page!.live ? 'online now' : 'saved in your account'}</small></span>${svg(I.go)}</button><button class="op" data-a="new"><span><b>${esc(S.name || S.job)}</b><small>${esc(S.job)}, just made on this device</small></span>${svg(I.go)}</button></div><p class="hint">${S.page!.live ? 'The page that is online does not change until you publish.' : 'The one you do not choose is replaced.'}</p></main>`;
   },
+  meet,
   rename() {
     return `<header class="bar">${BACK}<span></span></header><main class="pub acc"><h1 tabindex="-1">Change your @name</h1><p class="sub2">It is also your link. The old link will still lead here.</p><form id="sf" novalidate><label class="nf"><span>${esc(S.base.replace(/^https?:\/\//, ''))}/</span><input id="s1" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="40" value="${esc(S.page!.slug)}"></label><p class="err" id="sx" role="alert"></p><button class="btn">Save link</button></form></main>`;
   },
   code() {
     const l = /\/\/(localhost|127\.|10\.|192\.168\.|172\.)/.test(S.page!.url);
-    return `${head()}<main class="pub cod"><h1 tabindex="-1">Your code</h1><div class="qrw"><div class="flp"><img id="qi" data-hold alt="QR code for ${esc(S.page!.url)}"><div class="bk" aria-hidden="true">${page(looks()[S.look]!, S.job, 'cardy', 0, 'div', '', looks()[S.look] === 'photo' ? '1' : '').replace('data-look', 'data-live="1" data-look')}</div></div></div><button class="txt trn" data-a="flip2" aria-pressed="false">${svg('M4.500 12a7.500 7.500 0 0 1 13-5.100L20 9.500M20 4.500v5h-5M19.500 12a7.500 7.500 0 0 1-13 5.100L4 14.500M4 19.500v-5h5', 19, 2)}Turn over</button><div class="sw" role="group" aria-label="Colour">${QS.map((q, i) => `<button data-q="${i}" aria-pressed="${S.qs === i}" aria-label="${q[0]}" style="--a:${q[1]()[0]};--b:${q[1]()[1]}"><i></i></button>`).join('')}</div>${l ? '<p class="loc">This code opens only on your own network for now. Make a new one once Canopy is online, before you print.</p>' : ''}<details class="nfc"><summary>Use a tap card or sticker</summary><p>A blank NFC tag opens your page when somebody taps it with a phone.</p>${'NDEFReader' in window ? `<button class="btn w" data-a="nfc">Write my link to a tag</button>` : `<p>On iPhone, copy your link, then write it to the tag with a free NFC writer app from the App Store.</p><button class="btn w" data-a="copy">Copy my link</button>`}</details></main><div class="end"><button class="btn w" data-a="saveqr">Save picture</button></div>`;
+    return `${head()}<main class="pub cod"><h1 tabindex="-1">Your code</h1><div class="qrw"><div class="flp"><img id="qi" data-hold alt="QR code for ${esc(S.page!.url)}"><div class="bk" aria-hidden="true">${page(looks()[S.look]!, S.job, 'cardy', 0, 'div', '', looks()[S.look] === 'photo' ? '1' : '').replace('data-look', 'data-live="1" data-look')}</div></div></div><button class="txt trn" data-a="flip2" aria-pressed="false">${svg('M4.500 12a7.500 7.500 0 0 1 13-5.100L20 9.500M20 4.500v5h-5M19.500 12a7.500 7.500 0 0 1-13 5.100L4 14.500M4 19.500v-5h5', 19, 2)}Turn over</button><div class="sw" role="group" aria-label="Colour">${QS.map((q, i) => `<button data-q="${i}" aria-pressed="${S.qs === i}" aria-label="${q[0]}" style="--a:${q[1]()[0]};--b:${q[1]()[1]}"><i></i></button>`).join('')}</div>${l ? '<p class="loc">This code opens only on your own network for now. Make a new one once Canopy is online, before you print.</p>' : ''}<details class="nfc hdd"><summary>Use a tap card or sticker</summary><p>A blank NFC tag opens your page when somebody taps it with a phone.</p>${'NDEFReader' in window ? `<button class="btn w" data-a="nfc">Write my link to a tag</button>` : `<p>On iPhone, copy your link, then write it to the tag with a free NFC writer app from the App Store.</p><button class="btn w" data-a="copy">Copy my link</button>`}</details>${handy()}</main><div class="end"><button class="btn w" data-a="saveqr">Save picture</button></div>`;
   },
 } satisfies Partial<Record<Step, () => string>>;
 

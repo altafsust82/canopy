@@ -2,7 +2,8 @@
 import { IDS } from '../src/page/index.ts';
 import { network, profiles } from '../src/page/library.ts';
 import * as R from '../src/rules.ts';
-import type { Bit, Block, Detail, Draft, OwnLink, Shown } from '../src/types.ts';
+import { PARTS } from './agent.ts';
+import type { Bit, Block, Bye, Detail, Draft, OwnLink, Shown } from '../src/types.ts';
 
 /** A draft as it is kept. */
 export type Kept = Draft & {
@@ -18,16 +19,40 @@ export type Kept = Draft & {
   own: string[];
   ai: boolean;
   shy: boolean;
+  /** Only for grown-ups: visitors are asked first, and nobody finds it by searching. */
+  adult?: boolean;
+  /** Assistants get only the hours and the forms. */
+  less?: boolean;
+  /** What an assistant should know about this work. */
+  hint?: string;
+  /** Parts that assistants do not get. */
+  mute?: string[];
   markBy: string;
   list: boolean;
 };
 /** What visitors, search engines and assistants may see. */
-export type Public = Omit<Shown, 'extra'> &
-  Pick<Kept, 'job' | 'look' | 'about' | 'name' | 'town' | 'photo' | 'ai' | 'shy' | 'list'> & {
+export type Public = Omit<Shown, 'extra' | 'bye'> &
+  Pick<
+    Kept,
+    | 'job'
+    | 'look'
+    | 'about'
+    | 'name'
+    | 'town'
+    | 'photo'
+    | 'ai'
+    | 'shy'
+    | 'list'
+    | 'less'
+    | 'hint'
+    | 'mute'
+    | 'adult'
+  > & {
     services: string[];
     /** Left out when there is nothing, so pages from before stay the same. Locked parts and the code are for the server only: `kind()` takes them out before anybody sees the page. */
     extra?: Block[];
     pin?: string;
+    bye?: Bye;
   };
 
 /** The photo page and the full styles. The others are older designs. */
@@ -128,7 +153,7 @@ const info = (v: any): Record<string, Detail> => {
   return o;
 };
 /* the parts somebody added: one of each kind, only the fields that kind has, and no row without the fields it needs */
-const parts = (v: unknown, sizeOf: (file: string) => number): Block[] => {
+const parts = (v: unknown, sizeOf: (file: string) => number, work: string[]): Block[] => {
   const o: Block[] = [];
   for (const b of Array.isArray(v) ? v.slice(0, 20) : []) {
     const k = R.KINDS.find((x) => x === b?.k);
@@ -142,13 +167,32 @@ const parts = (v: unknown, sizeOf: (file: string) => number): Block[] => {
       for (const [f, n] of Object.entries(s.f)) {
         r[f] = s.tall?.includes(f) ? words(x?.[f], n) : str(x?.[f], n);
       }
-      if ('b' in r) {
-        r.b = r.b ? '1' : '';
+      for (const f of ['b', 'c', ...(k === 'pack' ? ['s'] : [])]) {
+        if (f in r) {
+          r[f] = r[f] ? '1' : '';
+        }
       }
       if (k === 'file') {
         const n = R.FILE.test(r.f!) ? sizeOf(r.f!) : 0;
         r.f = n ? r.f! : '';
         r.n = String(n);
+        r.w = /^[0-9a-z]{16,64}$/.test(r.w!) && !r.f.endsWith('.pdf') ? r.w! : '';
+      }
+      if (k === 'form') {
+        r.q = R.asked(R.asks(r.q!));
+      }
+      if (k === 'high' && !work.includes(r.w!)) {
+        r.w = '';
+      }
+      if (k === 'note' && r.c && typeof x?.d === 'string') {
+        /* in code, the spaces at the start of a line mean something */
+        r.d = cut(
+          x.d
+            .replace(/\r\n?/g, '\n')
+            .replace(/[^\P{Cc}\n\t]|\p{Cf}/gu, '')
+            .replace(/^\n+|\s+$/g, ''),
+          s.f.d!,
+        );
       }
       if (k === 'count') {
         const t = Date.parse(r.at!);
@@ -161,6 +205,10 @@ const parts = (v: unknown, sizeOf: (file: string) => number): Block[] => {
         const u = /^https?:\/\//i.test(r.u) ? r.u : 'https://' + r.u;
         r.u = !R.risky(u) && URL.canParse(u) ? cut(new URL(u).href, 400) : '';
       }
+      if (k === 'tip') {
+        r.u = R.tipTo(r.u!) ? r.u! : '';
+        r.m = /^[A-Z]{3}$/.test(r.m!) ? r.m! : '';
+      }
       if (s.need.every((f) => r[f]) && l.length < s.max) {
         l.push(Object.fromEntries(Object.entries(r).filter((y) => y[1])));
       }
@@ -170,6 +218,17 @@ const parts = (v: unknown, sizeOf: (file: string) => number): Block[] => {
     }
   }
   return o;
+};
+/** What the owner set for assistants and for grown-ups, always in the same order. */
+export const forBots = (d: any): Pick<Kept, 'less' | 'hint' | 'mute' | 'adult'> => {
+  const hint = words(d.hint, 300);
+  const mute = Object.keys(PARTS).filter((k) => Array.isArray(d.mute) && d.mute.includes(k));
+  return {
+    ...(d.adult === true ? { adult: true } : {}),
+    ...(d.less === true ? { less: true } : {}),
+    ...(hint ? { hint } : {}),
+    ...(mute.length ? { mute } : {}),
+  };
 };
 /* only known fields, in known shapes and sizes, are ever stored */
 export const clean = (
@@ -222,11 +281,12 @@ export const clean = (
     msg: d.msg !== false,
     more: more(d.more),
     star: str(d.star, 40),
-    tone: one(R.TONES, d.tone),
+    tone: R.toned(d.tone),
     font: one(R.FONTS, d.font),
     stat: R.statOk(d.stat) ? d.stat : '',
     ai: d.ai !== false,
     shy: d.shy === true,
+    ...forBots(d),
     mark: d.mark === true,
     marked,
     markBy: str(d.markBy, 60),
@@ -244,7 +304,9 @@ export const clean = (
     round: one(R.ROUND, d.round),
     edge: one(R.EDGE, d.edge),
     room: one(R.ROOM, d.room),
-    extra: parts(d.extra, sizeOf),
+    extra: parts(d.extra, sizeOf, work),
+    bye: R.byeOf({ d: words(d.bye?.d, 300), t: str(d.bye?.t, 40), u: str(d.bye?.u, 300) }),
+    ban: words(d.ban, 600),
     pin: R.pinOk(str(d.pin, 20)) ? str(d.pin, 20) : '',
     photo,
     services: d.services === null || d.services === undefined ? null : list(d.services, 20),
@@ -292,8 +354,10 @@ export const pub = (d: Kept): Public => {
     room: s.room,
     ...(s.extra.length ? { extra: s.extra } : {}),
     ...(s.extra.some((b) => b.lock) ? { pin: d.pin } : {}),
+    ...(Object.keys(s.bye).length ? { bye: s.bye } : {}),
     ai: d.ai !== false,
     shy: d.shy === true,
     list: d.list,
+    ...forBots(d),
   };
 };

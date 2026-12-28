@@ -22,7 +22,7 @@ While the Google app is in "testing", only people you add as test users can sign
 - `storage/canopy.db`: people, pages, photos, messages and follows. Back this folder up and never share it.
 - `server/server.mjs` starts it. `server.ts`: the web server. `settings.ts`: settings and limits. `route.ts`: which address does what. `api.ts`: what the app can ask for. `web.ts`: files, answers and checks on requests. `kept.ts`: what the server keeps at hand.
 - `auth.ts`: passwords and sessions. `oidc.ts`: Google and Microsoft. `store.ts`: the database. `backup.ts`: the daily copy. `clean.ts`: what may be saved. `render.ts`: published pages.
-- `import.ts`: reads a page someone brings over, with `src/google.ts` for old Google sites. `agent.ts`: what AI assistants may do. `export.ts`: the download of everything. `label.ts`: the "no AI training" label in pictures. `unsafe.ts`: the list of harmful websites. `calendar.ts`: finds Canopy Calendar. `pages.ts`: the pages at `/switch`, `/privacy` and `/new`.
+- `import.ts`: reads a page someone brings over, with `src/google.ts` for old Google sites. `agent.ts`: what AI assistants may do. `export.ts`: the download of everything. `label.ts`: the "no AI training" label in pictures. `sources.ts`: GitHub, ORCID and several pages at once. `feeds.ts`: newest posts. `talk.ts`: messages, guest book, waiting lists and reviews. `entry.ts`, `codes.ts`: passkeys and codes. `locker.ts`: the key that locks things. `names.ts`: names that are kept back. `shorts.ts`: short links. `easy.ts`: the easier page. `health.ts`: the status page. `unsafe.ts`: the list of harmful websites. `calendar.ts`: finds Canopy Calendar. `pages.ts`: the pages at `/switch`, `/privacy` and `/new`.
 - `src/app/`: the app. It starts in `main.ts`. `views/` holds the screens, `acts/` what buttons do, `events/` taps and typing, `forms/` the editing forms, `share/` the poster and picture. `road.ts` holds the places in the menu, what Back does and how one screen makes room for the next. `nav.ts` draws the menu: a bar on phones, a column on computers. Nothing sets a whole screen again: `src/page/patch.ts` compares the new HTML with what is there and changes only what differs. Mark an element with `data-hold` when something else fills it in.
 - `src/page/`: draws a page. The app and the server both use it, so they always agree. `photo.ts` is the photo page, `styles.ts` the seven styles Trade, Wall, Cinema, Linen, Menu, Cubist and Clinic, `older.ts` the 14 older looks, and `choose.ts` decides which three looks a job sees first.
 - `src/drawn/`: ten more full styles, such as Leafy gate, String lights and Coffee counter, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 34 looks in all.
@@ -35,13 +35,16 @@ While the Google app is in "testing", only people you add as test users can sign
 - `/directory` and `/directory.json?q=plumber+leeds`: people who chose to be listed.
 - `/sitemap.xml`, `/robots.txt`, `/llms.txt`
 - `/name/mcp`: the page's address for AI assistants (MCP). `/name/llms.txt` and `/name/canopy.json`: the same page as plain text and as a list of what an assistant can do.
-- `/switch`: how to bring a page over. `/privacy`: what is kept. `/new`: what changed.
+- `/switch`: how to bring a page over. `/privacy`: what is kept. `/new`: what changed. `/names`: who gets a name. `/status`: is it working.
+- `/name/word`: a short link the owner made. `/name?easy=1`: the easier page.
 
 ## Safety
 
 - Canopy answers only to its own addresses: this computer, the home network, and `CANOPY_URL`. Any other name gets "421".
 - `CANOPY_URL` must start with `https://`, or Canopy does not start.
-- Once a day the database is copied to `storage/backups` and checked. Copies are kept for a week. To go back: close Canopy, move `canopy.db`, `canopy.db-wal` and `canopy.db-shm` out of `storage`, then put a copy there and name it `canopy.db`. The copies are on the same disk, so keep another one somewhere else.
+- Once a day the database is copied to `storage/backups` and checked. Copies are kept for a week and locked with `storage/canopy.key`. **Keep a copy of that key somewhere else than the backups: without it no copy opens.** `CANOPY_COPIES` names a second folder for the copies, for example on another disk. To go back: `node tools/restore.mjs storage/backups/canopy-2027-01-31.locked opened.db`, close Canopy, move `canopy.db`, `canopy.db-wal` and `canopy.db-shm` out of `storage`, then put the opened file there and name it `canopy.db`.
+- People can add a passkey, or a code from an app on their phone after the password. Eight spare codes help when the phone is gone. Passkeys work on `localhost` and on a real https address, not on an address of numbers in the home network.
+- `/status` and `/status.json` say whether Canopy works, from the minutes it marks itself.
 - My account shows how many devices are signed in, and can sign out the others.
 - Before strangers can sign up, Canopy still needs https, an email check, a copy kept elsewhere and a screen for reports.
 
@@ -67,6 +70,10 @@ Owners can add prices, packages, questions, videos, files, reviews, press, a cou
 People paste the address of their Linktree, Carrd, Bento, Buffer or own page. Canopy reads its public name, photo, line and links, and the person ticks what to keep. The server only opens public web addresses, checks every redirect, and stops at a size and time limit. Some sites refuse to be read; the person then adds links by hand.
 
 **An old Google site.** Google closed its free business websites in March 2024. Canopy asks web.archive.org for the last saved copy of `name.business.site` and reads name, kind of business, town, hours, words and up to six photos. If no copy was kept, the owner can use the file from Google Takeout (Google Business Profile), which also holds services and prices.
+
+**GitHub and ORCID.** `sources.ts` reads what both show to everybody, without a key: who it is, pinned projects with their stars, posts, studies, grants and published work. The list goes to the "Latest" part of the page and is read again at most once an hour. An ORCID number is checked for typing mistakes, but Canopy cannot prove yet that it belongs to the person: that needs ORCID's own sign-in.
+
+**Several pages at once.** Up to four addresses of one person. The first page that says something wins, and every item keeps the page it came from. A page that cannot be read becomes a link when it is on a known network.
 
 **A CV.** PDF and Word files are read in the browser and never sent to the server. `build/cv.js` (550 KB) loads only when somebody chooses a CV. It contains [PDF.js](https://github.com/mozilla/pdf.js), Apache License 2.0. A scanned CV has no text to read, and Canopy says so. Headings are understood in English.
 
@@ -99,6 +106,8 @@ Its messages, card payments and gift cards are set by each owner under Calendar,
 Canopy itself does not send email yet, only its calendar does, so nobody can reset a password by themselves. You can do it on this computer:
 
     node tools/reset-password.mjs person@email.com
+
+Add `--no-code` when they also lost their phone and their spare codes.
 
 ## Before opening it to the public
 

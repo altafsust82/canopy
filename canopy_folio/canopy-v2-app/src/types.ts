@@ -18,11 +18,36 @@ export type Project = { t: string; a?: string; b?: string; c?: string; w?: strin
 export type Moment = { y?: string; t: string };
 
 /** A part somebody can add to their page. */
-export type BlockKind = 'price' | 'pack' | 'ask' | 'video' | 'file' | 'say' | 'seen' | 'count' | 'place';
+export type BlockKind =
+  | 'price'
+  | 'pack'
+  | 'ask'
+  | 'video'
+  | 'file'
+  | 'say'
+  | 'seen'
+  | 'count'
+  | 'place'
+  | 'form'
+  | 'feed'
+  | 'wall'
+  | 'num'
+  | 'high'
+  | 'note'
+  | 'tip';
 /** One row of a part: only words, under the short names that rules.ts lists. */
 export type Bit = Record<string, string>;
 /** `lock`: only people with the code can open it. */
 export type Block = { k: BlockKind; l: Bit[]; lock?: boolean };
+
+/** What somebody sees after they wrote: the owner's own words, and one button. */
+export type Bye = { d?: string; t?: string; u?: string };
+/** A post from the owner's channel, blog or podcast. `p`: a small picture that Canopy keeps. `s`: a few words below it, instead of the day. */
+export type Post = { t: string; u: string; at: number; p?: string; s?: string };
+/** A note in the guest book, and what the owner answered. */
+export type Note = { id: string; n: string; t: string; a?: string; at: number };
+/** A review by somebody who was really a customer. */
+export type Said = { n: string; t: string; r: number; at: number };
 
 /** What an owner typed. Private: a number or email here is not public until they choose to show it. */
 export type Draft = {
@@ -54,6 +79,9 @@ export type Draft = {
   extra: Block[];
   /** The code that opens the locked parts. */
   pin: string;
+  bye: Bye;
+  /** Words the guest book never shows. */
+  ban: string;
   /** "Put my name on my pictures", and the copy with the name for each picture. */
   mark: boolean;
   marked: Record<string, string>;
@@ -70,7 +98,7 @@ export type Shown = {
   msg: boolean;
   more: OwnLink[];
   star: string;
-  tone: Tone | '';
+  tone: Tone | `#${string}` | '';
   font: Font | '';
   stat: Status | 'auto' | '';
   info: Record<string, Detail>;
@@ -82,4 +110,5 @@ export type Shown = {
   edge: Edge | '';
   room: Room | '';
   extra: Block[];
+  bye: Bye;
 };

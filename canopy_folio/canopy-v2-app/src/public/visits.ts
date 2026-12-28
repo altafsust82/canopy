@@ -3,12 +3,42 @@ import { hit } from './dom.ts';
 import { rb } from './report.ts';
 
 export const me = rb?.dataset.report;
-if (
-  me &&
-  !(navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl &&
-  navigator.doNotTrack !== '1'
-) {
-  const count = (o: { kind: string; from?: string; label?: string }) => {
+const hush =
+  (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl || navigator.doNotTrack === '1';
+/** Which website led here, so the owner knows what works. Not told when the visitor asks not to be followed. */
+export const came = (): string => {
+  try {
+    const u = new URL(document.referrer);
+    return hush || u.host === location.host ? '' : u.hostname;
+  } catch {
+    return '';
+  }
+};
+/** The event where somebody scanned the code: ?meet=Leeds+Wedding+Fair. */
+export const event = (): string =>
+  (new URLSearchParams(location.search).get('meet') || '')
+    .replace(/[^\p{L}\p{N} ._/+-]/gu, '')
+    .trim()
+    .slice(0, 24);
+/** The advert or post in the address: ?utm_source=instagram&utm_campaign=spring. Kept only in this tab. */
+export const camp = (): string => {
+  if (hush) return '';
+  const q = new URLSearchParams(location.search);
+  const v = event()
+    ? 'Met at ' + event()
+    : ['utm_source', 'utm_campaign']
+        .map((k) => (q.get(k) || '').trim().slice(0, 40))
+        .filter(Boolean)
+        .join(' / ');
+  try {
+    if (v) sessionStorage.setItem('camp', v);
+    return v || sessionStorage.getItem('camp') || '';
+  } catch {
+    return v;
+  }
+};
+if (me && !hush) {
+  const count = (o: { kind: string; from?: string; label?: string; camp?: string }) => {
     try {
       navigator.sendBeacon(
         '/api/hit',
@@ -29,7 +59,7 @@ if (
           ? new URL(document.referrer).hostname
           : '';
     } catch {}
-    count({ kind: 'view', from: h });
+    count({ kind: 'view', from: h, ...(camp() ? { camp: camp() } : {}) });
   }
   document.addEventListener(
     'toggle',
@@ -66,7 +96,17 @@ if (
                     ? 'Book a time'
                     : u === '#message'
                       ? 'Message'
-                      : '';
+                      : d.form
+                        ? d.form
+                        : d.list
+                          ? 'Waiting list'
+                          : d.map
+                            ? 'Map'
+                            : 'post' in d
+                              ? a.closest('.bx-tip')
+                                ? 'A tip'
+                                : 'A new post'
+                              : '';
       if (!l && /^https?:/.test(u)) {
         l =
           a.getAttribute('aria-label') ||

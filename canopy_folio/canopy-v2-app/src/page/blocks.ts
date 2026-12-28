@@ -1,4 +1,4 @@
-/* The parts somebody can add to their page: prices, packages, questions, video, files, reviews, press, a countdown and places.
+/* The parts somebody can add to their page: prices, questions, video, request forms, latest posts, a guest book and more.
    They take their colours from the page around them, so one drawing fits every style. */
 import * as Rules from '../rules.ts';
 import type { Bit, Block, BlockKind } from '../types.ts';
@@ -18,6 +18,13 @@ export const PART: Readonly<Record<BlockKind, string>> = {
   seen: 'seen-in',
   count: 'countdown',
   place: 'places',
+  form: 'request',
+  feed: 'latest',
+  wall: 'guest-book',
+  num: 'numbers',
+  high: 'highlights',
+  note: 'notes',
+  tip: 'thanks',
 };
 export const TITLE: Readonly<Record<BlockKind, string>> = {
   price: 'Prices',
@@ -29,6 +36,13 @@ export const TITLE: Readonly<Record<BlockKind, string>> = {
   seen: 'As seen in',
   count: 'Coming up',
   place: 'Where to find me',
+  form: 'Tell me what you need',
+  feed: 'Latest',
+  wall: 'Guest book',
+  num: 'In numbers',
+  high: 'Highlights',
+  note: 'Good to know',
+  tip: 'Say thanks',
 };
 
 const TICK = L('M5 12.500l4.500 4.500L19 7.500', 2.6);
@@ -41,6 +55,47 @@ const PLAY =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.200v13.600a.8.8 0 0 0 1.200.7l11-6.800a.8.8 0 0 0 0-1.400l-11-6.800a.8.8 0 0 0-1.200.7z"/></svg>';
 const STAR =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.800l2.800 5.800 6.300.9-4.600 4.400 1.100 6.300-5.600-3-5.600 3 1.100-6.300L2.900 9.500l6.300-.9z"/></svg>';
+
+const PEN = L('M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500zM13.500 7l3.500 3.500', 2);
+const BELL = L('M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500h-14zM10.500 20.500h3', 2);
+const MAP = L('M4 6.500l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.500v13M15 6.500v13', 1.9);
+const COPY = L('M9 9h10.500v10.500H9zM15 5H5v10', 2);
+
+/** The shape of a sound, as bars. It is worked out once, when the owner adds the file. */
+const wave = (w: string): string =>
+  `<svg class="wvs" viewBox="0 0 ${w.length * 4} 32" preserveAspectRatio="none" aria-hidden="true"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="${[
+    ...w,
+  ]
+    .map((c, i) => {
+      const h = 1.5 + (parseInt(c, 36) || 0) * 0.38;
+      return `M${i * 4 + 2} ${(16 - h).toFixed(1)}V${(16 + h).toFixed(1)}`;
+    })
+    .join('')}"/></svg>`;
+/** "3 days ago" would be wrong tomorrow on a kept page, so posts show their day. */
+const dayOf = (t: number): string =>
+  t
+    ? new Date(t).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        ...(Date.now() - t > 300 * 864e5 ? { year: 'numeric' as const } : {}),
+        timeZone: 'UTC',
+      })
+    : '';
+const hostOf = (u: string): string => {
+  try {
+    const h = new URL(u).hostname.replace(/^(www|m|music|podcasts)\./, '');
+    return (
+      {
+        'youtube.com': 'YouTube',
+        'bsky.app': 'Bluesky',
+        'medium.com': 'Medium',
+        'soundcloud.com': 'SoundCloud',
+      }[h] || h
+    );
+  } catch {
+    return '';
+  }
+};
 
 const size = (n: string): string => {
   const b = Number(n) || 0;
@@ -64,9 +119,17 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
   const title =
     b.k === 'place' && me.kind === 'business'
       ? 'Where to find us'
-      : b.k === 'count'
-        ? li[0]?.t || TITLE.count
-        : TITLE[b.k];
+      : b.k === 'form' && me.kind === 'business'
+        ? 'Tell us what you need'
+        : ['form', 'note', 'tip'].includes(b.k) && li.length === 1 && li[0]!.t
+          ? li[0]!.t
+          : b.k === 'feed' && li.length === 1 && li[0]!.t && me.posts?.[li[0]!.u!]?.[0]?.s
+            ? li[0]!.t
+            : b.k === 'wall'
+              ? li[0]?.t || TITLE.wall
+              : b.k === 'count'
+                ? li[0]?.t || TITLE.count
+                : TITLE[b.k];
   const wrap = (inner: string, cls = ''): string =>
     `<section class="xs bx-${b.k}${cls}" ${real ? `id="${PART[b.k]}" ` : ''}data-k="${b.k}"><${h}>${E(title)}</${h}>${inner}</section>`;
   /** A link on a published page, a plain box while somebody edits. */
@@ -78,6 +141,9 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
     const u = wayTo(me, about);
     return u ? a(u, words, 'bxb', u === '#message' ? ` data-about="${E(about)}"` : '') : '';
   };
+  /** A button that asks for a name and an email or phone, then puts somebody on a list. */
+  const list = (about: string, words: string): string =>
+    a('#list', BELL + words, 'bxb', ` data-list="${E(about)}"`);
   const each = (f: (x: Bit, i: number) => string): string => li.map(f).join('');
 
   switch (b.k) {
@@ -107,7 +173,7 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
             .split('\n')
             .map((s) => s.trim())
             .filter(Boolean);
-          return `<article class="pkg${x.b ? ' best' : ''}">${x.b ? '<small class="mc">Most chosen</small>' : ''}<p><b>${E(x.t!)}</b>${x.p ? `<em>${E(x.p)}</em>` : ''}</p>${lines.length ? `<ul>${lines.map((s) => `<li>${TICK}<span>${E(s)}</span></li>`).join('')}</ul>` : ''}${ask(x.t!, 'Ask for this')}</article>`;
+          return `<article class="pkg${x.b ? ' best' : ''}">${x.s ? '<small class="mc">Full for now</small>' : x.b ? '<small class="mc">Most chosen</small>' : ''}<p><b>${E(x.t!)}</b>${x.p ? `<em>${E(x.p)}</em>` : ''}</p>${lines.length ? `<ul>${lines.map((s) => `<li>${TICK}<span>${E(s)}</span></li>`).join('')}</ul>` : ''}${x.s ? list(x.t!, 'Join the waiting list') : ask(x.t!, 'Ask for this')}</article>`;
         }),
       );
     case 'ask':
@@ -125,8 +191,8 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
           return a(
             /^https?:/i.test(x.u!) ? x.u! : 'https://' + x.u,
             inner,
-            'vd',
-            ` data-video="${E(v.src)}" aria-label="Play: ${E(x.t || 'video')}"`,
+            v.sound ? 'vd low' : 'vd',
+            ` data-video="${E(v.src)}"${v.tall ? ' data-shape="tall"' : v.sound ? ' data-shape="low"' : ''} aria-label="Play: ${E(x.t || 'video')}"`,
           );
         }),
       );
@@ -135,7 +201,13 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
         each((x) => {
           const kind = x.f!.endsWith('.pdf') ? 'PDF' : 'Sound';
           if (kind === 'Sound' && !x.b)
-            return `<div class="fl snd"><b>${E(x.t!)}</b>${real ? `<audio controls preload="none" src="${E(x.f!)}"></audio>` : '<span class="bar1"></span>'}</div>`;
+            return `<div class="fl snd"><b>${E(x.t!)}</b>${
+              x.w && !real
+                ? `<div class="wv"><span class="wvp">${PLAY}</span>${wave(x.w)}</div>`
+                : real
+                  ? `<audio controls preload="none" src="${E(x.f!)}"></audio>${x.w ? `<div class="wv" hidden><button type="button" class="wvp" aria-label="Play ${E(x.t!)}">${PLAY}</button>${wave(x.w)}<span class="wvt"></span></div>` : ''}`
+                  : '<span class="bar1"></span>'
+            }</div>`;
           const words = x.b ? 'Name and email first' : [kind, size(x.n || '')].filter(Boolean).join(', ');
           return a(
             x.b ? '#file' : x.f!,
@@ -147,10 +219,16 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
       );
     case 'say':
       return wrap(
-        each((x) => {
-          const r = Math.max(0, Math.min(5, Number(x.r) || 0));
-          return `<figure class="sy">${r ? `<div class="srs" role="img" aria-label="${r} out of 5">${STAR.repeat(r)}</div>` : ''}<blockquote>“${E(x.d!)}”</blockquote><figcaption><b>${E(x.t!)}</b>${x.s ? `<small>From ${E(x.s)}</small>` : ''}</figcaption></figure>`;
-        }),
+        (me.said || [])
+          .map(
+            (x) =>
+              `<figure class="sy"><div class="srs" role="img" aria-label="${x.r} out of 5">${STAR.repeat(x.r)}</div><blockquote>“${E(x.t)}”</blockquote><figcaption><b>${E(x.n)}</b><small class="ckd">${TICK}A customer, checked</small></figcaption></figure>`,
+          )
+          .join('') +
+          each((x) => {
+            const r = Math.max(0, Math.min(5, Number(x.r) || 0));
+            return `<figure class="sy">${r ? `<div class="srs" role="img" aria-label="${r} out of 5">${STAR.repeat(r)}</div>` : ''}<blockquote>“${E(x.d!)}”</blockquote><figcaption><b>${E(x.t!)}</b>${x.s ? `<small>From ${E(x.s)}</small>` : ''}</figcaption></figure>`;
+          }),
       );
     case 'seen':
       return wrap(
@@ -160,7 +238,7 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
       const x = li[0]!;
       if (Date.parse(x.at!) <= Date.now()) return x.d ? wrap(`<p class="cdn">${E(x.d)}</p>`) : '';
       return wrap(
-        `<div class="cd0" data-until="${E(x.at!)}" data-then="${E(x.d || '')}" role="timer">${ticking(x.at!)}</div>${ask(x.t!, 'Tell me more')}`,
+        `<div class="cd0" data-until="${E(x.at!)}" data-then="${E(x.d || '')}" role="timer">${ticking(x.at!)}</div>${x.b ? list(x.t!, 'Tell me when it is here') : ask(x.t!, 'Tell me more')}`,
       );
     }
     case 'place':
@@ -168,7 +246,94 @@ export const block = (E: Escape, me: Me, b: Block, real?: boolean): string => {
         each((x) => {
           const to =
             'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(x.d!.toWellFormed());
-          return `<article class="plc">${x.t ? `<b>${E(x.t)}</b>` : ''}<p>${ICONS.PIN}<span>${E(x.d!)}</span></p>${x.h ? `<p>${ICONS.CLK}<span>${E(x.h)}</span></p>` : ''}${x.n ? `<p class="nt">${E(x.n)}</p>` : ''}${a(to, 'Directions', 'bxb', ' data-tap="Directions"')}</article>`;
+          return `<article class="plc">${x.t ? `<b>${E(x.t)}</b>` : ''}<p>${ICONS.PIN}<span>${E(x.d!)}</span></p>${x.h ? `<p>${ICONS.CLK}<span>${E(x.h)}</span></p>` : ''}${x.n ? `<p class="nt">${E(x.n)}</p>` : ''}<div class="two">${a(to, 'Directions', 'bxb', ' data-tap="Directions"')}${a('https://www.google.com/maps?q=' + encodeURIComponent(x.d!.toWellFormed()), MAP + 'Show map', 'bxb', ` data-map="${E(x.d!)}"`)}</div></article>`;
+        }),
+      );
+    case 'form':
+      return wrap(
+        each((x) => {
+          const q = Rules.asks(x.q!);
+          const n = q.length === 1 ? 'One question' : q.length + ' short questions';
+          return `<article class="rqf">${li.length > 1 ? `<b>${E(x.t!)}</b>` : ''}${x.i ? `<p>${E(x.i)}</p>` : ''}<small>${n}, one at a time${x.b ? '. You can add photos' : ''}</small>${a('#request', 'Start', 'bxb go', ` data-form="${E(x.t!)}" data-q="${E(x.q!)}"${x.b ? ' data-files' : ''}`)}</article>`;
+        }),
+      );
+    case 'feed': {
+      const rows = each((x) => {
+        const p = (me.posts?.[x.u!] || []).slice(0, li.length > 1 ? 3 : 4);
+        if (!p.length) {
+          return real
+            ? ''
+            : `<div class="npo"><i class="noi">${MAP}</i><span><b>Your newest posts</b><small>From ${E(x.t || hostOf(x.u!))}</small></span></div>`;
+        }
+        return p
+          .map((y) =>
+            a(
+              y.u,
+              `${y.p ? `<img src="${E(y.p)}" alt="" loading="lazy" width="120" height="76">` : ''}<span><b>${E(y.t)}</b><small>${y.s === undefined ? [E(x.t || hostOf(x.u!)), dayOf(y.at)].filter(Boolean).join(', ') : E(y.s || hostOf(y.u))}</small></span>${ICONS.GO}`,
+              'npo',
+              ' data-post target="_blank" rel="noopener"',
+            ),
+          )
+          .join('');
+      });
+      return rows ? wrap(rows) : '';
+    }
+    case 'wall': {
+      const all = me.notes || [];
+      const note = (x: { n: string; t: string; a?: string }, i: number): string =>
+        `<figure class="gn g${i % 4}"><blockquote>${E(x.t)}</blockquote><figcaption>${E(x.n)}</figcaption>${x.a ? `<p><b>${E(me.name || 'The owner')}</b>${E(x.a)}</p>` : ''}</figure>`;
+      const demo = [{ n: 'A visitor', t: 'Kind words from visitors show here, after you let them in.' }];
+      const l = all.length || real ? all : demo;
+      return wrap(
+        `${l.length ? `<div class="gns">${l.slice(0, 6).map(note).join('')}</div>` : '<p class="cdn">Be the first to write something.</p>'}${l.length > 6 ? `<details class="qa"><summary><span>Older notes</span>${PLUS}</summary><div class="gns">${l.slice(6).map(note).join('')}</div></details>` : ''}${a('#sign', PEN + 'Leave a note', 'bxb', ' data-sign')}`,
+      );
+    }
+    case 'num':
+      return wrap(
+        `<dl class="nms n${li.length}">${each((x) => `<div><dt>${E(x.t!)}</dt><dd>${E(x.v!)}</dd></div>`)}</dl>`,
+      );
+    case 'high':
+      return wrap(
+        `<div class="hls">${each((x) =>
+          a(
+            x.w!,
+            `<span><img src="${E(x.w!)}" alt="" loading="lazy"></span><b>${E(x.t!)}</b>`,
+            'hl',
+            ` data-high${x.d ? ` data-d="${E(x.d)}"` : ''}`,
+          ),
+        )}</div>`,
+      );
+    case 'note':
+      return wrap(
+        each(
+          (x) =>
+            `<article class="nte">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${x.c ? `<pre tabindex="0"><code>${E(x.d!)}</code></pre>${real ? `<button type="button" class="bxb" data-copy>${COPY}Copy</button>` : `<div class="bxb">${COPY}Copy</div>`}` : `<p>${E(x.d!)}</p>`}</article>`,
+        ),
+      );
+    case 'tip':
+      return wrap(
+        each((x) => {
+          const to = Rules.tipTo(x.u!);
+          if (!to) return '';
+          const money = /^[A-Z]{3}$/.test(x.m || '') ? x.m! : 'USD';
+          const sums = Rules.amounts(x.a);
+          const out = ' data-post target="_blank" rel="noopener"';
+          const say = (n: number): string => {
+            try {
+              return n.toLocaleString('en', {
+                style: 'currency',
+                currency: money,
+                minimumFractionDigits: n % 1 ? 2 : 0,
+              });
+            } catch {
+              return String(n);
+            }
+          };
+          return `<article class="tpj">${li.length > 1 && x.t ? `<b>${E(x.t)}</b>` : ''}${
+            sums.length && Rules.tipTo(x.u!, 1)!.exact
+              ? `<div class="tps">${sums.map((n) => a(Rules.tipTo(x.u!, n, money)!.u, say(n), 'tp1', out)).join('')}</div>`
+              : a(to.u, 'Open ' + E(to.from), 'bxb', out)
+          }<small>Goes straight to ${E(me.name || 'the owner')} on ${E(to.from)}.</small></article>`;
         }),
       );
   }
@@ -182,7 +347,20 @@ const shut = (E: Escape, b: Block, real?: boolean): string => {
 };
 
 export const blocks = (E: Escape, me: Me, real?: boolean): string =>
-  (me.extra || []).map((b) => (b.lock ? shut(E, b, real) : b.l.length ? block(E, me, b, real) : '')).join('');
+  /* a checked review shows even when the owner wrote none down */
+  [
+    ...(me.extra || []),
+    ...(me.said?.length && !me.extra?.some((b) => b.k === 'say') ? [{ k: 'say' as const, l: [] }] : []),
+  ]
+
+    .map((b) =>
+      b.lock
+        ? shut(E, b, real)
+        : b.l.length || (b.k === 'say' && me.said?.length)
+          ? block(E, me, b, real)
+          : '',
+    )
+    .join('');
 
 const CARD = `border-radius:22px;background:var(--xb,${mix(8)});box-shadow:inset 0 0 0 1px ${mix(14)}`;
 const G = [1, 2, 3, 4, 5, 6]
@@ -200,5 +378,17 @@ export const BLOCKS_CSS = `.xs{scroll-margin-top:76px}.xs :is(ul,figure,blockquo
 .sn{display:flex;flex-wrap:wrap;gap:4px 24px}.fnt .sn1{display:flex;align-items:center;min-height:44px;font-size:20px;font-weight:700;letter-spacing:-.03em;color:inherit;text-decoration:none;opacity:.86}.fnt a.sn1{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 .cd0{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.cd0 span{display:flex;flex-direction:column;align-items:center;padding:14px 6px 12px;font-size:15px;${CARD}}.cd0 b{font-size:36px;line-height:1;font-weight:600;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.fnt .cdn{font-size:19px;margin:0}
 .plc{padding:17px 18px;margin-bottom:12px;${CARD}}.plc>b{display:block;margin-bottom:7px;font-size:19px;font-weight:600;letter-spacing:-.025em}.plc p{display:flex;gap:10px;margin:5px 0;font-size:16.500px;line-height:1.4}.plc p svg{width:20px;height:20px;flex:none;margin-top:2px}.plc .nt{opacity:.88}
+.fnt .bxb svg{width:21px;height:21px;flex:none;margin-right:9px}.fnt button.bxb{width:100%;border:0;font:inherit;font-size:17px;font-weight:600;cursor:pointer}.two{display:flex;gap:9px}.fnt .two .bxb{flex:1 1 auto;padding:8px 10px;white-space:nowrap}.two .bxb svg{margin-right:6px}.mpf{display:block;width:100%;height:260px;border:0;border-radius:18px;margin-top:12px}
+.fnt .vd.low{aspect-ratio:auto;min-height:104px;padding:16px 16px 16px 92px;justify-content:center}.vd.low .ply{left:46px;top:50%;width:54px;height:54px}.vf[data-shape=tall]{aspect-ratio:9/16;max-height:76vh}.vf[data-shape=low]{aspect-ratio:auto;height:166px}
+.wv{display:flex;align-items:center;gap:13px;width:100%}.wv[hidden]{display:none}.fnt .wvp{width:52px;height:52px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;padding:0;color:inherit;background:${mix(18)};box-shadow:inset 0 0 0 1.5px ${mix(40)};cursor:pointer}.wvp svg{width:24px;height:24px}.fnt .wv .wvs{flex:1 1 0;width:100%;min-width:0;height:44px;cursor:pointer}.wvt{min-width:44px;font-size:15px;font-variant-numeric:tabular-nums;text-align:right}
+.rqf{padding:18px;margin-bottom:12px;${CARD}}.rqf>b{display:block;margin-bottom:6px;font-size:21px;font-weight:600;letter-spacing:-.03em;line-height:1.2}.rqf p{margin:0 0 9px;font-size:17px;line-height:1.45}.rqf small{display:block;font-size:15.500px;opacity:.88}
+.fnt .npo{display:flex;align-items:center;gap:14px;min-height:76px;padding:9px 0;color:inherit;text-decoration:none;border-bottom:1px solid ${mix(14)}}.npo:last-of-type{border:0}.npo img,.npo .noi{width:104px;height:68px;flex:none;border-radius:14px;object-fit:cover;background:${mix(10)}}.npo .noi{display:grid;place-items:center}.npo .noi svg{width:26px;height:26px;opacity:.6}.npo>span{flex:1;min-width:0}.npo b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:17px;font-weight:600;line-height:1.28;letter-spacing:-.015em}.npo small{display:block;margin-top:3px;font-size:15px;opacity:.88}
+.gns{display:grid;grid-template-columns:1fr;gap:14px}.fnt .gn{position:relative;margin:0;padding:17px 18px 15px!important;color:#180b12;border-radius:5px 5px 22px 5px;background:color-mix(in srgb,var(--g2,#ffb26b) 30%,#fff);box-shadow:0 10px 22px -14px #0009,0 0 0 1px #180b1214}.fnt .gn.g1{background:color-mix(in srgb,var(--g1,#ff5c8a) 20%,#fff);margin-left:16px;rotate:.7deg}.fnt .gn.g0{margin-right:16px;rotate:-.7deg}.fnt .gn.g2{background:color-mix(in srgb,var(--g2,#ffb26b) 15%,#fff);margin-right:10px;rotate:.4deg}.fnt .gn.g3{background:color-mix(in srgb,var(--g1,#ff5c8a) 11%,#fff);margin-left:10px;rotate:-.4deg}.fnt .gn.gn blockquote{all:unset;display:block;font-size:18px;line-height:1.4;font-weight:500;letter-spacing:-.015em;white-space:pre-line}.gn figcaption{margin-top:8px;font-size:15.500px;font-weight:600}.fnt .gn p{margin:11px 0 0;padding:9px 0 0 13px;border-left:3px solid #180b1240;font-size:16px;line-height:1.4}.gn p b{display:block;font-size:14.500px;font-weight:600}
+.qa .gns{padding:4px 16px 18px}
+.nms{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:0}.nms.n1{grid-template-columns:1fr}.nms.n3{grid-template-columns:repeat(3,1fr)}.nms div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:3px;padding:16px 14px 14px;min-width:0;${CARD}}.nms dd{margin:0;font-size:33px;font-weight:600;letter-spacing:-.055em;line-height:1.05;overflow-wrap:anywhere}.nms.n3 dd{font-size:26px}.nms dt{font-size:15.500px;line-height:1.3;opacity:.9}
+.hls{display:flex;gap:15px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--xp,0px));padding:4px var(--xp,0px)}.fnt .hl{flex:none;width:84px;color:inherit;text-decoration:none;text-align:center}.hl>span{display:block;width:84px;height:84px;padding:3px;border-radius:50%;background:linear-gradient(135deg,var(--g1,#ff5c8a),var(--g2,#ffb26b))}.hl img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2.5px #fff}.hl b{display:block;margin:7px -6px 0;font-size:15px;font-weight:600;line-height:1.2;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis}
+.nte{margin-bottom:12px}.nte>b{display:block;margin-bottom:5px;font-size:19px;font-weight:600;letter-spacing:-.025em}.nte p{margin:0;font-size:17.500px;line-height:1.55;white-space:pre-line}.nte pre{margin:0;padding:17px 18px;max-height:420px;overflow:auto;border-radius:18px;color:#fff1f3;background:#1d1017;font:500 14.500px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;tab-size:2}
+.tpj{margin-bottom:14px}.tpj>b{display:block;margin-bottom:9px;font-size:19px;font-weight:600;letter-spacing:-.025em}.tps{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:9px}.fnt .tp1{display:grid;place-items:center;min-height:62px;padding:6px;font-size:22px;font-weight:600;letter-spacing:-.035em;color:inherit;text-decoration:none;${CARD};box-shadow:inset 0 0 0 1.5px ${mix(40)}}.fnt .tpj .bxb{margin-top:0}.tpj small{display:block;margin-top:9px;font-size:15px;opacity:.88}
+.sy .ckd{display:flex;align-items:center;gap:6px}.ckd svg{width:16px;height:16px}
 .lkd{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:18px;${CARD}}.lkd>svg{width:30px;height:30px}.fnt .lkd :is(h2,h3){margin:0;font-size:19px;letter-spacing:-.025em;line-height:1.2;font-weight:600}.lkd label{font-size:15.500px}.lkd p{grid-column:1/-1;display:flex;gap:9px;margin:10px 0 0}.lkd input{flex:1;min-width:0;height:50px;padding:0 17px;border:0;border-radius:25px;font:inherit;font-size:18px;color:inherit;background:${mix(7)};box-shadow:inset 0 0 0 1.5px ${mix(45)}}.lkd button{min-height:50px;padding:0 22px;border:0;border-radius:25px;font:inherit;font-weight:600;color:inherit;background:${mix(16)};box-shadow:inset 0 0 0 1.5px ${mix(45)};cursor:pointer}.lkd .lke{grid-column:1/-1;font-size:15.500px;font-weight:600}.lkd .lke:empty{display:none}
 `;

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /* ---- what each table holds ---- */
-export type User = { id: string; email: string; pass: string | null; created: number };
+export type User = { id: string; email: string; pass: string | null; created: number; seen?: number };
 export type PageRow = {
   id: string;
   user: string;
@@ -40,6 +40,15 @@ export type Message = {
   note: string;
   later: number;
   stage: string;
+  tags: string;
+  /** Which request form, what was answered (JSON), and the day somebody asks for. */
+  form: string;
+  answers: string;
+  day: string;
+  /** The advert or post they came through, the assistant that wrote it, and what they agreed to. */
+  camp: string;
+  bot: string;
+  okay: string;
 };
 type Value = string | number | bigint | null | Uint8Array;
 export type Store = ReturnType<typeof open>;
@@ -115,6 +124,32 @@ export const open = (dir: string) => {
     CREATE TABLE calls(id INTEGER PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,at INTEGER NOT NULL,who TEXT NOT NULL,tool TEXT NOT NULL,ok INTEGER NOT NULL);
     CREATE INDEX r_page ON ready(page,at);CREATE INDEX f_user ON files(user);CREATE INDEX c_page ON calls(page,at);
     PRAGMA user_version=8;COMMIT;`);
+  }
+  /* 9: answers from request forms, tags, files somebody sent, the guest book, waiting lists, reviews by customers,
+     newest posts, sign-in in two steps, short links, and proof that Canopy was up */
+  if (version() < 9) {
+    db.exec(`BEGIN;
+    ALTER TABLE messages ADD COLUMN tags TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN form TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN answers TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN day TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN camp TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN bot TEXT NOT NULL DEFAULT '';
+    ALTER TABLE messages ADD COLUMN okay TEXT NOT NULL DEFAULT '';
+    CREATE TABLE attach(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,message TEXT REFERENCES messages(id) ON DELETE CASCADE,kind TEXT NOT NULL,size INTEGER NOT NULL,bytes BLOB NOT NULL,at INTEGER NOT NULL);
+    CREATE TABLE notes(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,body TEXT NOT NULL,answer TEXT NOT NULL DEFAULT '',at INTEGER NOT NULL,shown INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE joins(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,what TEXT NOT NULL,name TEXT NOT NULL,reply TEXT NOT NULL,at INTEGER NOT NULL,told INTEGER NOT NULL DEFAULT 0,UNIQUE(page,what,reply));
+    CREATE TABLE reviews(id TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,message TEXT REFERENCES messages(id) ON DELETE SET NULL,code TEXT NOT NULL UNIQUE,name TEXT NOT NULL,body TEXT NOT NULL DEFAULT '',stars INTEGER NOT NULL DEFAULT 0,asked INTEGER NOT NULL,at INTEGER NOT NULL DEFAULT 0,shown INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE feeds(url TEXT PRIMARY KEY,feed TEXT NOT NULL DEFAULT '',items TEXT NOT NULL DEFAULT '[]',tried INTEGER NOT NULL DEFAULT 0,good INTEGER NOT NULL DEFAULT 0,fails INTEGER NOT NULL DEFAULT 0,used INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+    CREATE TABLE thumbs(id TEXT PRIMARY KEY,feed TEXT NOT NULL REFERENCES feeds(url) ON DELETE CASCADE,url TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,bytes BLOB NOT NULL);
+    CREATE TABLE steps(user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,secret TEXT NOT NULL,live INTEGER NOT NULL DEFAULT 0,last INTEGER NOT NULL DEFAULT 0,spare TEXT NOT NULL DEFAULT '[]') WITHOUT ROWID;
+    CREATE TABLE trusted(hash TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,expires INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE passkeys(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,key BLOB NOT NULL,n INTEGER NOT NULL,name TEXT NOT NULL,at INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE shorts(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,code TEXT NOT NULL,url TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(page,code)) WITHOUT ROWID;
+    ALTER TABLE users ADD COLUMN seen INTEGER NOT NULL DEFAULT 0;UPDATE users SET seen=CAST(unixepoch()*1000 AS INTEGER);
+    CREATE TABLE beats(day TEXT PRIMARY KEY,n INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE INDEX a_message ON attach(message);CREATE INDEX a_page ON attach(page);CREATE INDEX n_page ON notes(page,at);CREATE INDEX j_page ON joins(page,at);CREATE INDEX v_page ON reviews(page,at);CREATE INDEX t_feed ON thumbs(feed);CREATE INDEX k_user ON passkeys(user);
+    PRAGMA user_version=9;COMMIT;`);
   }
   const c = new Map<string, StatementSync>();
   const q = (s: string) => {

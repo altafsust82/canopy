@@ -10,7 +10,7 @@ import { api, push, save, took } from '../api.ts';
 import { best } from '../search.ts';
 import { calmBox, endForm, redo } from '../sheet.ts';
 import { draw, show } from '../draw.ts';
-import { fetch1 } from '../bring.ts';
+import { another, fetch1 } from '../bring.ts';
 import { fill, sizer, wide } from '../frame.ts';
 import { go, load, pick, take } from '../flow.ts';
 import { netName, soc } from '../icons.ts';
@@ -18,7 +18,7 @@ import { photo, works } from '../forms/photo.ts';
 import { read, workSite } from '../nets.ts';
 import { res } from '../forms/social.ts';
 import { say } from '../say.ts';
-import { isKind } from '../extra.ts';
+import { blockOf, isKind } from '../extra.ts';
 import { dropRow, saveRow } from './extra.ts';
 
 const blob = (u: string): Blob => {
@@ -274,8 +274,25 @@ export const formActs = {
   bring() {
     S.word = '';
     S.bk = '';
+    S.bus = [];
     S.pastes = false;
     go('bring');
+  },
+  plusone() {
+    const i = $('#bu')!;
+    if (!i.value.trim()) {
+      $('#bx')!.textContent = 'Paste a link first.';
+      return i.focus();
+    }
+    if (!another(i.value)) {
+      $('#bx')!.textContent = 'That does not look like a link, or it is already in the list.';
+      return i.focus();
+    }
+    S.bu = '';
+    S.word = '';
+    i.value = '';
+    draw();
+    $('#bu')?.focus();
   },
   sort() {
     const t = S.bp.trim();
@@ -326,6 +343,13 @@ export const formActs = {
     }
     if (g!.badge?.length) {
       S.badge = g!.badge.filter((_, i) => k('b:' + i));
+    }
+    /* a list that keeps itself up to date goes to the "Latest" part of the page */
+    for (const x of (g!.feeds || []).filter((_, i) => k('f:' + i))) {
+      let b = blockOf('feed');
+      if (!b) S.extra.push((b = { k: 'feed', l: [] }));
+      if (b.l.length < 3 && !b.l.some((y) => y.u === x.u)) b.l.push({ u: x.u, t: x.t });
+      S.posts[x.u] = x.posts;
     }
     const own = (g!.own || []).filter((_, i) => k('s:' + i));
     const pics = (g!.pics || []).filter((_, i) => k('i:' + i));

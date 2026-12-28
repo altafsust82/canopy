@@ -3,9 +3,11 @@ import * as Rules from '../rules.ts';
 import type { Bit, Block, BlockKind } from '../types.ts';
 import { PART } from '../page/blocks.ts';
 import { esc } from './dom.ts';
-import { I, svg } from './icons.ts';
+import { I, since, svg } from './icons.ts';
 import { rowOf, type Row } from './nets.ts';
 import { S } from './state.ts';
+import { askList } from './asks.ts';
+import { readyFor } from '../forms.ts';
 
 /** `how`: 1 several lines, 'on' a switch, and the ones that need more than typing. */
 export type Field = [
@@ -13,7 +15,7 @@ export type Field = [
   words: string,
   longest: number,
   example: string,
-  how?: 1 | 'on' | 'url' | 'when' | 'stars' | 'file' | 'group',
+  how?: 1 | 'on' | 'url' | 'when' | 'stars' | 'file' | 'group' | 'asks' | 'pic',
 ];
 
 type Extra = {
@@ -49,6 +51,7 @@ export const EXTRA: Record<BlockKind, Extra> = {
       ['p', 'Price', at('pack', 'p'), 'From 400'],
       ['d', 'What is included? One on each line', at('pack', 'd'), '4 hours together\n60 photos', 1],
       ['b', 'Mark it “Most chosen”', 1, 'Only if it is true.', 'on'],
+      ['s', 'Full for now', 1, 'People can put their name on a waiting list.', 'on'],
     ],
   },
   ask: {
@@ -65,9 +68,9 @@ export const EXTRA: Record<BlockKind, Extra> = {
     name: 'Video',
     one: 'video',
     icon: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM10.300 8.800v6.400l5-3.200z',
-    hint: 'From YouTube, Vimeo or Loom, or a link to an MP4 file. It loads only when somebody taps it.',
+    hint: 'From YouTube, TikTok, Instagram, Vimeo, Loom, Spotify or SoundCloud, or an MP4 file. It loads only when somebody taps it.',
     f: [
-      ['u', 'Link to the video', at('video', 'u'), 'youtube.com/watch?v=…', 'url'],
+      ['u', 'Link to it', at('video', 'u'), 'youtube.com/watch?v=…', 'url'],
       ['t', 'Title', at('video', 't'), 'See me work'],
     ],
   },
@@ -113,6 +116,7 @@ export const EXTRA: Record<BlockKind, Extra> = {
       ['t', 'What is coming?', at('count', 't'), 'Spring collection'],
       ['at', 'When?', at('count', 'at'), '', 'when'],
       ['d', 'What to show afterwards (optional)', at('count', 'd'), 'It is here. See the shop'],
+      ['b', 'Let people leave their name', 1, 'You get a list of who wants to know.', 'on'],
     ],
   },
   place: {
@@ -127,9 +131,85 @@ export const EXTRA: Record<BlockKind, Extra> = {
       ['n', 'Good to know (optional)', at('place', 'n'), 'Parking behind the building'],
     ],
   },
+  form: {
+    name: 'Request form',
+    one: 'form',
+    icon: 'M6 4.500h12A1.500 1.500 0 0 1 19.500 6v13.500h-15V6A1.500 1.500 0 0 1 6 4.500zM8 9h.01M11 9h5M8 12.500h.01M11 12.500h5M8 16h.01M11 16h3',
+    hint: 'A few questions, one at a time. The answers land in your messages.',
+    f: [
+      ['t', 'Title', at('form', 't'), 'Ask about a date'],
+      ['i', 'A few words first (optional)', at('form', 'i'), 'I answer within a day', 1],
+      ['q', '', at('form', 'q'), '', 'asks'],
+      ['b', 'Let people add photos or a PDF', 1, 'Three at most. Only you can open them.', 'on'],
+    ],
+  },
+  feed: {
+    name: 'Latest posts',
+    one: 'channel',
+    icon: 'M6 18.500h.01M5.500 12a6.500 6.500 0 0 1 6.500 6.500M5.500 6A12.500 12.500 0 0 1 18 18.500',
+    hint: 'Your newest videos, episodes or articles, by themselves. Works with YouTube, podcasts, blogs, Bluesky, Mastodon, GitHub and ORCID.',
+    f: [
+      ['u', 'Address of your channel, blog or podcast', at('feed', 'u'), 'youtube.com/@you', 'url'],
+      ['t', 'Name people see (optional)', at('feed', 't'), 'My videos'],
+    ],
+  },
+  wall: {
+    name: 'Guest book',
+    one: 'guest book',
+    icon: 'M5 19.500l1-4L15.500 6l3 3L9 18.500zM13.500 8l3 3M4.500 5h6M4.500 9h4',
+    hint: 'Visitors leave a short note. Nothing shows before you let it in.',
+    f: [['t', 'Title', at('wall', 't'), 'Guest book']],
+  },
+  num: {
+    name: 'Numbers',
+    one: 'number',
+    icon: 'M9.500 4.500L7.500 19.500M16.500 4.500l-2 15M4.500 9.500h15.500M4 14.500h15.500',
+    hint: 'Two or three numbers people remember. Only real ones.',
+    f: [
+      ['v', 'The number', at('num', 'v'), '250'],
+      ['t', 'What it counts', at('num', 't'), 'Weddings since 2016'],
+    ],
+  },
+  high: {
+    name: 'Highlights',
+    one: 'highlight',
+    icon: 'M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+    hint: 'Round pictures that open over the whole screen, one after another.',
+    f: [
+      ['w', 'Which picture?', at('high', 'w'), '', 'pic'],
+      ['t', 'Name', at('high', 't'), 'Weddings'],
+      ['d', 'A few words (optional)', at('high', 'd'), 'The day in one picture', 1],
+    ],
+  },
+  note: {
+    name: 'Text or code',
+    one: 'text',
+    icon: 'M5 6h14M5 10.500h14M5 15h9M5 19.500h6',
+    hint: 'Anything that needs a paragraph. Code gets a Copy button.',
+    f: [
+      ['t', 'Title (optional)', at('note', 't'), 'How I work'],
+      ['d', 'Text', at('note', 'd'), '', 1],
+      ['c', 'This is code', 1, 'Spaces stay as they are.', 'on'],
+    ],
+  },
+  tip: {
+    name: 'Tip jar',
+    one: 'tip link',
+    icon: 'M12 19.500C5 15 3.500 11.500 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 2.500-1.500 6-8.500 10.500z',
+    hint: 'A thank-you in money, straight to your own account. Canopy never touches it and takes nothing.',
+    f: [
+      ['u', 'Your payment link', at('tip', 'u'), 'paypal.me/you', 'url'],
+      ['a', 'Amounts to offer (optional)', at('tip', 'a'), '5, 10, 20'],
+      ['t', 'Title (optional)', at('tip', 't'), 'Buy me a coffee'],
+    ],
+  },
 };
-/** The order on the shelf: the ones most people want come first. */
-const SHELF: BlockKind[] = ['price', 'pack', 'ask', 'video', 'file', 'say', 'seen', 'count', 'place'];
+/** The shelf, by what somebody wants to do. The ones most people want come first. */
+const SHELF: [string, BlockKind[]][] = [
+  ['Get work', ['form', 'price', 'pack', 'ask', 'place', 'count']],
+  ['Show what you do', ['video', 'feed', 'high', 'num', 'file', 'note']],
+  ['Let others speak', ['say', 'wall', 'seen', 'tip']],
+];
 
 export const isKind = (k: string): k is BlockKind => Object.hasOwn(EXTRA, k);
 export const blockOf = (k: string): Block | undefined => S.extra.find((b) => b.k === k);
@@ -139,6 +219,7 @@ export const listOf = (n: string): unknown[] =>
     ? blockOf(n)?.l || []
     : (S[n as 'on' | 'more_' | 'story' | 'path' | 'badge' | 'extra'] as unknown[]);
 
+const short = (u = ''): string => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 /** The words for one row in the list. */
 const words = (k: BlockKind, x: Bit): Row => {
   const when = (v?: string) =>
@@ -152,7 +233,10 @@ const words = (k: BlockKind, x: Bit): Row => {
       : '';
   const [a, b] = {
     price: [x.t, [x.p, x.g].filter(Boolean).join(', ')],
-    pack: [x.t, [x.p, x.b ? 'most chosen' : ''].filter(Boolean).join(', ')],
+    pack: [
+      x.t,
+      [x.p, x.s ? 'full, with a waiting list' : x.b ? 'most chosen' : ''].filter(Boolean).join(', '),
+    ],
     ask: [x.t, x.d],
     video: [x.t || 'Video', Rules.videoOf(x.u || '')?.from],
     file: [
@@ -165,13 +249,30 @@ const words = (k: BlockKind, x: Bit): Row => {
     seen: [x.t, x.u ? 'With a link' : ''],
     count: [x.t, when(x.at)],
     place: [x.t || x.d, x.t ? x.d : x.h],
+    form: [x.t, ((n) => (n === 1 ? '1 question' : n + ' questions'))(Rules.asks(x.q || '').length)],
+    feed: [
+      x.t || short(x.u),
+      ((s) =>
+        s
+          ? `Not answering${s.good ? ', last list from ' + since(s.good).toLowerCase() : ''}`
+          : x.t
+            ? short(x.u)
+            : '')(S.page?.alive?.stuck?.find((s) => s.u === x.u)),
+    ],
+    wall: [x.t, ''],
+    num: [x.v, x.t],
+    high: [x.t, x.d],
+    note: [x.t || (x.c ? 'Code' : 'Text'), x.d],
+    tip: [
+      x.t || Rules.tipTo(x.u || '')?.from,
+      [Rules.tipTo(x.u || '')?.from, x.a].filter(Boolean).join(', '),
+    ],
   }[k];
   return [a || '', (b || '').slice(0, 60), 0, ''];
 };
 
 export const extraTab = (): string => {
   if (S.blk) return one(S.blk);
-  const left = SHELF.filter((k) => !blockOf(k));
   return `<h2 id="st" tabindex="-1">Add to your page</h2><p class="hint">Only what helps. Two or three is plenty.</p>${
     S.extra.length
       ? `<h3>On your page, in this order</h3>${rowOf(
@@ -184,13 +285,32 @@ export const extraTab = (): string => {
             svg(b.lock ? I.lock : EXTRA[b.k].icon, 22, 1.9),
           ]),
           'extra',
-        )}<h3>More you can add</h3>`
+        )}`
       : ''
-  }<div class="xts">${left
-    .map((k) => `<button data-xk="${k}"><i>${svg(EXTRA[k].icon, 27, 1.7)}</i>${EXTRA[k].name}</button>`)
-    .join('')}</div>`;
+  }${SHELF.map(([t, l]) => {
+    const left = l.filter((k) => !blockOf(k));
+    return left.length
+      ? `<h3>${t}</h3><div class="xts">${left
+          .map((k) => `<button data-xk="${k}"><i>${svg(EXTRA[k].icon, 27, 1.7)}</i>${EXTRA[k].name}</button>`)
+          .join('')}</div>`
+      : '';
+  }).join('')}`;
 };
 
+/** What only one kind of part has: the words after a request, and what the guest book never shows. */
+const more1 = (k: BlockKind): string => {
+  const box = (f: string, words: string, v: string, n: number, ph: string, more = '') =>
+    `<label class="nf hr"><span>${words}</span><input data-by="${f}" maxlength="${n}" value="${esc(v)}" placeholder="${ph}"${more}></label>`;
+  if (k === 'form')
+    return `<details class="pss"${S.bye.d || S.bye.t ? ' open' : ''}><summary>${svg(I.chat, 22, 1.9)}<b>What people see after they send</b></summary>${box('d', 'Your words (optional)', S.bye.d || '', 300, 'Thank you. I answer within a day.')}${box('t', 'Words on a button (optional)', S.bye.t || '', 40, 'See my work')}${box('u', 'Where the button leads', S.bye.u || '', 300, 'yoursite.com/work', ' inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"')}<p class="err" id="byx" role="alert"></p></details>`;
+  if (k === 'wall') {
+    const w = S.page?.wait || 0;
+    return `<button class="adx sol" data-a="notes">${svg(I.chat, 20, 2)}${w ? `Read what is waiting (${w})` : 'Read all notes'}</button><label class="nf hr"><span>Words that are never allowed (optional)</span><input data-f="ban" maxlength="600" value="${esc(S.ban)}" placeholder="With commas between them"></label>`;
+  }
+  if ((k === 'pack' || k === 'count') && blockOf(k)!.l.some((x) => x.s || (k === 'count' && x.b)))
+    return `<button class="adx sol" data-a="lists">${svg(I.two, 20, 2)}See who is on the list</button>`;
+  return '';
+};
 /** One part: its rows, and who may see it. */
 const one = (k: BlockKind): string => {
   const e = EXTRA[k];
@@ -212,7 +332,7 @@ const one = (k: BlockKind): string => {
     k === 'price' && n < 40
       ? `<details class="pss"><summary>${svg(I.paste, 22, 1.9)}<b>Paste a whole list</b></summary><p class="hint">One on each line, with the price at the end. A line on its own becomes a group.</p><textarea id="pp" rows="6" maxlength="8000" aria-label="Your price list" placeholder="CUTS&#10;Dry cut 30&#10;Cut and finish 45"></textarea><p class="err" id="ppx" role="alert"></p><button class="btn w" data-a="pastep">Sort them for me</button></details>`
       : ''
-  }${
+  }${n ? more1(k) : ''}${
     n
       ? `<label class="tg ms"><span><b>Only for people with a code</b><small>Others see that it is there, and nothing in it.</small></span><input type="checkbox" role="switch" data-lk="${k}"${b!.lock ? ' checked' : ''}></label>${
           b!.lock
@@ -220,7 +340,7 @@ const one = (k: BlockKind): string => {
             : ''
         }${
           url && !S.page!.changed
-            ? `<div class="cpy2"><code>${esc(url.replace(/^https?:\/\//, ''))}#${PART[k]}</code><button data-cp="${esc(url)}#${PART[k]}">Copy</button></div><p class="hint">This link opens your page right at this part.</p>`
+            ? `<div class="cpy2"><code>${esc(url.replace(/^https?:\/\//, ''))}#${PART[k]}</code><button data-cp="${esc(url)}#${PART[k]}">Copy</button><button data-qp="${k}">QR code</button></div><p class="hint">Opens your page right at this part.</p>`
             : ''
         }<button class="txt rmv" data-xr="${k}">Remove this part</button>`
       : ''
@@ -260,6 +380,11 @@ export const rowForm = (k: BlockKind): string => {
       return `<label class="tg ms"><span><b>${title}</b><small>${ph}</small></span><input type="checkbox" role="switch" data-fmb="${key}"${v[key] ? ' checked' : ''}></label>`;
     if (how === 'when')
       return `<label class="nf hr"><span>${title}</span><input type="datetime-local" data-fmw="${key}" value="${local(v[key])}"></label>`;
+    if (how === 'asks') return askList(F);
+    if (how === 'pic')
+      return S.work.length
+        ? `<h3>${title}</h3><div class="wk pk1">${S.work.map((w, i) => `<button type="button" data-wp="${i}" aria-pressed="${v.w === w}" aria-label="Work photo ${i + 1}"><img alt="" src="${esc(w)}"></button>`).join('')}</div>`
+        : `<div class="win"><p><b>Add photos of your work first</b><small>Highlights show the photos you already have under “About”.</small></p></div>`;
     if (how === 'stars')
       return `<fieldset class="sts5"><legend>${title}</legend>${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-sr="${i}" aria-pressed="${v.r === String(i)}" class="${+(v.r || 0) >= i ? 'on' : ''}" aria-label="${i} ${i === 1 ? 'star' : 'stars'}">${svg(I.star, 30, 1.7)}</button>`).join('')}</fieldset>`;
     if (how === 'file')
@@ -277,6 +402,17 @@ export const rowForm = (k: BlockKind): string => {
         : ''
     }`;
   };
+  if (k === 'form' && !v.q)
+    return `<h2 id="st" tabindex="-1">What do people ask you for?</h2><p class="hint">Start with a ready form. You can change every question.</p><div class="rfs">${readyFor(
+      S.job,
+    )
+      .map(
+        (r, i) =>
+          `<button data-rf="${r.k}"${i ? '' : ' class="best1"'}><b>${r.name}</b><small>${r.hint}</small>${i ? '' : '<em>Good for your work</em>'}</button>`,
+      )
+      .join(
+        '',
+      )}<button data-rf=""><b>Start empty</b><small>Write your own questions.</small></button></div><p class="err" id="fx1" role="alert"></p>`;
   return `<h2 id="st" tabindex="-1">${(F.i as number) < 0 ? 'Add ' + (/^[aeiou]/.test(e.one) ? 'an ' : 'a ') : 'Change this '}${e.one}</h2>${
     k === 'ask' && (F.i as number) < 0 && !v.t
       ? `<div class="chips">${QUESTIONS.filter((q) => !had.has(q))
@@ -284,7 +420,7 @@ export const rowForm = (k: BlockKind): string => {
           .map((q) => `<button data-qs="${esc(q)}">${svg(I.plus, 18, 2.6)}<span>${esc(q)}</span></button>`)
           .join('')}</div>`
       : ''
-  }${(k === 'file' && !S.user ? e.f.slice(0, 1) : e.f).map(box).join('')}<p class="err" id="fx1" role="alert"></p>${(F.i as number) >= 0 ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
+  }${(k === 'file' && !S.user ? e.f.slice(0, 1) : k === 'high' && !S.work.length ? e.f.slice(0, 1) : e.f).map(box).join('')}<p class="err" id="fx1" role="alert"></p>${(F.i as number) >= 0 ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
 };
 
 /** What is still missing, in plain words, and the field it is about. */
@@ -299,13 +435,31 @@ export const lacking = (k: BlockKind, v: Bit): [string, string] | null => {
     seen: { t: 'Write the name.' },
     count: { t: 'Say what is coming.', at: 'Choose the day and time.' },
     place: { d: 'Write the address.' },
+    form: { t: 'Give the form a title.', q: 'Add at least one question.' },
+    feed: { u: 'Paste the address of your channel, blog or podcast.' },
+    wall: { t: 'Give it a title.' },
+    num: { v: 'Write the number.', t: 'Say what it counts.' },
+    high: { w: 'Choose a picture.', t: 'Give it a short name.' },
+    note: { d: 'Write the text.' },
+    tip: { u: 'Paste your payment link.' },
   };
   for (const f of Rules.BLOCKS[k].need) {
     if (!v[f]) return [f, no[k]?.[f] || 'Something is missing.'];
   }
   if (k === 'video' && !Rules.videoOf(v.u!))
-    return ['u', 'Use a link to one video on YouTube, Vimeo or Loom, or to an MP4 file.'];
-  if (k === 'seen' && v.u) {
+    return [
+      'u',
+      'Use a link to one video, post or song on YouTube, Vimeo, Loom, TikTok, Instagram, Spotify or SoundCloud, or to an MP4 file.',
+    ];
+  if (k === 'tip' && !Rules.tipTo(v.u!))
+    return [
+      'u',
+      'Use your own link from PayPal, Cash App, Venmo, Monzo, Revolut, Ko-fi, Buy Me a Coffee, Stripe, Patreon, Liberapay, Wise or GitHub Sponsors.',
+    ];
+  if (k === 'num' && !/\d/.test(v.v!)) return ['v', 'There is no number in this yet.'];
+  if (k === 'form' && (blockOf('form')?.l || []).some((x, i) => x.t === v.t && i !== S.form?.i))
+    return ['t', 'You already have a form with this title.'];
+  if ((k === 'seen' || k === 'feed') && v.u) {
     const bad = Rules.risky(v.u);
     if (bad) return ['u', bad];
   }

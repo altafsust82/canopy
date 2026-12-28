@@ -34,7 +34,7 @@ export const ask1 = async (b: HTMLButtonElement) => {
     S.chat.push([
       'a',
       t === 'get_tree_summary'
-        ? `${a.name}: ${a.about}.${a.summary ? ' ' + a.summary : ''}${a.parts[0].names.length ? ' Offers ' + l(a.parts[0].names) + '.' : ''}${a.status ? ' ' + a.status + '.' : ''}`
+        ? `${a.name}: ${a.about}.${a.summary ? ' ' + a.summary : ''}${a.parts[0]?.names?.length ? ' Offers ' + l(a.parts[0].names) + '.' : ''}${a.status ? ' ' + a.status + '.' : ''}`
         : t === 'get_available_slots'
           ? a.free.length
             ? `${n} is free ${l(

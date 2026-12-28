@@ -1,6 +1,7 @@
 /* What a page may show. The app and the server both use this file, so the preview and the published page always agree. */
 import type {
   Bit,
+  Bye,
   Block,
   BlockKind,
   Draft,
@@ -24,6 +25,9 @@ export const CC: Record<string, number> = {
 };
 
 export const TONES: readonly Tone[] = ['berry', 'plum', 'indigo', 'blue', 'teal', 'forest', 'amber', 'ink'];
+/** One of ours, or a colour of their own such as #b3124f. */
+export const toned = (v: unknown): Tone | `#${string}` | '' =>
+  typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v) ? (v as `#${string}`) : one(TONES, v);
 export const FONTS: readonly Font[] = ['serif', 'poster', 'mono'];
 export const STATS: Readonly<Record<Status, string>> = {
   free: 'Taking new work',
@@ -126,14 +130,21 @@ export const BLOCKS: Readonly<
   >
 > = {
   price: { max: 40, f: { t: 60, p: 24, d: 140, g: 30, n: 20 }, need: ['t'] },
-  pack: { max: 4, f: { t: 40, p: 24, d: 400, b: 1 }, need: ['t'], tall: ['d'] },
+  pack: { max: 4, f: { t: 40, p: 24, d: 400, b: 1, s: 1 }, need: ['t'], tall: ['d'] },
   ask: { max: 12, f: { t: 140, d: 800 }, need: ['t', 'd'], tall: ['d'] },
   video: { max: 4, f: { u: 300, t: 80 }, need: ['u'] },
-  file: { max: 6, f: { f: 40, t: 60, b: 1, n: 12 }, need: ['f', 't'] },
+  file: { max: 6, f: { f: 40, t: 60, b: 1, n: 12, w: 64 }, need: ['f', 't'] },
   say: { max: 8, f: { d: 400, t: 60, s: 30, r: 1 }, need: ['d', 't'], tall: ['d'] },
   seen: { max: 8, f: { t: 40, u: 300 }, need: ['t'] },
-  count: { max: 1, f: { t: 60, at: 24, d: 80 }, need: ['t', 'at'] },
+  count: { max: 1, f: { t: 60, at: 24, d: 80, b: 1 }, need: ['t', 'at'] },
   place: { max: 6, f: { t: 60, d: 160, h: 60, n: 160 }, need: ['d'] },
+  form: { max: 3, f: { t: 50, i: 240, q: 2400, b: 1, k: 8 }, need: ['t', 'q'], tall: ['q'] },
+  feed: { max: 3, f: { u: 300, t: 60 }, need: ['u'] },
+  wall: { max: 1, f: { t: 60 }, need: ['t'] },
+  num: { max: 4, f: { v: 10, t: 30 }, need: ['v', 't'] },
+  high: { max: 8, f: { t: 24, w: 40, d: 200 }, need: ['t', 'w'] },
+  note: { max: 4, f: { t: 80, d: 2400, c: 1 }, need: ['d'], tall: ['d'] },
+  tip: { max: 3, f: { u: 300, t: 60, a: 40, m: 3 }, need: ['u'] },
 };
 export const KINDS = Object.keys(BLOCKS) as BlockKind[];
 export const FILE = /^\/f\/[0-9a-f]{32}\.(pdf|mp3|m4a)$/;
@@ -141,8 +152,8 @@ export const FILE = /^\/f\/[0-9a-f]{32}\.(pdf|mp3|m4a)$/;
 export const pinOk = (v: string): boolean => /^[\p{L}\p{N}][\p{L}\p{N} -]{2,18}[\p{L}\p{N}]$/u.test(v.trim());
 export const samePin = (v: string): string => v.toLowerCase().replace(/[\s-]+/g, '');
 
-/** A video that can play inside a page, and who sends it. Nothing when the address is not one of these. */
-export const videoOf = (u: string): { from: string; src: string } | null => {
+/** A video, a post or a song that can play inside a page, and who sends it. Nothing when the address is not one of these. */
+export const videoOf = (u: string): { from: string; src: string; tall?: boolean; sound?: boolean } | null => {
   let x: URL;
   try {
     x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u);
@@ -174,6 +185,36 @@ export const videoOf = (u: string): { from: string; src: string } | null => {
     const id = p.match(/^\/(?:share|embed)\/([0-9a-f]{32})/);
     return id ? { from: 'Loom', src: 'https://www.loom.com/embed/' + id[1] } : null;
   }
+  /* one post, spotlighted: it stays closed until somebody taps, like every video here */
+  if (host === 'tiktok.com') {
+    const id = p.match(/^\/@[\w.-]+\/video\/(\d{15,22})/);
+    return id
+      ? { from: 'TikTok', src: 'https://www.tiktok.com/player/v1/' + id[1] + '?rel=0', tall: true }
+      : null;
+  }
+  if (host === 'instagram.com') {
+    const id = p.match(/^\/(?:[\w.]+\/)?(p|reel|reels)\/([\w-]{6,20})/);
+    return id
+      ? {
+          from: 'Instagram',
+          src: `https://www.instagram.com/${id[1] === 'p' ? 'p' : 'reel'}/${id[2]}/embed/`,
+          tall: true,
+        }
+      : null;
+  }
+  if (host === 'open.spotify.com') {
+    const id = p.match(/^\/(?:intl-\w+\/)?(track|album|playlist|artist|episode|show)\/(\w{22})/);
+    return id
+      ? { from: 'Spotify', src: `https://open.spotify.com/embed/${id[1]}/${id[2]}`, sound: true }
+      : null;
+  }
+  if (host === 'soundcloud.com' && /^\/[\w-]+\/[\w-]+/.test(p)) {
+    return {
+      from: 'SoundCloud',
+      src: 'https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com' + p),
+      sound: true,
+    };
+  }
   return x.protocol === 'https:' && /\.(mp4|webm)$/i.test(p) ? { from: host, src: x.href } : null;
 };
 
@@ -185,9 +226,156 @@ export const rows = (b: Block): Bit[] => {
         .filter((x) => x && s.need.every((k) => (x[k] || '').trim()))
         .filter((x) => b.k !== 'video' || videoOf(x.u!))
         .filter((x) => b.k !== 'count' || Date.parse(x.at!))
+        .filter((x) => b.k !== 'form' || asks(x.q!).length)
         .slice(0, s.max)
     : [];
 };
+
+/* ---- questions in a request form ---- */
+
+export type AskKind = 'short' | 'long' | 'date' | 'num' | 'pick' | 'yes';
+/** One question: its kind, the words, whether it must be answered, and the answers to choose from. */
+export type Ask = { k: AskKind; t: string; need: boolean; l: string[] };
+const LETTER: Record<string, AskKind> = { s: 'short', l: 'long', d: 'date', n: 'num', c: 'pick', y: 'yes' };
+/** Questions are kept as lines: "c! How many people? | 1 / 2 to 4 / More". */
+export const asks = (q: string): Ask[] =>
+  (q || '')
+    .split('\n')
+    .map((line) => line.match(/^([sldncy])(!?) ([^|]+?)\s*(?:\|(.*))?$/))
+    .filter((m): m is RegExpMatchArray => !!m && !!m[3]!.trim())
+    .map((m) => ({
+      k: LETTER[m[1]!]!,
+      t: m[3]!.trim().slice(0, 120),
+      need: !!m[2],
+      l: (m[4] || '')
+        .split('/')
+        .map((x) => x.trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 8),
+    }))
+    /* a choice without choices is a line to write on */
+    .map((a) => (a.k === 'pick' && a.l.length < 2 ? { ...a, k: 'short' as const, l: [] } : a))
+    .slice(0, 12);
+export const asked = (l: Ask[]): string =>
+  l
+    .filter((a) => a.t.trim())
+    .map(
+      (a) =>
+        Object.keys(LETTER).find((k) => LETTER[k] === a.k) +
+        (a.need ? '!' : '') +
+        ' ' +
+        a.t.replace(/[|\n]/g, ' ').trim() +
+        (a.k === 'pick' && a.l.length
+          ? ' | ' + a.l.map((x) => x.replace(/[|/\n]/g, ' ').trim()).join(' / ')
+          : ''),
+    )
+    .join('\n');
+/** A day as people say it: "Saturday 12 June 2027". */
+export const dayWords = (d: string): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(d + 'T12:00Z'));
+export const dayOk = (v: string): boolean =>
+  /^20\d\d-\d\d-\d\d$/.test(v) && !!Date.parse(v) && new Date(v).toISOString().slice(0, 10) === v;
+
+/** What somebody answered, in the words the owner reads. Or which question still needs an answer. */
+export const answered = (
+  l: Ask[],
+  given: unknown,
+): { at: number; say: string } | { l: [question: string, answer: string][]; day: string } => {
+  const g = Array.isArray(given) ? given : [];
+  const o: [string, string][] = [];
+  let day = '';
+  for (const [i, a] of l.entries()) {
+    const line = a.k === 'long' ? 1000 : 120;
+    let v =
+      typeof g[i] === 'string'
+        ? g[i]
+            .replace(/[^\P{Cc}\n]|\p{Cf}/gu, '')
+            .trim()
+            .slice(0, line)
+            .toWellFormed()
+        : '';
+    if (a.k !== 'long') v = v.replace(/\s+/g, ' ');
+    if (v && a.k === 'pick' && !a.l.includes(v)) v = '';
+    if (v && a.k === 'yes') v = v === 'Yes' || v === 'No' ? v : '';
+    if (v && a.k === 'num') v = /^\d{1,7}$/.test(v) ? String(Number(v)) : '';
+    if (v && a.k === 'date') {
+      const ok = dayOk(v);
+      if (ok && !day) day = v;
+      v = ok ? dayWords(v) : '';
+    }
+    if (!v && a.need) {
+      return {
+        at: i,
+        say:
+          a.k === 'pick' || a.k === 'yes'
+            ? 'Choose one to go on.'
+            : a.k === 'date'
+              ? 'Choose a day.'
+              : 'This one needs an answer.',
+      };
+    }
+    if (v) o.push([a.t, v]);
+  }
+  return { l: o, day };
+};
+
+/* ---- tips: straight to the owner's own account ---- */
+
+const TIPS: Record<string, [name: string, address?: (path: string, n: number, code: string) => string]> = {
+  'paypal.me': ['PayPal', (p, n, c) => `https://paypal.me${p}/${n}${c}`],
+  'cash.app': ['Cash App', (p, n) => `https://cash.app${p}/${n}`],
+  'venmo.com': ['Venmo', (p, n) => `https://venmo.com${p}?txn=pay&amount=${n}`],
+  'monzo.me': ['Monzo', (p, n) => `https://monzo.me${p}/${n}`],
+  'revolut.me': ['Revolut', (p, n, c) => `https://revolut.me${p}/${n}${c.toLowerCase()}`],
+  'ko-fi.com': ['Ko-fi'],
+  'buymeacoffee.com': ['Buy Me a Coffee'],
+  'buy.stripe.com': ['Stripe'],
+  'donate.stripe.com': ['Stripe'],
+  'patreon.com': ['Patreon'],
+  'liberapay.com': ['Liberapay'],
+  'github.com': ['GitHub Sponsors'],
+  'wise.com': ['Wise'],
+};
+/** Where a tip goes: who takes the payment, and the address, with the amount in it where that service allows it. */
+export const tipTo = (
+  u: string,
+  n = 0,
+  money = 'USD',
+): { from: string; u: string; exact: boolean } | null => {
+  let x: URL;
+  try {
+    x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u);
+  } catch {
+    return null;
+  }
+  if (risky(x.href)) return null;
+  const host = x.hostname.replace(/^www\./, '');
+  const t = TIPS[host === 'paypal.com' && /^\/paypalme\//i.test(x.pathname) ? 'paypal.me' : host];
+  const path = x.pathname.replace(/^\/paypalme/i, '').replace(/\/+$/, '');
+  if (!t || path.length < 2 || (host === 'github.com' && !/^\/sponsors\//.test(path))) return null;
+  return n > 0 && t[1]
+    ? {
+        from: t[0],
+        u: t[1](
+          path
+            .split('/')
+            .slice(0, host === 'venmo.com' ? 3 : 2)
+            .join('/'),
+          n,
+          money,
+        ),
+        exact: true,
+      }
+    : { from: t[0], u: x.href.replace(/^http:/, 'https:'), exact: false };
+};
+export const amounts = (v?: string): number[] =>
+  [...new Set((v || '').split(/[,;/\s]+/).map(amount))].filter((n) => n > 0 && n <= 9999).slice(0, 4);
 
 /** Has this link had its last day? The day ends when it ends everywhere on earth. */
 export const over = (until?: string, now = Date.now()): boolean =>
@@ -197,6 +385,15 @@ export const over = (until?: string, now = Date.now()): boolean =>
 
 const one = <T extends string>(allowed: readonly T[], v: unknown): T | '' =>
   allowed.includes(v as T) ? (v as T) : '';
+
+/** The owner's words after somebody wrote. A button needs words and a safe address. */
+export const byeOf = (b?: Bye): Bye => {
+  const d = (b?.d || '').trim();
+  const t = (b?.t || '').trim();
+  const u = (b?.u || '').trim();
+  const ok = t && u && !risky(u);
+  return { ...(d ? { d } : {}), ...(ok ? { t, u: /^https?:/i.test(u) ? u : 'https://' + u } : {}) };
+};
 
 export const statOk = (v: unknown): v is Status | 'auto' =>
   v === 'auto' || (typeof v === 'string' && Object.hasOwn(STATS, v));
@@ -226,7 +423,7 @@ export const shown = (s: Partial<Draft>): Shown => {
     msg: s.msg !== false,
     more: (s.more || []).filter((m) => m && m.t && m.u && !risky(m.u)),
     star: s.star || '',
-    tone: one(TONES, s.tone),
+    tone: toned(s.tone),
     font: one(FONTS, s.font),
     stat: statOk(s.stat) ? s.stat : '',
     info: Object.fromEntries(Object.entries(s.info || {}).filter(([, v]) => v && (v.d || v.p))),
@@ -239,6 +436,16 @@ export const shown = (s: Partial<Draft>): Shown => {
     round: one(ROUND, s.round),
     edge: one(EDGE, s.edge),
     room: one(ROOM, s.room),
-    extra: (s.extra || []).map((b) => ({ ...b, l: rows(b) })).filter((b) => b.l.length),
+    extra: (s.extra || [])
+      .map((b) => ({
+        ...b,
+        /* a highlight shows one of the photos of the page */
+        l:
+          b.k === 'high'
+            ? rows(b).flatMap((x) => (work.includes(x.w!) ? [{ ...x, w: signed(x.w!) }] : []))
+            : rows(b),
+      }))
+      .filter((b) => b.l.length),
+    bye: byeOf(s.bye),
   };
 };

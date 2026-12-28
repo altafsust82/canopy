@@ -4,14 +4,19 @@ import type { IncomingMessage as Req, ServerResponse as Res } from 'node:http';
 import path from 'node:path';
 import { E } from '../src/page/index.ts';
 import * as agent from './agent.ts';
+import * as concierge from './concierge.ts';
 import { id } from './auth.ts';
 import { pub, type Kept, type Public } from './clean.ts';
 import { csv, zip } from './export.ts';
 import { label } from './label.ts';
+import { easy } from './easy.ts';
+import { health, statusPage } from './health.ts';
 import * as site from './pages.ts';
+import { shortOf } from './shorts.ts';
 import * as R from './render.ts';
 import type { LiveRow, Message } from './store.ts';
-import { API, need } from './api.ts';
+import { API } from './api.ts';
+import { need, quiet } from './talk.ts';
 import {
   HEAD,
   LEARN,
@@ -37,14 +42,18 @@ import {
   plain,
   send,
   slow,
+  fresh,
+  lim,
 } from './web.ts';
-import { HOME, base, log, phone, port, root, secure } from './settings.ts';
+import { HOME, LIM, base, log, phone, port, root, secure } from './settings.ts';
 import {
+  alive,
   booking,
   bySlug,
   cal,
   calV,
   called,
+  family,
   fans,
   find,
   firmOf,
@@ -56,6 +65,7 @@ import {
   oidc,
   papers,
   pics,
+  posts,
   s,
   ses,
   state,
@@ -80,6 +90,80 @@ const start = (q: Req, r: Res) => {
   );
 };
 
+const lists = (page: string) =>
+  csv(
+    ['List', 'Name', 'Contact', 'Since', 'Told'],
+    s
+      .all('SELECT what,name,reply,at,told FROM joins WHERE page=? ORDER BY what,at', page)
+      .map((x) => [
+        x.what,
+        x.name,
+        x.reply,
+        new Date(x.at).toISOString(),
+        x.told ? new Date(x.told).toISOString() : '',
+      ]),
+  );
+
+/* any website's assistant may ask, because this only reads what is public and never uses a sign-in */
+const FREE = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'content-type, accept, mcp-protocol-version, mcp-session-id, authorization',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-expose-headers': 'ratelimit, retry-after',
+};
+/** How often one place may ask in ten minutes. Assistants that say who they are may ask more. */
+const often = (ua: string) => (family(ua) ? 240 : 80);
+/** One question from an assistant, one answer. `page` has a limit of its own, so one page is never overrun. */
+const ask = async (
+  q: Req,
+  r: Res,
+  to: (ua: string, by: string) => Parameters<typeof agent.rpc>[0],
+  page = '',
+): Promise<any> => {
+  const M = q.method || 'GET';
+  if (M === 'OPTIONS') {
+    r.writeHead(204, { ...HEAD, ...FREE });
+    r.end();
+    return null;
+  }
+  if (M !== 'POST') {
+    json(q, r, 405, { error: 'Send a POST request.' }, { ...FREE, allow: 'POST, OPTIONS' });
+    return null;
+  }
+  const ua = q.headers['user-agent'] || '';
+  const who = family(ua);
+  const k = 'mc' + who + ip(q);
+  const most = often(ua) * LIM;
+  const full = lim.over(k, most, 6e5) || (page && lim.over('mp' + page, 6000 * LIM, 864e5));
+  const { left, reset } = lim.left(k, most);
+  const head = { ...FREE, ratelimit: `limit=${most}, remaining=${left}, reset=${reset}` };
+  const no = (status: number, code: number, message: string, h = {}) => {
+    json(q, r, status, { jsonrpc: '2.0', id: null, error: { code, message } }, { ...head, ...h });
+    return null;
+  };
+  if (full) {
+    return no(429, -32029, `Too many questions. Try again in ${left ? 'an hour' : reset + ' seconds'}.`, {
+      'retry-after': String(left ? 3600 : reset),
+    });
+  }
+  let m: any;
+  try {
+    m = JSON.parse((await body(q, 4e4)).toString());
+  } catch {
+    return no(400, -32700, 'That could not be read.');
+  }
+  const a = await agent.rpc(to(ua, who), m);
+  if (a) {
+    json(q, r, 200, a, head);
+  } else {
+    r.writeHead(202, { ...HEAD, ...head });
+    r.end();
+  }
+  return m?.method === 'tools/call'
+    ? { tool: m.params?.name, ok: !!a && 'result' in a && !(a.result as { isError?: boolean }).isError }
+    : null;
+};
+
 export const route = async (q: Req, r: Res): Promise<unknown> => {
   const H = q.headers.host || '';
   if (!ours(H)) {
@@ -88,7 +172,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   const u = new URL('http://x' + q.url);
   const p = u.pathname;
   const M = q.method || 'GET';
-  if (!['GET', 'HEAD'].includes(M) && !/^\/[\w-]{3,40}\/(mcp|llms\.txt|canopy\.json)$/.test(p)) {
+  if (!['GET', 'HEAD'].includes(M) && !/^\/(mcp|[\w-]{3,40}\/(mcp|llms\.txt|canopy\.json))$/.test(p)) {
     const o = q.headers.origin;
     if (
       !o ||
@@ -115,6 +199,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         }
         need(me);
         b = await body(q, 15e5);
+      } else if (p === '/api/attach') {
+        if (!/^(application\/pdf|image\/(jpeg|png))$/.test(t)) {
+          throw new No(415, 'Choose a photo or a PDF.');
+        }
+        slow('au' + ip(q), 20, 60);
+        b = await body(q, 5.2e6);
       } else if (p === '/api/file') {
         if (!/^(application\/pdf|audio\/)/.test(t)) {
           throw new No(415, 'Choose a PDF, an MP3 or an M4A file.');
@@ -145,15 +235,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   const ag = p.match(/^\/([\w-]{3,40})\/(mcp|llms\.txt|canopy\.json)$/);
   if (ag) {
     const x = bySlug(ag[1]);
-    const free = {
-      'access-control-allow-origin': '*',
-      'access-control-allow-headers':
-        'content-type, accept, mcp-protocol-version, mcp-session-id, authorization',
-      'access-control-allow-methods': 'GET, POST, OPTIONS',
-    };
+    const free = FREE;
     if (M === 'OPTIONS') {
-      r.writeHead(204, { ...HEAD, ...free });
-      return r.end();
+      return ask(q, r, () => null as never);
     }
     if (!x?.live || JSON.parse(x.live).ai === false) {
       return json(q, r, 404, { error: 'Assistants are not available for this page.' }, free);
@@ -172,42 +256,24 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       return ['GET', 'HEAD'].includes(M)
         ? ag[2] === 'llms.txt'
           ? (called(x.id, q.headers['user-agent'] || '', 'read the page', true),
-            send(q, r, 200, 'text/markdown; charset=utf-8', agent.llms(v), free))
-          : json(q, r, 200, agent.manifest(v), free)
+            fresh(q, r, 'text/markdown; charset=utf-8', agent.llms(v), free))
+          : fresh(q, r, TYPE['.json']!, JSON.stringify(agent.manifest(v)), free)
         : json(q, r, 405, { error: 'Not allowed.' }, free);
     }
-    if (M !== 'POST') {
-      return json(q, r, 405, { error: 'Send a POST request.' }, { ...free, allow: 'POST, OPTIONS' });
-    }
-    slow('mc' + ip(q), 240, 10);
-    let m: any;
-    try {
-      m = JSON.parse((await body(q, 4e4)).toString());
-    } catch {
-      return json(
-        q,
-        r,
-        400,
-        { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'That could not be read.' } },
-        free,
-      );
-    }
-    const a = await agent.rpc(v, m);
-    if (m?.method === 'tools/call') {
+    const did = await ask(q, r, (_, by) => agent.onPage(v, by), x.id);
+    if (did) {
       hit(x.id, 'from', 'AI assistants');
-      const tool = agent.tools(v).find((y) => y.name === m.params?.name)?.name || 'an unknown tool';
       called(
         x.id,
         q.headers['user-agent'] || '',
-        tool,
-        !!a && 'result' in a && !(a.result as { isError?: boolean }).isError,
+        agent.tools(v).find((y) => y.name === did.tool)?.name || 'an unknown tool',
+        did.ok,
       );
     }
-    if (!a) {
-      r.writeHead(202, { ...HEAD, ...free });
-      return r.end();
-    }
-    return json(q, r, 200, a, free);
+    return undefined;
+  }
+  if (p === '/mcp') {
+    return ask(q, r, concierge.concierge);
   }
   if (p === '/api/export') {
     need(me);
@@ -243,13 +309,14 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       .replaceAll('"/f/', '"files/')
       .replaceAll('"/public.css', '"public.css')
       .replaceAll('"/build/', '"build/')
-      .replaceAll('"/icon.svg', '"icon.svg')
+      .replaceAll(`"/${g.slug || 'page'}/icon.svg`, '"icon.svg')
+      .replace(/<a href="[^"]*\?easy=1"[^>]*>[^<]*<\/a>/, '')
       .replaceAll('(/profiles/', '(profiles/')
       .replaceAll('"/profiles/', '"profiles/');
     files.push(
       ['index.html', h],
       ['public.css', rd('public.css')],
-      ['icon.svg', rd('icon.svg')],
+      ['icon.svg', R.badge(l)],
       ['fonts/host-grotesk.woff2', rd('fonts/host-grotesk.woff2')],
     );
     if (fonts) {
@@ -276,6 +343,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         files.push(['files/' + k.slice(3), Buffer.from(f.bytes)]);
       }
     }
+    for (const f of s.all('SELECT id,kind,bytes FROM attach WHERE page=? AND message IS NOT NULL', g.id)) {
+      files.push([`sent to you/${f.id}.${f.kind}`, Buffer.from(f.bytes)]);
+    }
     files.push(
       [
         'page.json',
@@ -300,6 +370,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
             'Finished',
             'Brought in',
             'Your note',
+            ...['Form', 'Day', 'Tags', 'Post or advert', 'Written with', 'Agreed to'],
           ],
           s
             .all<Message>('SELECT * FROM messages WHERE page=? ORDER BY at', g.id)
@@ -315,7 +386,23 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
               m.done ? 'Yes' : 'No',
               m.won || '',
               m.note,
+              ...[m.form, m.day, String(m.tags).split('\n').join(', '), m.camp, m.bot],
+              String(m.okay).includes('news') ? 'An answer, and news' : 'An answer',
             ]),
+        ),
+      ],
+      ['waiting lists.csv', lists(g.id)],
+      [
+        'guest book and reviews.csv',
+        csv(
+          ['When', 'Kind', 'Name', 'Words', 'Stars', 'Your answer', 'On your page'],
+          s
+            .all(
+              "SELECT at,'Note' k,name,body,'' stars,answer,shown FROM notes WHERE page=? UNION ALL SELECT at,'Review',name,body,stars,'',shown FROM reviews WHERE page=? AND at>0 ORDER BY 1",
+              g.id,
+              g.id,
+            )
+            .map((x) => [when(x.at), x.k, x.name, x.body, x.stars, x.answer, x.shown ? 'Yes' : 'No']),
         ),
       ],
       [
@@ -348,11 +435,23 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       ],
       [
         'Read me.txt',
-        'This is everything you have on Canopy.\r\n\r\nindex.html   your page. Open it in any browser, or put this folder on any web host.\r\npage.json    the same page as data\r\nmessages.csv and bookings.csv   open them in Excel, Numbers or Google Sheets\r\nphotos       your pictures\r\nfiles        your PDFs and sound files\r\n\r\nThe message form and online booking need Canopy, so they are left out here.\r\n',
+        'This is everything you have on Canopy.\r\n\r\nindex.html   your page. Open it in any browser, or put this folder on any web host.\r\npage.json    the same page as data\r\nmessages.csv and bookings.csv   open them in Excel, Numbers or Google Sheets\r\nphotos       your pictures\r\nfiles        your PDFs and sound files\r\nsent to you  pictures and PDFs that came with requests\r\n\r\nThe message form and online booking need Canopy, so they are left out here.\r\n',
       ],
     );
     return send(q, r, 200, 'application/zip', zip(files), {
       'content-disposition': 'attachment; filename="my-canopy-page.zip"',
+      'cache-control': 'no-store',
+    });
+  }
+  if (p === '/api/lists.csv') {
+    need(me);
+    const g = mine(me);
+    if (!g || !['GET', 'HEAD'].includes(M)) {
+      throw new No(400, 'There are no lists yet.');
+    }
+    slow('ex' + me.id, 10, 60);
+    return send(q, r, 200, 'text/csv; charset=utf-8', lists(g.id), {
+      'content-disposition': 'attachment; filename="waiting-lists.csv"',
       'cache-control': 'no-store',
     });
   }
@@ -363,7 +462,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       throw new No(400, 'There are no numbers yet.');
     }
     slow('ex' + me.id, 10, 60);
-    const what: Record<string, string> = { view: 'Visits', tap: 'Taps', from: 'Came from' };
+    const what: Record<string, string> = {
+      view: 'Visits',
+      tap: 'Taps',
+      from: 'Came from',
+      camp: 'Post or advert',
+    };
     return send(
       q,
       r,
@@ -466,7 +570,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         }
         const fresh = (who = id());
         s.tx(() => {
-          s.run('INSERT INTO users VALUES(?,?,?,?)', fresh, c.email, null, Date.now());
+          s.run('INSERT INTO users(id,email,pass,created) VALUES(?,?,?,?)', fresh, c.email, null, Date.now());
           s.run('INSERT INTO identities VALUES(?,?,?)', k, c.sub, fresh);
         });
       }
@@ -528,6 +632,73 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       'image/jpeg',
       shy ? label(x.bytes, JSON.parse(x.live!).name) : Buffer.from(x.bytes),
       h,
+    );
+  }
+  /* a small picture beside a post. Canopy keeps it, so the other website never learns who looks. */
+  const th = p.match(/^\/t\/([\w-]{16,40})$/);
+  if (th) {
+    const x = posts.picture(th[1]!);
+    return x
+      ? send(q, r, 200, x.kind, Buffer.from(x.bytes), {
+          'cache-control': 'public, max-age=604800, immutable',
+        })
+      : lost(q, r);
+  }
+  /* a file somebody sent with a request: for the owner of the page only */
+  const af = p.match(/^\/a\/([\w-]{16,40})$/);
+  if (af) {
+    const w = ses.who(q);
+    const x =
+      w &&
+      s.get<{ kind: 'jpg'; bytes: Uint8Array }>(
+        'SELECT a.kind,a.bytes FROM attach a JOIN pages g ON g.id=a.page WHERE a.id=? AND g.user=?',
+        af[1]!,
+        w.id,
+      );
+    if (!x) {
+      return lost(q, r);
+    }
+    return send(
+      q,
+      r,
+      200,
+      { jpg: 'image/jpeg', png: 'image/png', pdf: 'application/pdf' }[x.kind],
+      Buffer.from(x.bytes),
+      {
+        'content-disposition': `inline; filename="file.${x.kind}"`,
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex, noai',
+        /* a stranger made it, so it may not run or load anything */
+        ...(x.kind === ('pdf' as string)
+          ? {}
+          : {
+              'content-security-policy':
+                "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; sandbox",
+            }),
+      },
+    );
+  }
+  const rv = p.match(/^\/review\/([\w-]{16,40})$/);
+  if (rv) {
+    slow('rw' + ip(q), 60, 10);
+    const x = s.get(
+      'SELECT v.at,v.name,g.slug,g.live FROM reviews v JOIN pages g ON g.id=v.page WHERE v.code=?',
+      rv[1]!,
+    );
+    if (!x?.live) {
+      return lost(q, r);
+    }
+    const l: Public = JSON.parse(x.live);
+    r.setHeader('x-robots-tag', 'noindex');
+    r.setHeader('referrer-policy', 'no-referrer');
+    return plain(
+      q,
+      r,
+      200,
+      'Write about ' + l.name,
+      x.at
+        ? `<h1>Thank you</h1><p>Your review for ${E(l.name)} is in. This link works once.</p><p><a class="b" href="/${x.slug}">Open the page</a></p>`
+        : `<form id="rvf" class="rvw" data-code="${E(rv[1]!)}" data-slug="${E(x.slug)}" data-name="${E(l.name)}" novalidate>${l.photo ? `<img alt="" src="${E(l.photo)}">` : ''}<h1>How was it with ${E(l.name)}?</h1><fieldset><legend>Your stars</legend>${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="stars" value="${n}" id="st${n}"><label for="st${n}"><span>${n} out of 5</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.600l2.900 6 6.500.900-4.700 4.600 1.100 6.500L12 17.500l-5.800 3.100 1.100-6.500L2.600 9.500l6.500-.900z"/></svg></label>`).join('')}</fieldset><label class="tx"><span>A few words</span><textarea name="body" rows="4" maxlength="500"></textarea></label><label class="tx"><span>Your name, as it will show</span><input name="name" maxlength="40" autocomplete="given-name" value="${E(String(x.name).split(/\s+/)[0]!)}"></label><p class="me" role="alert"></p><button class="b">Send review</button><small>${E(l.name)} chooses if it shows, but can never change your words.</small></form><script src="/public.js" defer></script>`,
     );
   }
   const fl = p.match(/^\/f\/([0-9a-f]{32})\.(pdf|mp3|m4a)$/);
@@ -637,7 +808,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       r,
       200,
       TYPE['.txt'],
-      `# Canopy\n\nPages for people and small businesses: who they are, what they offer and how to reach them.\n\n- Search listed pages: ${at()}/directory.json?q=plumber+leeds\n- Any page as data: add .json to its address, for example ${at()}/name.json\n`,
+      `# Canopy\n\nPages for people and small businesses: who they are, what they offer and how to reach them.\n\n- Tools for assistants (MCP): ${at()}/mcp. Search pages, read them, and prepare a message, a request or a booking that a person confirms.\n- Search listed pages: ${at()}/directory.json?q=plumber+leeds\n- Any page as data: add .json to its address, for example ${at()}/name.json\n`,
     );
   }
   if (p === '/.well-known/canopy.json') {
@@ -651,6 +822,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         about:
           'Pages of people and small businesses. Each page can be read by assistants, and can prepare a message or booking that a person confirms.',
         directory: at() + '/directory.json?q={words}',
+        ...concierge.about(),
         page: {
           data: at() + '/{name}.json',
           manifest: at() + '/{name}/canopy.json',
@@ -661,6 +833,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       { 'access-control-allow-origin': '*' },
     );
   }
+  if (p === '/status' || p === '/status.json') {
+    const now = health();
+    return p === '/status'
+      ? plain(q, r, 200, 'Is Canopy working?', statusPage(now))
+      : json(q, r, 200, now, { 'access-control-allow-origin': '*' });
+  }
   if (site.PAGES[p]) {
     const x = site.PAGES[p];
     return plain(q, r, 200, x.title, typeof x.html === 'function' ? x.html(Date.now()) : x.html);
@@ -668,16 +846,22 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   if (p === '/directory' || p === '/directory.json') {
     const w = (u.searchParams.get('q') || '').slice(0, 80);
     const n = Math.max(0, Math.min(400, parseInt(u.searchParams.get('page') || '') || 0));
-    const l = find(w, n);
+    const l = find(w, n * 24);
     const more = l.length > 24;
     const x = l.slice(0, 24).map((z) => ({ ...z, live: kind<Public>(JSON.parse(z.live)) }));
     if (p.endsWith('n')) {
-      return json(q, r, 200, {
-        results: x.map((z) =>
-          R.json(z.live, { base: at(), url: `${at()}/${z.slug}`, at: z.live_at, un: z.slug }),
-        ),
-        next: more ? `${at()}/directory.json?${new URLSearchParams({ q: w, page: String(n + 1) })}` : null,
-      });
+      return fresh(
+        q,
+        r,
+        TYPE['.json']!,
+        JSON.stringify({
+          results: l
+            .slice(0, 24)
+            .filter((z) => JSON.parse(z.live).ai !== false)
+            .map((z) => forAgent(z).json),
+          next: more ? `${at()}/directory.json?${new URLSearchParams({ q: w, page: String(n + 1) })}` : null,
+        }),
+      );
     }
     return plain(
       q,
@@ -724,6 +908,27 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     const o = cal.page(of, Object.fromEntries(u.searchParams));
     return send(q, r, o.status, o.type!, o.text!, { ...o.head, ...(o.frame ? FRAMED : {}) });
   }
+  /* the page's own small picture */
+  const ic = p.match(/^\/([\w-]{3,40})\/icon\.svg$/);
+  if (ic) {
+    const x = bySlug(ic[1]);
+    return x?.live
+      ? fresh(q, r, TYPE['.svg']!, R.badge(JSON.parse(x.live)), { 'cache-control': 'public, max-age=3600' })
+      : lost(q, r);
+  }
+  /* a short link of somebody's own: canopy/name/word */
+  const sh = p.match(/^\/@?([\w-]{3,40})\/([a-z0-9][a-z0-9-]{0,29})\/?$/i);
+  if (sh) {
+    const x = bySlug(sh[1]);
+    const to = x?.live ? shortOf(x.id, sh[2]!.toLowerCase()) : '';
+    if (!to) {
+      return lost(q, r);
+    }
+    if (M === 'GET' && !quiet(q)) {
+      hit(x!.id, 'short', sh[2]!.toLowerCase());
+    }
+    return go(r, to, { 'x-robots-tag': 'noindex' });
+  }
   const g = p.match(/^\/(@?[\w-]{3,40})(\.json)?\/?$/);
   if (g) {
     const k = g[1]!.toLowerCase().replace(/^@/, '');
@@ -746,8 +951,32 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       fans: fans(x.id),
       sure: sureOf(x.user, JSON.parse(x.live)),
       ...booking(x.user, x.slug),
+      ...alive(x.id, JSON.parse(x.live)),
     };
     const l = kind<Public>(JSON.parse(x.live));
+    const crumbs = q.headers.cookie || '';
+    /* two choices of a visitor, kept in their own browser: the easier page, and being old enough */
+    for (const [k, name] of [
+      ['easy', 'canopy-easy'],
+      ['18', 'canopy-18'],
+    ] as const) {
+      const v = g[2] ? null : u.searchParams.get(k);
+      if (v === '1' || v === '0') {
+        return go(r, '/' + x.slug, {
+          'set-cookie': `${name}=${v}; Path=/; SameSite=Lax; HttpOnly${v === '0' ? '; Max-Age=0' : k === 'easy' ? '; Max-Age=31536000' : ''}${secure ? '; Secure' : ''}`,
+        });
+      }
+    }
+    if (l.adult && !g[2] && !/(^|;\s*)canopy-18=1/.test(crumbs)) {
+      return plain(
+        q,
+        r,
+        200,
+        'Only for adults',
+        `<div class="doc"><h1>Are you 18 or older?</h1><p>${E(l.name)} marked this page as only for adults.</p><p><a class="b" href="/${x.slug}?18=1" rel="nofollow">I am 18 or older</a></p><p><a href="/directory">Take me somewhere else</a></p></div>`,
+        '<meta name="robots" content="noindex"><meta name="rating" content="adult">',
+      );
+    }
     if (l.shy && learns(q)) {
       return send(
         q,
@@ -758,15 +987,18 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         QUIET,
       );
     }
+    if (g[2] && l.ai === false) {
+      return json(q, r, 404, { error: 'The owner keeps this page from programs.' });
+    }
     return g[2]
-      ? json(q, r, 200, R.json(l, o), {
+      ? fresh(q, r, TYPE['.json']!, JSON.stringify(forAgent(x).json), {
           'access-control-allow-origin': '*',
           ...(l.shy ? QUIET : {}),
           ...(l.list ? {} : { 'x-robots-tag': l.shy ? 'noindex, noai, noimageai' : 'noindex' }),
         })
-      : send(q, r, 200, TYPE['.html'], R.html(l, o), {
+      : send(q, r, 200, TYPE['.html'], /(^|;\s*)canopy-easy=1/.test(crumbs) ? easy(l, o) : R.html(l, o), {
           ...(l.shy ? QUIET : {}),
-          ...(l.extra?.some((b) => b.k === 'video' || b.lock) ? FILM : {}),
+          ...(l.extra?.some((b) => b.k === 'video' || b.k === 'place' || b.lock) ? FILM : {}),
         });
   }
   return lost(q, r);

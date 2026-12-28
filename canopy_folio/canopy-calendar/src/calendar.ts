@@ -294,6 +294,11 @@ export const calendar = (o: Options) => {
           }
         : null;
     },
+    /** Where the owner's days begin and end, also while online booking is off. */
+    zone(owner: string): string {
+      const c = mine(owner);
+      return c ? rules(c).tz : '';
+    },
     /** Every booking with what was told, for the owner's own copy. */
     list(owner: string) {
       const c = mine(owner);
@@ -324,6 +329,29 @@ export const calendar = (o: Options) => {
             since,
           );
       return { n: x?.n || 0, sum: x?.sum || 0 };
+    },
+    /** Money by the kind of visit, since a moment. */
+    paidBy(owner: string, since: number): { t: string; sum: number }[] {
+      const c = mine(owner);
+      return c
+        ? all<{ t: string; sum: number }>(
+            'SELECT kind t,sum(paid) sum FROM cal_bookings WHERE cal=? AND paid>0 AND start>=? GROUP BY kind',
+            c.id,
+            since,
+          )
+        : [];
+    },
+    /** Bookings that an assistant prepared, and the money they brought in. */
+    helped(owner: string, since: number): { n: number; paid: number; sum: number } {
+      const c = mine(owner),
+        x =
+          c &&
+          get<{ n: number; paid: number; sum: number }>(
+            `SELECT count(*) n,coalesce(sum(paid>0),0) paid,coalesce(sum(paid),0) sum FROM cal_bookings WHERE cal=? AND at>=? AND more LIKE '%"by":"%'`,
+            c.id,
+            since,
+          );
+      return { n: x?.n || 0, paid: x?.paid || 0, sum: x?.sum || 0 };
     },
     /** The next free moment for the first kind of visit, in words, by the owner's own clock. Kept for a minute. */
     soon(owner: string): string {

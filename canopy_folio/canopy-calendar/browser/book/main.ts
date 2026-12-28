@@ -72,6 +72,7 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
         start: dates[0] ?? S.time,
         ...(dates.length > 1 ? { starts: dates } : {}),
         ...(S.info!.once ? { once: url.get('o') } : {}),
+        ...(S.made ? { made: S.made } : {}),
         ...{ staff: S.staff, n: S.n, extras: S.extras, answers: S.answers, agree: S.agree },
       });
     if (!o.key) return;
@@ -290,6 +291,9 @@ const fromPage = (): Info | null => {
 };
 /* a time an assistant prepared: the person still taps Book it */
 const prepared = async (at: number, h: URLSearchParams) => {
+  if (h.get('sig')) {
+    S.made = String(h);
+  }
   history.replaceState(null, '', location.pathname + location.search);
   S.month = dayOf(at).slice(0, 7);
   S.day = dayOf(at);

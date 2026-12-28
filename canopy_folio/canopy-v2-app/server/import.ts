@@ -8,6 +8,7 @@ import net from 'node:net';
 import zlib from 'node:zlib';
 import { fromExport, fromSite, oldSite, type Shop } from '../src/google.ts';
 import type { Help } from './render.ts';
+import type { Post } from '../src/types.ts';
 
 /** A plain sentence for the person: what went wrong. */
 export class Oops extends Error {}
@@ -25,6 +26,11 @@ export type Found = {
   tel: string;
   /** The address of a picture. */
   pic?: string;
+  /** Moments and awards, from ORCID. */
+  path?: { y: string; t: string }[];
+  badge?: string[];
+  /** Lists that keep themselves up to date, with what they hold now. */
+  feeds?: { u: string; t: string; posts: Post[] }[];
   /** What only a business on Google has: town, hours, services with prices, photos, and when the copy was saved. */
   town?: string;
   hours?: string;
@@ -242,7 +248,7 @@ const un = (s: string) =>
         )
       : (ENT[k.toLowerCase()] ?? m),
   );
-const text = (h: string) =>
+export const text = (h: string) =>
   un(h.replace(/<(script|style|svg|noscript)[^]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
@@ -454,6 +460,13 @@ export const read = (html: string, url: string, h: Help): Found => {
     tel: tel.replace(/[^+\d\s()-]/g, '').slice(0, 24),
     pic,
   };
+};
+/** Whose profile this is, from the title it gives to other apps: "Ada (@ada) on X" is Ada. */
+export const called = (html: string): string => {
+  const m = (html.match(/<meta\b[^>]*>/gi) || []).find((t) => attr(t, 'property') === 'og:title');
+  return text((m && attr(m, 'content')) || '')
+    .replace(/\s*(\(@?[\w.]+\)|[|•–—·-]\s).*$/, '')
+    .slice(0, 40);
 };
 /** A business as Google knew it, in the shape of every other page. */
 export const shop = (s: Shop, h: Help): Found => {

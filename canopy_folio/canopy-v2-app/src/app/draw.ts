@@ -9,6 +9,7 @@ import { fresh } from './api.ts';
 import { eb } from './sheet.ts';
 import { fill, front } from './frame.ts';
 import { idea } from './address.ts';
+import { handDraw } from './hand.ts';
 import { load } from './flow.ts';
 import { lookLinks } from './next.ts';
 import { mark, small1 } from './say.ts';
@@ -41,7 +42,7 @@ export const draw = (way: Way = 1) => {
       load(now.kept?.job && (!now.kept.who || now.kept.who === S.user?.id) ? now.kept : S.page.draft);
     }
   }
-  const dark = ['done', 'code', 'ai'].includes(S.step);
+  const dark = ['done', 'code', 'ai', 'meet'].includes(S.step);
   document.documentElement.classList.toggle('dark', dark && !(S.step === 'code' && S.qs === 3));
   $<HTMLMetaElement>('meta[name=theme-color]')!.content = dark
     ? S.step === 'code'
@@ -94,6 +95,7 @@ export const draw = (way: Way = 1) => {
   if (S.step === 'code') {
     paint();
   }
+  handDraw(!same);
   if (S.step === 'look') {
     const c = $('.looks')!;
     const heard = slides.has(c);

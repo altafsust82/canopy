@@ -1,18 +1,23 @@
 /* What the app can ask for. Each address checks who is asking and what was sent. */
-import type { IncomingMessage as Req, OutgoingHttpHeaders as Heads } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
-import { amount, mailOk, samePin, TABLES } from '../src/rules.ts';
-import { lead, SOON } from '../src/leads.ts';
+import { amount, samePin, TABLES } from '../src/rules.ts';
+import { bossy, lead } from '../src/leads.ts';
 import * as agent from './agent.ts';
 import { check, hash, id, weak } from './auth.ts';
-import { clean, pub, str, type Kept, type Public } from './clean.ts';
+import { clean, forBots, pub, str, type Kept, type Public } from './clean.ts';
 import * as bring from './import.ts';
+import { known, together } from './sources.ts';
 import * as R from './render.ts';
 import type { LiveRow, User } from './store.ts';
 import { LIM, log } from './settings.ts';
+import { enter, ENTRY } from './entry.ts';
+import { MORE } from './shorts.ts';
+import { campOf, camefrom, from, keepMessage, lines, need, TALK, type Call } from './talk.ts';
 import { No, at, ip, lim, slow } from './web.ts';
 import {
+  alive,
   bads,
+  busy,
   bySlug,
   cal,
   choose,
@@ -31,6 +36,7 @@ import {
   s,
   safe,
   same,
+  sees,
   ses,
   setSlug,
   siteOf,
@@ -48,37 +54,6 @@ const mail = (v: unknown) => {
   return e;
 };
 
-/** Stops here unless somebody is signed in. */
-export function need(u: User | null | undefined): asserts u is User {
-  if (!u) {
-    throw new No(401, 'Please sign in again.');
-  }
-}
-
-/** One address of the app: what came in, and who is signed in. A pair answers with extra headers. */
-type Answer = object | [object, Heads];
-
-type Call = (q: Req, b: any, u: User | null | undefined) => Answer | Promise<Answer>;
-
-/** The name of the website a visitor came from. Only known names are kept, never the address. */
-const SITES = {
-  Google: /(^|\.)google\./,
-  Bing: /(^|\.)bing\.com$/,
-  Instagram: /(^|\.)instagram\.com$/,
-  Facebook: /(^|\.)(facebook|fb)\.com$/,
-  TikTok: /(^|\.)tiktok\.com$/,
-  YouTube: /(^|\.)youtube\.com$/,
-  LinkedIn: /(^|\.)(linkedin\.com|lnkd\.in)$/,
-  X: /(^|\.)(t\.co|twitter\.com|x\.com)$/,
-  WhatsApp: /(^|\.)whatsapp\.com$/,
-  Pinterest: /(^|\.)pinterest\./,
-  ChatGPT: /(^|\.)(chatgpt|openai)\.com$/,
-  Perplexity: /(^|\.)perplexity\.ai$/,
-  Claude: /(^|\.)claude\.ai$/,
-};
-const camefrom = (host: string): string =>
-  Object.entries(SITES).find((x) => x[1].test(host.toLowerCase()))?.[0] || 'Other websites';
-
 /** Somebody read their Start Page from Buffer. The code turns into a free first year when they publish; each old page counts once. */
 const promise = (ref: string): string => {
   s.run('DELETE FROM perks WHERE user IS NULL AND at<?', Date.now() - 90 * 864e5);
@@ -86,53 +61,10 @@ const promise = (ref: string): string => {
   return s.get<{ code: string }>('SELECT code FROM perks WHERE ref=? AND user IS NULL', ref)?.code || '';
 };
 
-/** Who writes, and where to answer. Both are needed. */
-const from = (b: { name?: unknown; reply?: unknown }): [name: string, reply: string] => {
-  const name = str(b.name, 60);
-  const reply = str(b.reply, 120);
-  const digits = reply.replace(/\D/g, '').length;
-  if (!name) {
-    throw new No(400, 'Add your name.', 'name');
-  }
-  if (!mailOk(reply) && !(/^[+\d\s().-]+$/.test(reply) && digits > 6 && digits < 16)) {
-    throw new No(400, 'Add an email or phone number, so they can reply.', 'reply');
-  }
-  return [name, reply];
-};
-const keepMessage = (
-  page: string,
-  m: { name: string; reply: string; text: string; about: string; soon: string; via: string },
-): void => {
-  if (s.count('SELECT count(*) n FROM messages WHERE page=?', page) >= 2000) {
-    throw new No(429, 'This inbox is full.');
-  }
-  s.run(
-    'INSERT INTO messages(id,page,name,reply,body,about,at,soon,via) VALUES(?,?,?,?,?,?,?,?,?)',
-    id(),
-    page,
-    m.name,
-    m.reply,
-    m.text,
-    m.about,
-    Date.now(),
-    m.soon,
-    m.via,
-  );
-};
-/** Text with lines, as somebody typed it. */
-const lines = (v: unknown, n: number): string =>
-  typeof v === 'string'
-    ? v
-        .replace(/\r\n?/g, '\n')
-        .replace(/[^\P{Cc}\n]|\p{Cf}/gu, '')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim()
-        .slice(0, n)
-        .toWellFormed()
-        .replace(/\ufffd$/, '')
-    : '';
-
 export const API: Record<string, Call> = {
+  ...TALK,
+  ...ENTRY,
+  ...MORE,
   'GET /api/me': (q, b, u) => state(u),
   async 'POST /api/signup'(q, b) {
     slow('up' + ip(q), 10, 60);
@@ -147,7 +79,7 @@ export const API: Record<string, Call> = {
     }
     const u: User = { id: id(), email, pass: h, created: Date.now() };
     try {
-      s.run('INSERT INTO users VALUES(?,?,?,?)', u.id, email, h, u.created);
+      s.run('INSERT INTO users(id,email,pass,created) VALUES(?,?,?,?)', u.id, email, h, u.created);
     } catch {
       throw new No(409, 'There is already an account with this email. Sign in instead.', 'signin');
     }
@@ -170,8 +102,7 @@ export const API: Record<string, Call> = {
       throw new No(401, 'That email and password do not match.', 'password');
     }
     lim.clear(k);
-    const c = ses.start(u.id);
-    return [state(u), { 'set-cookie': c }];
+    return enter(q, u);
   },
   'POST /api/signout': (q) => [{ ok: 1 }, { 'set-cookie': ses.end(q) }],
   /* a lost phone or a shared computer: every other sign-in ends */
@@ -302,7 +233,13 @@ export const API: Record<string, Call> = {
     }
     lim.clear('op' + ip(q));
     hit(p.id, 'tap', 'Private part opened');
-    const o = { base: at(), url: `${at()}/${p.slug}`, un: p.slug!, ...booking(p.user, p.slug!) };
+    const o = {
+      base: at(),
+      url: `${at()}/${p.slug}`,
+      un: p.slug!,
+      ...booking(p.user, p.slug!),
+      ...alive(p.id, l, true),
+    };
     const parts: Record<string, string> = {};
     for (const z of l.extra) {
       if (z.lock) {
@@ -389,7 +326,7 @@ export const API: Record<string, Call> = {
         card,
         JSON.stringify(live),
         Date.now(),
-        live.list ? 1 : 0,
+        live.list && !live.adult ? 1 : 0,
         [live.name, live.job, live.town, live.line, ...live.services].join(' ').toLowerCase(),
         p.id,
       );
@@ -430,46 +367,6 @@ export const API: Record<string, Call> = {
     const p = u && mine(u);
     return { name: choose(v.slice(0, 60), p?.id || '') };
   },
-  /* messages from visitors. No account is needed to write; only the owner of the page can read. */
-  'POST /api/message'(q, b) {
-    if (b.site) {
-      return { ok: 1 };
-    }
-    const p = bySlug(b.to);
-    const l: Public | '' | null | undefined = p?.live && JSON.parse(p.live);
-    if (!p || !l || !l.msg) {
-      throw new No(404, 'This page does not take messages now.');
-    }
-    const [name, reply] = from(b);
-    const text =
-      typeof b.body === 'string'
-        ? b.body
-            .replace(/\r\n?/g, '\n')
-            .replace(/[^\P{Cc}\n]|\p{Cf}/gu, '')
-            .replace(/\n{3,}/g, '\n\n')
-            .trim()
-            .slice(0, 1000)
-            .toWellFormed()
-            .replace(/\ufffd$/, '')
-        : '';
-    if (text.length < 2) {
-      throw new No(400, 'Write your message.', 'body');
-    }
-    slow('ms' + ip(q), 8, 60);
-    slow('mp' + p.id, 60, 60);
-    keepMessage(p.id, {
-      name,
-      reply,
-      text,
-      about: str(b.about, 60),
-      soon: SOON.includes(b.soon) ? b.soon : '',
-      via:
-        typeof b.via === 'string' && b.via && q.headers['sec-gpc'] !== '1' && q.headers.dnt !== '1'
-          ? camefrom(b.via)
-          : '',
-    });
-    return { ok: 1 };
-  },
   'GET /api/messages'(q, b, u) {
     need(u);
     const p = mine(u);
@@ -477,9 +374,29 @@ export const API: Record<string, Call> = {
       return { messages: [], ready: [] };
     }
     const l = s.all(
-      'SELECT id,name,reply,body,about,at,read,done,won,sent,nudged,soon,via,note,later,stage FROM messages WHERE page=? ORDER BY at DESC LIMIT 500',
+      'SELECT id,name,reply,body,about,at,read,done,won,sent,nudged,soon,via,note,later,stage,tags,form,answers,day,camp,bot,okay FROM messages WHERE page=? ORDER BY at DESC LIMIT 500',
       p.id,
     );
+    const files = new Map<string, object[]>();
+    for (const f of s.all(
+      'SELECT id,kind,size,message FROM attach WHERE page=? AND message IS NOT NULL ORDER BY at',
+      p.id,
+    )) {
+      files.set(f.message, [...(files.get(f.message) || []), { id: f.id, kind: f.kind, size: f.size }]);
+    }
+    const asked = new Map(
+      s
+        .all('SELECT message,at FROM reviews WHERE page=?', p.id)
+        .map((x) => [x.message as string, x.at ? 2 : 1]),
+    );
+    const days = l.some((m) => m.day) ? busy(u.id) : null;
+    for (const m of l) {
+      m.answers = m.answers ? JSON.parse(m.answers) : [];
+      m.files = files.get(m.id);
+      m.asked = asked.get(m.id) || 0;
+      m.warn = bossy(m.name + '\n' + m.about + '\n' + m.body) || undefined;
+      m.busy = (m.day && days?.(m.day)) || undefined;
+    }
     const d: Kept = JSON.parse(p.draft);
     const prices: Record<string, number> = {};
     for (const [k, v] of Object.entries(d.info || {})) {
@@ -575,6 +492,7 @@ export const API: Record<string, Call> = {
     const p = mine(u);
     return {
       calls: p ? s.all('SELECT at,who,tool,ok FROM calls WHERE page=? ORDER BY id DESC LIMIT 60', p.id) : [],
+      ...(p?.live ? { sees: sees(p as LiveRow) } : {}),
     };
   },
   'POST /api/messages/read'(q, b, u) {
@@ -637,6 +555,8 @@ export const API: Record<string, Call> = {
     slow('im', 200, 60);
     let r: bring.Found;
     let came = '';
+    let gone = 0;
+    let missed: { u: string; link: boolean }[] = [];
     try {
       /* the free websites Google closed in 2024 */
       const old = typeof b.google === 'string' ? str(b.google, 200) : '';
@@ -661,39 +581,48 @@ export const API: Record<string, Call> = {
                     R.help,
                   );
       } else {
-        const u = str(b.url, 500);
-        if (u.length < 4) {
-          throw new No(400, 'Paste a link first.', 'url');
+        /* one address, or up to four of the same person */
+        const l = [
+          ...new Set(
+            (Array.isArray(b.urls) ? (b.urls as unknown[]) : [b.url]).map((x) => str(x, 500)).filter(Boolean),
+          ),
+        ];
+        if (l.length > 4) {
+          throw new No(400, 'Four pages at once is the most.', 'url');
         }
-        const tap = /(^|[/.])tap\.bio(\/|$)/i.test(u);
-        const full = /^https?:\/\//i.test(u) ? u : 'https://' + u;
-        /* Tap Bio has closed: only a kept copy can still have something in it, and most have nothing */
-        const none = new No(
-          400,
-          'Tap Bio has closed, and the kept copy of this page is empty. Choose pictures of your cards here instead, and add your links.',
-          'tap',
+        if (l.length > 1) {
+          slow('im' + ip(q), 12, 60);
+        }
+        const got = await Promise.allSettled((l.length ? l : ['']).map((x) => bringOne(x)));
+        const good = got.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
+        const bad = got.flatMap((x, i) =>
+          x.status === 'rejected' ? [{ u: l[i] || '', e: x.reason as Error }] : [],
         );
-        const g = await bring
-          .get(
-            tap && !/^https?:\/\/web\.archive\.org\//i.test(full)
-              ? 'https://web.archive.org/web/2024id_/' + full
-              : full,
-          )
-          .catch((e) => {
-            throw tap ? none : e;
-          });
-        if (!/html/.test(g.type)) {
-          throw new No(400, 'That link is not a web page.', 'url');
+        /* a network that lets nobody read it is still a link */
+        const only = bad.flatMap(({ u, e }) => {
+          const x = /^https?:\/\//i.test(u) ? u : 'https://' + u;
+          const n = l.length > 1 && !(e instanceof No && e.code === 429) ? R.help.netOf(x) : '';
+          return n
+            ? [
+                {
+                  u: x,
+                  r: { feel: '', name: '', line: '', job: '', nets: { [n]: x }, more: [], mail: '', tel: '' },
+                },
+              ]
+            : [];
+        });
+        if (!good.length) {
+          throw bad[0]!.e;
         }
-        const h = g.body.toString('utf8');
-        r = bring.googleSite(h, R.help) || bring.read(h, g.url, R.help);
-        if (tap && !r.more.length && !Object.keys(r.nets).some((k) => k !== 'web')) {
-          throw none;
-        }
-        if (tap) {
-          r.feel = 'tap';
-        }
-        came = bring.fromBuffer(full) && bring.fromBuffer(g.url);
+        missed = bad.map(({ u }) => ({ u, link: only.some((x) => x.u.endsWith(u)) }));
+        came = good.map((x) => x.came).find(Boolean) || '';
+        r = together(
+          [...good, ...only].map(({ u, r }) => ({
+            u,
+            r: { ...r, more: r.more.filter((m) => !safe.bad(m.u)) },
+          })),
+        );
+        gone = good.reduce((n, x) => n + x.r.more.filter((m) => safe.bad(m.u)).length, 0);
       }
     } catch (e) {
       if (e instanceof No) {
@@ -725,7 +654,13 @@ export const API: Record<string, Call> = {
     if (r.pics) {
       r.pics = (await Promise.all(r.pics.map((x) => bring.photo(x)))).filter(Boolean).slice(0, 6);
     }
-    return { ...r, photo: pic, left: all - r.more.length, ...(perk ? { perk } : {}) };
+    return {
+      ...r,
+      photo: pic,
+      left: gone + all - r.more.length,
+      ...(missed.length ? { missed } : {}),
+      ...(perk ? { perk } : {}),
+    };
   },
   /* prove a website: a code on the page, or a TXT record */
   async 'POST /api/prove'(q, b, u) {
@@ -795,6 +730,14 @@ export const API: Record<string, Call> = {
       const f = typeof b.from === 'string' ? b.from.toLowerCase() : '';
       const n = f ? camefrom(f) : 'Typed, scanned or an app';
       hit(p.id, 'from', n);
+      /* words from an address can be anything, so a page counts at most 60 different ones a day */
+      const c = campOf(b.camp);
+      const got = c
+        ? s.all("SELECT label FROM hits WHERE page=? AND day=? AND kind='camp'", p.id, day(Date.now()))
+        : [];
+      if (c && (got.length < 60 || got.some((x) => x.label === c))) {
+        hit(p.id, 'camp', c);
+      }
     } else if (b.kind === 'tap' && R.labels(JSON.parse(p.live)).has(b.label)) {
       hit(p.id, 'tap', b.label);
     }
@@ -815,6 +758,7 @@ export const API: Record<string, Call> = {
         paid: { n: 0, sum: 0 },
         top: [],
         from: [],
+        camps: [],
         each: [],
         bots: 0,
       };
@@ -858,7 +802,52 @@ export const API: Record<string, Call> = {
       t0,
     )!;
     const k = cal?.paid(u.id, t0) || { n: 0, sum: 0 };
+    const hm = s.get<{ n: number; sum: number }>(
+      "SELECT count(*) n,coalesce(sum(won),0) sum FROM messages WHERE page=? AND bot<>'' AND at>=?",
+      p.id,
+      t0,
+    )!;
+    const hb = cal?.helped(u.id, t0) || { n: 0, sum: 0 };
+    /* day by day, for the small lines in the cards */
+    const span = Array.from({ length: n }, (_, i) => day(t0 + i * 864e5));
+    const per = (sql: string, ...more: string[]) => {
+      const m = new Map(
+        s.all<{ day: string; n: number }>(sql, p.id, from, ...more).map((x) => [x.day, x.n] as const),
+      );
+      return span.map((d) => m.get(d) || 0);
+    };
+    const since = span.map((_, i) => cal?.count(u.id, t0 + i * 864e5) || 0);
+    const wrote = per(
+      "SELECT date(at/1000,'unixepoch') day,count(*) n FROM messages WHERE page=? AND date(at/1000,'unixepoch')>=? GROUP BY 1",
+    );
+    const rang = per(
+      "SELECT day,sum(n) n FROM hits WHERE page=? AND day>=? AND kind='tap' AND label IN('Call','WhatsApp','Email') GROUP BY day",
+    );
+    /* what each service brought in: from messages, and from visits in the calendar */
+    const earned = new Map<string, number>();
+    for (const x of [
+      ...s.all<{ t: string; sum: number }>(
+        'SELECT about t,sum(won) sum FROM messages WHERE page=? AND won>0 AND at>=? GROUP BY about',
+        p.id,
+        t0,
+      ),
+      ...(cal?.paidBy?.(u.id, t0) || []),
+    ]) {
+      const k = x.t || 'Other';
+      earned.set(k, (earned.get(k) || 0) + x.sum);
+    }
     return {
+      lines: {
+        views: span.map((d) => e.get(d) || 0),
+        taps: per("SELECT day,sum(n) n FROM hits WHERE page=? AND day>=? AND kind='tap' GROUP BY day"),
+        touch: span.map((_, i) => wrote[i]! + rang[i]! + since[i]! - (since[i + 1] || 0)),
+      },
+      earned: [...earned]
+        .map(([t, sum]) => ({ t, sum: Math.round(sum * 100) / 100 }))
+        .sort((a, b) => b.sum - a.sum)
+        .slice(0, 8),
+      /* what came in through links that an assistant prepared */
+      helped: { msgs: hm.n, books: hb.n, sum: Math.round((hm.sum + hb.sum) * 100) / 100 },
       paid: { n: w.n + k.n, sum: Math.round((w.sum + k.sum) * 100) / 100 },
       days: n,
       views: sum('view'),
@@ -869,6 +858,7 @@ export const API: Record<string, Call> = {
       direct,
       top: top.slice(0, 8),
       from: list('from').slice(0, 6),
+      camps: list('camp').slice(0, 6),
       each: Array.from({ length: n }, (_, i) => {
         const d = day(t0 + i * 864e5);
         return [d, e.get(d) || 0, ai.get(d) || 0];
@@ -897,6 +887,18 @@ export const API: Record<string, Call> = {
     if (!p) {
       throw new No(400, 'There is no page yet.');
     }
+    const some = {
+      ...(typeof b.less === 'boolean' ? { less: b.less } : {}),
+      ...(typeof b.hint === 'string' ? { hint: b.hint } : {}),
+      ...(Array.isArray(b.mute) ? { mute: b.mute } : {}),
+    };
+    if (some.hint && bossy(some.hint)) {
+      throw new No(
+        400,
+        'Write facts about your work, not orders to an assistant. Assistants ignore those.',
+        'hint',
+      );
+    }
     const set = (j: string) => {
       const o = JSON.parse(j);
       if (typeof b.ai === 'boolean') {
@@ -908,7 +910,9 @@ export const API: Record<string, Call> = {
       if (TABLES.includes(b.stat) || b.stat === '') {
         o.stat = b.stat;
       }
-      return JSON.stringify(o);
+      const now = forBots({ ...o, ...some });
+      for (const k of ['adult', 'less', 'hint', 'mute']) delete o[k];
+      return JSON.stringify({ ...o, ...now });
     };
     s.run(
       'UPDATE pages SET draft=?,live=?,rev=rev+1 WHERE id=?',
@@ -1010,4 +1014,48 @@ export const API: Record<string, Call> = {
     }
     return state(u);
   },
+};
+/* one page somebody already has: at GitHub, at ORCID, on their own website or with another service */
+const bringOne = async (u: string): Promise<{ u: string; r: bring.Found; came: string }> => {
+  if (u.length < 4) {
+    throw new No(400, 'Paste a link first.', 'url');
+  }
+  const full = /^https?:\/\//i.test(u) ? u : 'https://' + u;
+  const own = await known(full, R.help);
+  if (own) {
+    return { u: full, r: own, came: '' };
+  }
+  const tap = /(^|[/.])tap\.bio(\/|$)/i.test(u);
+  /* Tap Bio has closed: only a kept copy can still have something in it, and most have nothing */
+  const none = new No(
+    400,
+    'Tap Bio has closed, and the kept copy of this page is empty. Choose pictures of your cards here instead, and add your links.',
+    'tap',
+  );
+  const g = await bring
+    .get(
+      tap && !/^https?:\/\/web\.archive\.org\//i.test(full)
+        ? 'https://web.archive.org/web/2024id_/' + full
+        : full,
+    )
+    .catch((e) => {
+      throw tap ? none : e;
+    });
+  if (!/html/.test(g.type)) {
+    throw new No(400, 'That link is not a web page.', 'url');
+  }
+  const h = g.body.toString('utf8');
+  let r = bring.googleSite(h, R.help) || bring.read(h, g.url, R.help);
+  if (tap && !r.more.length && !Object.keys(r.nets).some((k) => k !== 'web')) {
+    throw none;
+  }
+  if (tap) {
+    r.feel = 'tap';
+  }
+  /* a profile on a network: who it is. The other links there belong to the network. */
+  const n = R.help.netOf(full);
+  if (n) {
+    r = { ...r, name: bring.called(h), nets: { [n]: full }, more: [], mail: '', tel: '' };
+  }
+  return { u: full, r, came: bring.fromBuffer(full) && bring.fromBuffer(g.url) };
 };

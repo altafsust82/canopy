@@ -40,6 +40,8 @@ export type Visit = {
   staff: string[];
   /** The rooms and things this visit uses, all of them at once. */
   needs: string[];
+  /** The months it can be booked in, 1 is January. Empty is the whole year. */
+  months: number[];
 };
 
 /** Somebody in the team. No hours of their own means the hours of the calendar. */
@@ -143,7 +145,13 @@ export type Booking = {
   gsum: number;
 };
 /** What a visitor told or added, kept as text so it stays true when the questions change. */
-export type More = { answers: [string, string][]; extras: string[]; code?: string; gift?: number };
+export type More = {
+  answers: [string, string][];
+  extras: string[];
+  code?: string;
+  gift?: number;
+  by?: string;
+};
 
 export type CalendarRow = {
   id: string;

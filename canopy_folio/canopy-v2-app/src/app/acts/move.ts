@@ -46,6 +46,9 @@ export const moveActs = {
       return;
     }
     if (fromHome()) {
+      /* what is open would close first and keep us here */
+      S.mo = '';
+      S.form = null;
       return history.back();
     }
     go('home');
@@ -160,7 +163,7 @@ export const moveActs = {
   },
   async inbox() {
     const was = S.step;
-    Object.assign(S, { mo: '', mq: '', mf: 'ask', rn: null, rx: false });
+    Object.assign(S, { mo: '', mq: '', mf: 'ask', mt1: '', rn: null, rx: false });
     if (was !== 'inbox') {
       go('inbox');
     } else {
@@ -181,10 +184,21 @@ export const moveActs = {
       say(e.message);
     }
   },
+  notes() {
+    S.tab = 'notes';
+    moveActs.people();
+  },
+  lists() {
+    S.tab = 'lists';
+    moveActs.people();
+  },
   async people() {
     go('people');
     try {
-      S.people = await api('GET', '/api/people');
+      [S.people, S.crowd] = await Promise.all([
+        api('GET', '/api/people'),
+        S.page ? api('GET', '/api/more') : null,
+      ]);
       if (S.step === 'people') {
         draw();
       }
@@ -194,6 +208,7 @@ export const moveActs = {
     }
   },
   code() {
+    S.qp = '';
     go('code');
   },
   keep() {
@@ -220,10 +235,12 @@ export const moveActs = {
   },
   ai() {
     S.chat = [];
+    S.seeing = false;
     go('ai');
     api('GET', '/api/calls')
       .then((o) => {
         S.calls = o.calls;
+        S.sees = o.sees || null;
         if (S.step === 'ai' && !S.chat.length) {
           draw();
         }

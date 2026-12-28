@@ -214,7 +214,7 @@ const pv = (live: boolean) =>
 
 export const viewNote = () =>
   note1 ||
-  `${svg(S.page?.live ? I.eye : I.lock, 17)}${S.page?.live ? (S.page.changed ? 'Visitors do not see these changes yet.' : 'Your page is online.') : 'Private draft. Only you can see it.'}`;
+  `${svg(S.page?.live ? I.eye : I.lock, 17)}${S.page?.live ? (S.page.changed ? 'Visitors do not see these changes yet.' : `Your page is online. <button class="lkw" data-a="publish">Who can see it</button>`) : 'Private draft. Only you can see it.'}`;
 
 const chips = () => {
   const a = all();

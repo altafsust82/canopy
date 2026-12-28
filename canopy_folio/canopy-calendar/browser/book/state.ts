@@ -15,6 +15,7 @@ export type Kind = {
   repeat: boolean;
   asks: Question[];
   extras: Extra[];
+  months?: number[];
   staff: { id: string; name: string }[];
 };
 export type Info = {
@@ -108,6 +109,8 @@ export const S = {
   months: new Map<string, Month>(),
   was: null as Ticket | null,
   form: {} as Record<string, string>,
+  /** The link an assistant prepared, sent along so the owner can see it. */
+  made: '',
   answers: {} as Record<string, string | boolean>,
   agree: false,
   staff: '',

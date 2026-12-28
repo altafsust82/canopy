@@ -7,6 +7,7 @@ import { poster } from '../share/poster.ts';
 import { publish } from '../publish.ts';
 import { save } from '../api.ts';
 import { say } from '../say.ts';
+import { PART } from '../../page/blocks.ts';
 
 export const shareActs = {
   async copy() {
@@ -40,7 +41,7 @@ export const shareActs = {
   async saveqr() {
     try {
       const b = await new Promise<Blob>((r) => poster(S.qs, true).toBlob((x) => r(x!), 'image/png'));
-      const n = S.page!.slug + '-qr.png';
+      const n = S.page!.slug + (S.qp ? '-' + PART[S.qp] : '') + '-qr.png';
       const f = new File([b], n, { type: 'image/png' });
       if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) {
         await navigator.share({ files: [f], title: S.name });

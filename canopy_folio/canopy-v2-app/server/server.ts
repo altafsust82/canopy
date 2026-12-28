@@ -3,7 +3,7 @@ import http from 'node:http';
 import { daily } from './backup.ts';
 import { HOME, LOCAL, base, env, host, log, phone, port, secure, store } from './settings.ts';
 import { No, here, json, near, seen } from './web.ts';
-import { oidc, s } from './kept.ts';
+import { oidc, posts, s } from './kept.ts';
 import { route } from './route.ts';
 
 const server = http.createServer((q, r) => {
@@ -35,7 +35,32 @@ if (env.CANOPY_URL && !secure && !LOCAL.test(HOME.host)) {
   process.exit(1);
 }
 
-daily(s.db, store, log);
+daily(s.db, store, log, env.CANOPY_COPIES || '');
+
+/* proof that Canopy was up: one mark a minute. /status shows it. */
+const beat = () => {
+  try {
+    s.run(
+      'INSERT INTO beats VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1',
+      new Date().toISOString().slice(0, 10),
+    );
+  } catch (e) {
+    log('no mark this minute:', (e as Error).message);
+  }
+};
+beat();
+setInterval(beat, 6e4).unref();
+
+/* once an hour: files nobody sent, old channels and old "trust this browser" marks go */
+setInterval(() => {
+  try {
+    s.run('DELETE FROM attach WHERE message IS NULL AND at<?', Date.now() - 36e5);
+    s.run('DELETE FROM trusted WHERE expires<?', Date.now());
+    posts.sweep();
+  } catch (e) {
+    log('cleaning up failed:', (e as Error).message);
+  }
+}, 36e5).unref();
 
 server.maxConnections = 2000;
 

@@ -3,8 +3,13 @@ import type { BlockKind } from '../../types.ts';
 import type { Message, Stage } from '../types.ts';
 import { openPart, upload1 } from '../acts/extra.ts';
 import { again, failed, keep1, openMessage } from '../acts/inbox.ts';
+import { askMove, askNeed, askOpen, askType } from '../asks.ts';
+import { READY } from '../../forms.ts';
+import { byeOf, dayWords, risky } from '../../rules.ts';
+import type { Crowd } from '../types.ts';
+import type { Bye } from '../../types.ts';
 import { acts } from '../acts/index.ts';
-import { api, save } from '../api.ts';
+import { api, save, took } from '../api.ts';
 import { patch } from '../../page/patch.ts';
 import { $, app, el } from '../dom.ts';
 import { draw } from '../draw.ts';
@@ -24,7 +29,7 @@ const pair = (v: string): [string, string] => [v.slice(0, v.indexOf(':')), v.sli
 /** Where a check or a next step leads. */
 const lead = (to: string) => {
   const [a, b] = to.includes(':') ? pair(to) : [to, ''];
-  if (a === 'cal' || a === 'code') return acts()[a]();
+  if (a === 'cal' || a === 'code' || a === 'inbox' || a === 'notes') return acts()[a]();
   S.mode = S.box = '';
   S.blk = '';
   S.part = a === 'link' ? 'social' : a === 'part' ? 'extra' : a;
@@ -41,7 +46,7 @@ const lead = (to: string) => {
 
 app.addEventListener('click', (e) => {
   const b = el(e).closest<HTMLElement>(
-    '[data-xk],[data-xr],[data-qs],[data-sr],[data-fx],[data-nn],[data-mo],[data-fl],[data-bd],[data-rd],[data-sg],[data-lt]',
+    '[data-xk],[data-xr],[data-qs],[data-sr],[data-fx],[data-nn],[data-mo],[data-fl],[data-bd],[data-rd],[data-sg],[data-lt],[data-rf],[data-aqo],[data-aqm],[data-wp],[data-cw],[data-tell],[data-qp],[data-tag],[data-hold],[data-askr]',
   );
   if (!b) return;
   const d = b.dataset;
@@ -58,6 +63,46 @@ app.addEventListener('click', (e) => {
   } else if (d.qs) {
     S.form!.v.t = d.qs;
     redo('[data-fm=d]');
+  } else if (d.rf !== undefined) {
+    const r = READY.find((x) => x.k === d.rf);
+    Object.assign(
+      S.form!.v,
+      r
+        ? { k: r.k, t: r.t, i: r.i || '', q: r.q, b: r.files ? '1' : '' }
+        : { q: 's! What do you need?', t: '' },
+    );
+    redo('[data-fm=t]');
+    $('.ctl')!.scrollTop = 0;
+  } else if (d.aqo) {
+    redo(askOpen(S.form!, d.aqo));
+  } else if (d.aqm) {
+    askMove(S.form!, d.aqm);
+    redo(`[data-aqm="${d.aqm}"]`);
+  } else if (d.wp) {
+    S.form!.v.w = S.work[+d.wp];
+    $('#fx1')!.textContent = '';
+    redo(`[data-wp="${d.wp}"]`);
+  } else if (d.qp) {
+    S.qp = d.qp as BlockKind;
+    go('code');
+  } else if (d.tell) {
+    /* the link itself opens their mail or messages */
+    const x = S.crowd!.joins.find((y) => y.id === d.tell)!;
+    api('POST', '/api/joins', { told: x.id })
+      .then((o) => {
+        took(o);
+        x.told = Date.now();
+        draw();
+      })
+      .catch(failed);
+  } else if (d.cw) {
+    crowdDo(...pair(d.cw));
+  } else if (d.tag !== undefined) {
+    tagDo(d.tag);
+  } else if (d.hold) {
+    hold(msg(d.hold)!, b as HTMLButtonElement);
+  } else if (d.askr) {
+    askReview(msg(d.askr)!);
   } else if (d.sr) {
     S.form!.v.r = S.form!.v.r === d.sr ? '' : d.sr;
     redo(`[data-sr="${d.sr}"]`);
@@ -147,6 +192,99 @@ app.addEventListener('click', (e) => {
   }
 });
 
+/** Shows, hides, answers or deletes something others wrote. */
+const crowdDo = (what: string, id: string): void => {
+  const c = S.crowd!;
+  if (/drop$/.test(what) && !confirm('Delete this? It cannot be brought back.')) return;
+  const k: keyof Crowd = what[0] === 'n' ? 'notes' : what[0] === 'r' ? 'reviews' : 'joins';
+  const on = /show$/.test(what);
+  const answer = what === 'nans' ? $(`[data-na="${id}"]`)!.value : undefined;
+  const o =
+    k === 'joins'
+      ? { drop: id }
+      : /drop$/.test(what)
+        ? { id, drop: true }
+        : what === 'nans'
+          ? { id, answer }
+          : { id, show: on };
+  api('POST', '/api/' + k, o)
+    .then((x) => {
+      took(x);
+      const l = c[k] as { id: string; shown?: number; answer?: string }[];
+      if (/drop$/.test(what)) (c as Record<keyof Crowd, unknown[]>)[k] = l.filter((y) => y.id !== id);
+      else {
+        const y = l.find((z) => z.id === id)!;
+        if (answer !== undefined) y.answer = answer.trim();
+        else y.shown = on ? 1 : 0;
+      }
+      draw();
+      say(
+        /drop$/.test(what)
+          ? 'Deleted'
+          : answer !== undefined
+            ? 'Answer saved'
+            : on
+              ? 'It shows on your page now'
+              : 'Taken off your page',
+      );
+    })
+    .catch(failed);
+};
+/** "x:wedding" takes a tag away, "f:wedding" shows only those messages. */
+const tagDo = (v: string): void => {
+  const [how, t] = pair(v);
+  if (how === 'f') {
+    S.mt1 = S.mt1 === t ? '' : t;
+    return again(`[data-tag="${CSS.escape(v)}"]`);
+  }
+  tags(msg(S.mo)!, (l) => l.filter((x) => x !== t));
+};
+const tags = (m: Message, f: (l: string[]) => string[]): void => {
+  const l = f(m.tags.split('\n').filter(Boolean));
+  api('POST', '/api/messages/tags', { id: m.id, tags: l })
+    .then(() => {
+      m.tags = l.join('\n');
+      again('#tgn');
+    })
+    .catch(failed);
+};
+/** Keeps a day free in the calendar while they talk. */
+const hold = (m: Message, b: HTMLButtonElement): void => {
+  const [y = 0, mo = 0, d = 0] = m.day.split('-').map(Number);
+  b.disabled = true;
+  /* a calendar is made quietly the first time. Online booking stays off. */
+  api('POST', '/api/cal/begin', { tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+    .then(() =>
+      api('POST', '/api/cal/block', {
+        start: +new Date(y, mo - 1, d),
+        end: +new Date(y, mo - 1, d + 1),
+        note: 'Held for ' + m.name,
+      }),
+    )
+    .then(() => {
+      m.busy = true;
+      m.held = true;
+      again();
+      say(dayWords(m.day) + ' is held');
+    })
+    .catch((x) => {
+      b.disabled = false;
+      failed(x);
+    });
+};
+/** Writes the words with a link that only this customer can use. The owner sends it. */
+const askReview = (m: Message): void => {
+  api('POST', '/api/reviews/ask', { id: m.id })
+    .then(({ link }) => {
+      const first = m.name.trim().split(/\s+/)[0];
+      m.txt = `Hi ${first}, thank you for choosing me. Would you write a few words about it? It takes a minute: ${link}`;
+      m.asked ||= 1;
+      again(`[data-nt="${CSS.escape(m.id)}"]`);
+      say('Ready to send. Change the words if you like');
+    })
+    .catch(failed);
+};
+
 const wait = new Map<string, ReturnType<typeof setTimeout>>();
 const note = (t: HTMLInputElement) => {
   const m = msg(t.dataset.no);
@@ -169,6 +307,17 @@ app.addEventListener('input', (e) => {
       q.focus();
       q.setSelectionRange(q.value.length, q.value.length);
     }
+  } else if (t.dataset.aq) {
+    /* a list to choose from sends this too, and is handled when it changes */
+    if (t.tagName !== 'SELECT') askType(S.form!, t.dataset.aq, t.value);
+    $('#fx1')!.textContent = '';
+  } else if (t.dataset.by) {
+    const k = t.dataset.by as keyof Bye;
+    S.bye = { ...S.bye, [k]: t.value };
+    if (!t.value) delete S.bye[k];
+    const bad = S.bye.u?.trim() && risky(S.bye.u);
+    $('#byx')!.textContent = k === 'u' && bad ? bad : '';
+    if (!bad || byeOf(S.bye).u) save();
   } else if (t.id === 'rn') {
     S.rn = t.value;
     $('#rnx')!.textContent = '';
@@ -185,6 +334,11 @@ app.addEventListener('change', (e) => {
   const d = t.dataset;
   if (d.no) {
     note(t);
+  } else if (d.aqn) {
+    askNeed(S.form!, +d.aqn, t.checked);
+  } else if (d.aq && t.tagName === 'SELECT') {
+    askType(S.form!, d.aq, t.value);
+    redo(`[data-aq="${d.aq}"]`);
   } else if (d.fmb) {
     S.form!.v[d.fmb] = t.checked ? '1' : '';
   } else if (d.fmw) {
@@ -242,5 +396,16 @@ app.addEventListener('drop', (e) => {
     .catch(failed);
 });
 app.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && el(e).id === 'tgn') {
+    e.preventDefault();
+    const t = el(e).value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (t) tags(msg(S.mo)!, (l) => [...new Set([...l, t])].slice(0, 6));
+    return;
+  }
+  if (e.key === 'Enter' && el(e).dataset?.aq && el(e).tagName === 'INPUT') {
+    e.preventDefault();
+    redo(askOpen(S.form!, el(e).dataset.aq!.split(':')[0]!));
+    return;
+  }
   if (e.key === 'Escape' && S.step === 'inbox' && S.mo) openMessage('');
 });

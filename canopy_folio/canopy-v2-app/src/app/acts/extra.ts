@@ -1,6 +1,6 @@
 /* What buttons do: the parts somebody adds to their page. */
 import { readPrices } from '../../lists.ts';
-import { amount } from '../../rules.ts';
+import { amount, moneyOf } from '../../rules.ts';
 import type { Bit, BlockKind } from '../../types.ts';
 import { api, save } from '../api.ts';
 import { $, type Trouble } from '../dom.ts';
@@ -34,7 +34,7 @@ const priced = (p: string): string =>
   );
 
 /** Keeps the row that is open, or says what is missing. */
-export const saveRow = (k: BlockKind): void => {
+export const saveRow = async (k: BlockKind): Promise<void> => {
   const F = S.form!;
   const v: Bit = {};
   for (const [f, , , , how] of EXTRA[k].f) {
@@ -43,15 +43,39 @@ export const saveRow = (k: BlockKind): void => {
       .map((l) => l.replace(/\s+/g, ' ').trim())
       .join('\n')
       .trim();
-    if (x) v[f] = how === 1 ? x : x.replace(/\n/g, ' ');
+    if (x) v[f] = how === 1 || how === 'asks' ? x : x.replace(/\n/g, ' ');
   }
+  /* in code, the spaces at the start of a line mean something */
+  if (k === 'note' && v.c) v.d = (F.v.d || '').replace(/^\n+|\s+$/g, '');
+  if (k === 'form' && F.v.k) v.k = F.v.k;
+  if (k === 'tip' && v.a) v.m = moneyOf(S.page?.draft.cc || S.cc);
   if (k === 'file' && F.v.n) v.n = F.v.n;
+  if (k === 'file' && F.v.w) v.w = F.v.w;
   if (['price', 'pack'].includes(k) && v.p) v.p = priced(v.p);
   const no = lacking(k, v);
   if (no) {
     $('#fx1')!.textContent = no[1];
     $(`[data-fm=${no[0]}],[data-fmw=${no[0]}]`)?.focus();
     return;
+  }
+  /* looks at the channel once, so nobody publishes an empty part */
+  if (k === 'feed' && S.user) {
+    const e = $('#eb') as unknown as HTMLButtonElement;
+    e.disabled = true;
+    e.textContent = 'Looking for your posts…';
+    try {
+      const o = await api('POST', '/api/feed', { u: v.u });
+      if (S.form !== F) return;
+      v.u = o.u as string;
+      S.posts[v.u] = o.posts;
+      if (!o.posts.length) throw Error('That list is empty now. Post something first, then add it here.');
+    } catch (x) {
+      if (S.form === F) $('#fx1')!.textContent = (x as Trouble).message;
+      return;
+    } finally {
+      e.disabled = false;
+      eb();
+    }
   }
   let b = blockOf(k);
   if (!b) S.extra.push((b = { k, l: [] }));
@@ -68,6 +92,25 @@ export const dropRow = (k: BlockKind, i: number) => {
   if (!b?.l.length) S.extra = S.extra.filter((x) => x.k !== k);
 };
 
+/** The shape of a sound in 48 bars, so the page can draw it without loading the sound. */
+const wave = async (f: File): Promise<string> => {
+  try {
+    const c = new OfflineAudioContext(1, 1, 8000);
+    const d = (await c.decodeAudioData(await f.arrayBuffer())).getChannelData(0);
+    const n = 48;
+    const step = Math.max(1, Math.floor(d.length / n));
+    const l = Array.from({ length: n }, (_, i) => {
+      let s = 0;
+      const hop = Math.max(1, Math.floor(step / 400));
+      for (let j = i * step; j < (i + 1) * step && j < d.length; j += hop) s += d[j]! * d[j]!;
+      return Math.sqrt(s / (step / hop));
+    });
+    const top = Math.max(...l);
+    return top ? l.map((x) => Math.round((x / top) * 35).toString(36)).join('') : '';
+  } catch {
+    return '';
+  }
+};
 /** A PDF or a sound. The server looks at what it really is. */
 export const upload1 = async (f?: File) => {
   if (!f) return;
@@ -89,8 +132,12 @@ export const upload1 = async (f?: File) => {
   b.textContent = 'Saving the file…';
   x!.textContent = '';
   try {
-    const o = await api('POST', '/api/file', new Blob([f], { type }));
+    const [o, w] = await Promise.all([
+      api('POST', '/api/file', new Blob([f], { type })),
+      type === 'application/pdf' ? '' : wave(f),
+    ]);
     if (S.form !== F || !F) return;
+    F.v.w = w;
     F.v.f = o.file;
     F.v.n = String(o.size);
     F.v.t ||= f.name

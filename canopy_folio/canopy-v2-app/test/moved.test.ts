@@ -21,7 +21,8 @@ test('only pages of Buffer count as pages of Buffer', () => {
 test('a free year is given once for each old page and each account', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canopy-'));
   const s = open(dir);
-  for (const u of ['a', 'b']) s.run('INSERT INTO users VALUES(?,?,NULL,1)', u, u + '@x.example');
+  for (const u of ['a', 'b'])
+    s.run('INSERT INTO users(id,email,pass,created) VALUES(?,?,NULL,1)', u, u + '@x.example');
   for (const [r, c] of ['one', 'two'].entries()) s.run('INSERT INTO perks VALUES(?,?,NULL,1)', 'page' + r, c);
   const take = (u: string, c: string) =>
     s.run('UPDATE OR IGNORE perks SET user=? WHERE code=? AND user IS NULL', u, c);

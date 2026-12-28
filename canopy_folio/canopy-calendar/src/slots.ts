@@ -9,7 +9,7 @@ const MIN = 6e4,
 export const step = (m: number): number => (m >= 30 ? 30 : m >= 15 ? 15 : 10);
 
 /** The parts of a visit that decide when it fits. */
-export type Fit = { mins: number } & Partial<Pick<Visit, 'id' | 'seats' | 'gap'>>;
+export type Fit = { mins: number } & Partial<Pick<Visit, 'id' | 'seats' | 'gap' | 'months'>>;
 type Limits = Pick<Rules, 'tz' | 'hours' | 'off' | 'notice' | 'ahead' | 'gap'> &
   Partial<Pick<Rules, 'special' | 'dayMax' | 'weekMax' | 'every'>>;
 export type Look = {
@@ -80,6 +80,7 @@ export const slots = ({
     date < end && date <= last && i < 400;
     i++, date = addDays(date, 1)
   ) {
+    if (type.months?.length && !type.months.includes(+date.slice(5, 7))) continue;
     if (rules.off.some((o) => date >= o.from && date <= o.to)) continue;
     const full =
       (!!dayMax && (byDay.get(date) || 0) >= dayMax) ||

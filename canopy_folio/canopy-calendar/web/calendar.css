@@ -4109,3 +4109,7 @@ button.cd-old {
     opacity: 0;
   }
 }
+.cd-mon {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+}

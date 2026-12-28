@@ -74,6 +74,7 @@ export const sessions = (s: Store, secure: boolean) => {
       const t = id(32);
       s.run('DELETE FROM sessions WHERE expires<?', Date.now());
       s.run('INSERT INTO sessions VALUES(?,?,?)', sha(t), user, Date.now() + DAYS * 864e5);
+      s.run('UPDATE users SET seen=? WHERE id=?', Date.now(), user);
       return cookie(t, DAYS * 86400);
     },
     who(q: IncomingMessage) {
@@ -118,6 +119,14 @@ export const limiter = () => {
         m.set(k, (v = { n: 0, end: t + ms }));
       }
       return ++v.n > max;
+    },
+    /** How many tries are left, and in how many seconds it starts again. */
+    left(k: string, max: number) {
+      const v = m.get(k);
+      return {
+        left: Math.max(0, max - (v?.n || 0)),
+        reset: Math.max(1, Math.ceil(((v?.end || 0) - Date.now()) / 1000)),
+      };
     },
     clear: (k: string) => m.delete(k),
   };

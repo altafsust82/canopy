@@ -1,5 +1,5 @@
 /* Screen: messages. A list with piles, one message with everything about it, and a board. */
-import { mailOk } from '../../rules.ts';
+import { dayWords, mailOk } from '../../rules.ts';
 import type { Message, Stage, Step } from '../types.ts';
 import { esc, ini, norm } from '../dom.ts';
 import { money, waNo } from '../forms/fields.ts';
@@ -81,6 +81,7 @@ const tag = (m: Message): string => {
   return word ? `<em class="hx ${m.heat}">${mark}${word}</em>` : '';
 };
 
+const tagsOf = (m: Message): string[] => m.tags.split('\n').filter(Boolean);
 /** The messages in the pile that is open, or everything that matches what is searched. */
 const chosen = (): Message[] => {
   const q = norm(S.mq);
@@ -88,9 +89,11 @@ const chosen = (): Message[] => {
     ? S.msgs!.filter((m) =>
         q
           .split(' ')
-          .every((w) => norm([m.name, m.reply, m.body, m.about, m.via, m.note].join(' ')).includes(w)),
+          .every((w) =>
+            norm([m.name, m.reply, m.body, m.about, m.via, m.note, m.tags, m.camp].join(' ')).includes(w),
+          ),
       )
-    : S.msgs!.filter((m) => pile(m) === S.mf);
+    : S.msgs!.filter((m) => pile(m) === S.mf && (!S.mt1 || tagsOf(m).includes(S.mt1)));
   return S.hot && (q || S.mf === 'ask')
     ? [...l].sort((a, b) => (RANK[a.heat!] ?? 3) - (RANK[b.heat!] ?? 3) || b.at - a.at)
     : l;
@@ -136,6 +139,30 @@ const LATER: [string, number][] = [
   ['Next week', 7],
   ['In a month', 30],
 ];
+/** What they wrote, or what they answered in a request form, with the day they ask for and their files. */
+const asked = (m: Message): string => {
+  const cal = S.page?.cal;
+  const past = m.day && m.day < new Date().toISOString().slice(0, 10);
+  const body = m.answers.length
+    ? `<dl class="ansd">${m.answers.map(([q, a]) => `<div><dt>${esc(q)}</dt><dd>${esc(a)}</dd></div>`).join('')}</dl>`
+    : `<p class="bb">${esc(m.body)}</p>`;
+  return `${m.warn ? `<p class="wrn">${svg('M12 8v5M12 16.500h.01M12 3.500l9 16.500H3z', 21, 2)}<span><b>Careful with this one</b>It has words that try to tell an AI assistant what to do. Do not paste it into one.</span></p>` : ''}${body}${
+    m.files?.length
+      ? `<div class="flt">${m.files.map((f, i) => (f.kind === 'pdf' ? `<a href="/a/${f.id}" target="_blank" rel="noopener" class="pdf">${svg('M7 3.500h7l4 4v13H7zM14 3.500v4h4M9.500 12h5M9.500 15.500h5', 26, 1.8)}<span>PDF, ${(f.size / 1e6).toFixed(1)} MB</span></a>` : `<a href="/a/${f.id}" target="_blank" rel="noopener"><img src="/a/${f.id}" alt="Picture ${i + 1} from ${esc(m.name)}" loading="lazy"></a>`)).join('')}</div>`
+      : ''
+  }<p class="ok2">${since(m.at)}. ${m.okay.includes('news') ? 'They want an answer, and also your news and offers.' : 'They agreed to an answer about this.'}</p>${
+    m.day && cal && !past
+      ? `<div class="dyc${m.busy ? ' bz' : ''}">${svg(I.cal, 25, 1.9)}<span><b>${esc(dayWords(m.day))}</b><small>${m.held ? 'Held for them in your calendar' : m.busy ? 'You already have something on this day' : 'Nothing in your calendar yet'}</small></span>${m.busy ? '' : `<button data-hold="${m.id}">Hold it</button>`}</div>`
+      : ''
+  }<div class="tgs" role="group" aria-label="Tags">${tagsOf(m)
+    .map(
+      (t) =>
+        `<button data-tag="x:${esc(t)}" aria-label="Remove tag ${esc(t)}">${esc(t)}${svg(I.x, 15, 2.6)}</button>`,
+    )
+    .join(
+      '',
+    )}${tagsOf(m).length < 6 ? '<input id="tgn" maxlength="24" placeholder="Add a tag" aria-label="Add a tag, then press Enter" enterkeyhint="done">' : ''}</div>`;
+};
 /** One message, with everything somebody may want to do about it. */
 const detail = (m: Message): string => {
   const id = esc(m.id);
@@ -147,8 +174,15 @@ const detail = (m: Message): string => {
   const send = (
     mail ? [['mail', 'Send by email']] : [['sms', 'Text'], ...(wa ? [['wa', 'WhatsApp']] : [])]
   ).concat([['copy', 'Copy']]);
-  const info = [m.about && 'About ' + m.about, m.via && 'came from ' + m.via].filter(Boolean).join(', ');
-  return `<article class="md" data-key="${id}" aria-labelledby="mdh"><header>${face(m)}<div><h2 id="mdh" tabindex="-1">${esc(m.name)}</h2><small>${esc(info || since(m.at))}</small></div><button class="ico" data-del="${id}" aria-label="Delete message from ${esc(m.name)}">${svg(I.bin, 21, 1.9)}</button><button class="ico cls" data-a="back" aria-label="Close this message">${svg(I.x, 22, 2.1)}</button></header><p class="bb">${esc(m.body)}<small>${since(m.at)}</small></p>${
+  const info = [
+    m.about && (m.form ? m.about : 'About ' + m.about),
+    m.via && 'came from ' + m.via,
+    m.camp && 'through ' + m.camp,
+    m.bot && 'written with ' + m.bot,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return `<article class="md" data-key="${id}" aria-labelledby="mdh"><header>${face(m)}<div><h2 id="mdh" tabindex="-1">${esc(m.name)}</h2><small>${esc(info || since(m.at))}</small></div><button class="ico" data-del="${id}" aria-label="Delete message from ${esc(m.name)}">${svg(I.bin, 21, 1.9)}</button><button class="ico cls" data-a="back" aria-label="Close this message">${svg(I.x, 22, 2.1)}</button></header>${asked(m)}${
     m.heat ? `<p class="why2">${tag(m)}${esc((m.why || []).join('. '))}</p>` : ''
   }<h3>${again ? 'No answer yet? Send a friendly reminder' : m.sent ? 'Write again' : 'Your answer'}</h3>${readyBox(m)}<textarea class="ans" data-nt="${id}" rows="4" maxlength="1500" aria-label="Your answer to ${esc(m.name)}" placeholder="Hi ${esc(m.name.trim().split(/\s+/)[0])}, …">${esc(m.txt ?? (again ? nudge(m) : ''))}</textarea><p class="err" id="ntx" role="alert"></p><div class="snd">${send
     .map(([k, n], j) => `<button class="rb${j ? ' w' : ''}" data-nd="${k}:${id}">${n}</button>`)
@@ -168,9 +202,25 @@ const detail = (m: Message): string => {
       : m.later > Date.now()
         ? `<p class="ltr">${svg(CLOCK, 19, 2)}<span>Comes back ${esc(when(m.later))}</span><button data-lt="0:${id}">Bring it back</button></p>`
         : `<h3>Not now? Bring it back</h3><div class="chips lts1">${LATER.map(([n, d]) => `<button data-lt="${d}:${id}"><span>${n}</span></button>`).join('')}</div>`
-  }<button class="btn w fnb" data-ok1="${id}">${m.done ? 'Open it again' : 'Finish'}</button></article>`;
+  }${(m.done || g === 'won') && S.page?.live && m.asked !== 2 ? `<button class="btn w fnb rvb" data-askr="${id}">${svg(I.star, 20, 1.9)}${m.asked ? 'Ask for the review again' : 'Ask for a review'}</button>` : ''}<button class="btn w fnb" data-ok1="${id}">${m.done ? 'Open it again' : 'Finish'}</button></article>`;
 };
 
+/** The tags in use, to show only those messages. */
+const tagRow = (): string => {
+  const n = new Map<string, number>();
+  for (const m of S.msgs!) if (pile(m) === S.mf) for (const t of tagsOf(m)) n.set(t, (n.get(t) || 0) + 1);
+  if (S.mt1 && !n.has(S.mt1)) n.set(S.mt1, 0);
+  return n.size > 1 || S.mt1
+    ? `<div class="tgr" role="group" aria-label="Tags">${[...n]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(
+          ([t, c]) =>
+            `<button data-tag="f:${esc(t)}" aria-pressed="${S.mt1 === t}">${esc(t)}<b>${c || ''}</b></button>`,
+        )
+        .join('')}</div>`
+    : '';
+};
 const board = (): string =>
   `<div class="brd">${STAGES.map(([k, n]) => {
     const l = S.msgs!.filter((m) => stage(m) === k && (k === 'won' || !m.done));
@@ -209,7 +259,7 @@ export const inboxViews = {
     return `${head}<main class="pub ibx full${open ? ' open' : ''}${S.mb ? ' board' : ''}"><section class="ml"><div class="hd1"><h1 tabindex="-1">Messages</h1>${how}</div><label class="srch">${svg(FIND, 21, 2)}<input id="mq" type="search" maxlength="60" autocomplete="off" placeholder="Search" aria-label="Search your messages" value="${esc(S.mq)}"></label>${
       S.mb
         ? board()
-        : `<div class="pls1" role="group" aria-label="Which messages">${PILES.map(([k, t]) => `<button data-fl="${k}" aria-pressed="${S.mf === k && !S.mq.trim()}">${t}<b>${n(k) || ''}</b></button>`).join('')}</div>${heat && S.mf === 'ask' ? `<button class="best" data-hot="${S.hot ? 0 : 1}" aria-pressed="${S.hot}">${svg(S.hot ? I.ok : 'M8 5v14M4.500 15.500L8 19l3.500-3.500M14 7h6M14 12h4M14 17h2', 18, 2.2)}Best chances first</button>` : ''}<div id="mls">${rows()}</div>`
+        : `<div class="pls1" role="group" aria-label="Which messages">${PILES.map(([k, t]) => `<button data-fl="${k}" aria-pressed="${S.mf === k && !S.mq.trim()}">${t}<b>${n(k) || ''}</b></button>`).join('')}</div>${tagRow()}${heat && S.mf === 'ask' ? `<button class="best" data-hot="${S.hot ? 0 : 1}" aria-pressed="${S.hot}">${svg(S.hot ? I.ok : 'M8 5v14M4.500 15.500L8 19l3.500-3.500M14 7h6M14 12h4M14 17h2', 18, 2.2)}Best chances first</button>` : ''}<div id="mls">${rows()}</div>`
     }</section>${open ? detail(open) : `<div class="md nul" aria-hidden="true">${svg(I.chat, 40, 1.4)}<p>Choose a message</p></div>`}</main>`;
   },
 } satisfies Partial<Record<Step, () => string>>;

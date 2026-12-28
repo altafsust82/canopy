@@ -1,5 +1,6 @@
 /* Answers, headers, public files and limits: everything about talking to a browser. */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import type { IncomingMessage as Req, OutgoingHttpHeaders as Heads, ServerResponse as Res } from 'node:http';
 import os from 'node:os';
@@ -59,11 +60,11 @@ export const FRAMED = {
   ),
 };
 
-/* a page with a video may show the three players we know, or a video file. Nothing loads before somebody taps it. */
+/* a page with a video or a place may show the players and the map we know, or a video file. Nothing loads before somebody taps it. */
 export const FILM = {
   'content-security-policy':
     String(HEAD['content-security-policy']).replace("media-src 'self'", "media-src 'self' https:") +
-    '; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com',
+    '; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://www.google.com',
 };
 
 export const TYPE = {
@@ -130,6 +131,18 @@ export const send = (
 
 export const json = (q: Req, r: Res, code: number, o: unknown, h?: Heads) =>
   send(q, r, code, TYPE['.json'], JSON.stringify(o), { 'cache-control': 'no-store', ...h });
+
+/** Text that many programs read again and again: whoever has it already gets a short "nothing new". */
+export const fresh = (q: Req, r: Res, type: string, text: string, h: Heads = {}): void => {
+  const etag = '"' + createHash('sha256').update(text).digest('base64url').slice(0, 22) + '"';
+  const keep = { etag, 'cache-control': 'public, max-age=60', ...h };
+  if (q.headers['if-none-match'] === etag) {
+    r.writeHead(304, { ...HEAD, ...keep });
+    r.end();
+  } else {
+    send(q, r, 200, type, text, keep);
+  }
+};
 
 export const go = (r: Res, to: string, h: Heads = {}): void => {
   r.writeHead(303, { ...HEAD, location: to, 'cache-control': 'no-store', ...h });
@@ -304,13 +317,13 @@ export const code = (u: string) => {
 };
 
 /* plain pages made here: the directory and "not found" */
-export const plain = (q: Req, r: Res, code: number, title: string, inner: string) =>
+export const plain = (q: Req, r: Res, code: number, title: string, inner: string, more = '') =>
   send(
     q,
     r,
     code,
     TYPE['.html'],
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${E(title)}</title>${code === 200 ? '' : '<meta name="robots" content="noindex">'}<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/public.css"></head><body class="v-plain"><header><a href="/">Canopy</a></header><main>${inner}</main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${E(title)}</title>${code === 200 ? '' : '<meta name="robots" content="noindex">'}${more}<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/public.css"></head><body class="v-plain"><header><a href="/">Canopy</a></header><main>${inner}</main></body></html>`,
   );
 
 export const lost = (q: Req, r: Res, code = 404) =>

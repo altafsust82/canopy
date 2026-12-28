@@ -4,9 +4,11 @@ import { hue } from '../../page/index.ts';
 import { $ } from '../dom.ts';
 import { PET } from '../icons.ts';
 import { S } from '../state.ts';
+import { PART } from '../../page/blocks.ts';
+import { EXTRA } from '../extra.ts';
 
 /* pictures drawn here: the QR poster, and the card people see when a link is shared */
-export const tone = () => hue(S.job);
+export const tone = () => hue(S.job, S.tone);
 
 export const QS: [string, () => [string, string, string]][] = [
   [
@@ -80,32 +82,11 @@ export const fit = (x: Paper, t: string, w: number, max: number, min: number, wt
   return t;
 };
 
-export const poster = (k: number, full: boolean) => {
-  const W = 1080;
-  const H = 1440;
-  const c = document.createElement('canvas');
-  const white = k === 3;
-  c.width = W;
-  c.height = full ? H : 1080;
-  const x = c.getContext('2d')!;
-  const oy = full ? 150 : 0;
-  const [a, b, d] = QS[k]![1]();
-  if (full) {
-    if (white) {
-      x.fillStyle = '#fff';
-      x.fillRect(0, 0, W, H);
-    } else {
-      wash(x, W, H, a, b, d);
-    }
-  }
-  x.fillStyle = '#fff';
-  box(x, 90, oy, 900, 1080, 100);
-  const M = CanopyQR(S.page!.url);
+/** A code with the petals in the middle, in a square. */
+export const grid = (x: Paper, url: string, X: number, Y: number, Q: number, end: string) => {
+  const M = CanopyQR(url);
   const n = M!.length;
-  const Q = 690;
   const u = Q / n;
-  const X = (W - Q) / 2;
-  const Y = oy + 92;
   let m = Math.round(n * 0.25);
   if (m % 2 === 0) {
     m--;
@@ -123,7 +104,7 @@ export const poster = (k: number, full: boolean) => {
     !(r >= lo && r < hi && q >= lo && q < hi);
   const g = x.createLinearGradient(X, Y, X + Q, Y + Q);
   g.addColorStop(0, '#180b12');
-  g.addColorStop(1, k === 0 ? a : '#7a0e3c');
+  g.addColorStop(1, end);
   x.fillStyle = g;
   for (let r = 0; r < n; r++) {
     for (let q = 0; q < n; q++) {
@@ -159,8 +140,41 @@ export const poster = (k: number, full: boolean) => {
   }
   {
     const z = (m * u * 0.86) / 382;
-    flower(x, W / 2, Y + Q / 2 + 134 * z, z, ['#ff5c8a', '#ffb26b', '#b3124f']);
+    flower(x, X + Q / 2, Y + Q / 2 + 134 * z, z, ['#ff5c8a', '#ffb26b', '#b3124f']);
   }
+};
+
+/** `to`: another address with other small words, for an event. */
+export const poster = (k: number, full: boolean, to?: { url: string; small: string }) => {
+  const W = 1080;
+  const H = 1440;
+  const c = document.createElement('canvas');
+  const white = k === 3;
+  c.width = W;
+  c.height = full ? H : 1080;
+  const x = c.getContext('2d')!;
+  const oy = full ? 150 : 0;
+  const [a, b, d] = QS[k]![1]();
+  if (full) {
+    if (white) {
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, W, H);
+    } else {
+      wash(x, W, H, a, b, d);
+    }
+  }
+  x.fillStyle = '#fff';
+  box(x, 90, oy, 900, 1080, 100);
+  const Q = 690;
+  const Y = oy + 92;
+  grid(
+    x,
+    to?.url || S.page!.url + (S.qp ? '#' + PART[S.qp] : ''),
+    (W - Q) / 2,
+    Y,
+    Q,
+    k === 0 ? a : '#7a0e3c',
+  );
   x.textAlign = 'center';
   x.fillStyle = '#180b12';
   const N = fit(x, S.page!.draft.name || S.name, 780, 86, 40);
@@ -168,12 +182,12 @@ export const poster = (k: number, full: boolean) => {
   x.fillStyle = '#5d4f57';
   x.font = '500 44px HostG,sans-serif';
   x.letterSpacing = '-1px';
-  x.fillText(fit(x, '@' + S.page!.slug, 780, 44, 28, 500), W / 2, Y + Q + 216);
+  x.fillText(fit(x, to?.small || '@' + S.page!.slug, 780, 44, 28, 500), W / 2, Y + Q + 216);
   if (full) {
     x.fillStyle = white ? '#5d4f57' : '#fff';
     x.font = '500 34px HostG,sans-serif';
     x.letterSpacing = '-.5px';
-    x.fillText('Scan to see my page', W / 2, 1340);
+    x.fillText(S.qp ? 'Scan for ' + EXTRA[S.qp].name.toLowerCase() : 'Scan to see my page', W / 2, 1340);
   }
   return c;
 };

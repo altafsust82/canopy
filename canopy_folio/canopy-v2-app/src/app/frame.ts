@@ -1,5 +1,5 @@
 /* Showing that page inside the app, at the right size. */
-import { IDS, draw as drawPage } from '../page/index.ts';
+import { IDS, draw as drawPage, hue } from '../page/index.ts';
 import { job } from '../page/library.ts';
 import { patch } from '../page/patch.ts';
 import * as Rules from '../rules.ts';
@@ -10,6 +10,7 @@ import { about1, kind, looks, nth, page, phoneOk } from './page.ts';
 import { face } from './forms/photo.ts';
 import { linked } from './nets.ts';
 import { newer } from './tools.ts';
+import { hueName, ownColours } from './colours.ts';
 import { rank } from './search.ts';
 import { say } from './say.ts';
 import { see, ticks, words } from './sheet.ts';
@@ -324,10 +325,17 @@ const FN: Record<string, string> = { '': 'Simple', serif: 'Classic', poster: 'Bo
 const no4 = (t: string) =>
   `<p class="hint cen">This design brings its own ${t}. The looks at the start of the list can change it.</p>`;
 
+/** Colours from their own pictures, from a logo, or any other. */
+const mine = () => {
+  void ownColours();
+  const l = [...new Set([...(S.tone.startsWith('#') ? [S.tone] : []), ...(S.pals || [])])];
+  return `${l.map((c) => `<button data-tn="${c}" aria-pressed="${S.tone === c}" aria-label="${hueName(c)}, from your pictures"><i style="background:${hue('', c).c};--g:${hue('', c).g1}" class="own"></i><span>${hueName(c)}</span></button>`).join('')}<label class="tnl"><input type="file" accept="image/*" data-lg aria-label="Colours from your logo"><i>${svg(I.img, 19, 2)}</i><span>Logo</span></label><label class="tnl"><input type="color" data-anyc value="${S.tone.startsWith('#') ? S.tone : '#b3124f'}" aria-label="Any colour"><i class="wh"></i><span>Any</span></label>`;
+};
+
 export const tones = () =>
   !newer()
     ? no4('colours')
-    : `<div class="tns" role="group" aria-label="Colour"><button data-tn="" aria-pressed="${!S.tone}" aria-label="Colour that suits the job"><i class="any"></i><span>Suits you</span></button>${Rules.TONES.map((k) => `<button data-tn="${k}" aria-pressed="${S.tone === k}"><i class="t-${k}"></i><span>${TN[k]}</span></button>`).join('')}</div>`;
+    : `<div class="tns" role="group" aria-label="Colour"><button data-tn="" aria-pressed="${!S.tone}" aria-label="Colour that suits the job"><i class="any"></i><span>Suits you</span></button>${Rules.TONES.map((k) => `<button data-tn="${k}" aria-pressed="${S.tone === k}"><i class="t-${k}"></i><span>${TN[k]}</span></button>`).join('')}${mine()}</div><p class="note tnn">Words stay easy to read in every colour.</p>`;
 
 export const letters = () =>
   !newer()

@@ -1,5 +1,5 @@
 /* What goes into drawing a page, and what the styles hand to each other. */
-import type { Block, Detail, Moment, OwnLink, Project } from '../types.ts';
+import type { Block, Detail, Moment, Note, OwnLink, Post, Project, Said } from '../types.ts';
 import type { Kind } from './library.ts';
 
 /** Everything about the owner that a page may show. All of it is optional: a page is finished with only a name. */
@@ -38,6 +38,11 @@ export type Me = {
   edge?: string;
   room?: string;
   extra?: Block[];
+  /** Newest posts for each address in the "latest" part. */
+  posts?: Record<string, Post[]>;
+  /** Guest book notes the owner let in, and reviews by real customers. */
+  notes?: Note[];
+  said?: Said[];
   /** Booking: where, whether it is the main button, for which services, and the next free time. */
   book?: string;
   bookMain?: boolean;

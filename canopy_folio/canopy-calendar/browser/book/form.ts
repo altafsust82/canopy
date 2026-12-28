@@ -136,7 +136,7 @@ export const drawForm = (): void => {
     what =
       [t.name, ...picked().map((x) => x.name)].join(', ') +
       (S.n > 1 ? `, ${word('{n} people', { n: S.n })}` : '');
-  root.innerHTML = `<h1 tabindex="-1">${moving() ? word('Move it here?') : S.info!.ask ? word('Ask for this time') : word('Almost done')}</h1>
+  root.innerHTML = `<h1 tabindex="-1">${moving() ? word('Move it here?') : S.info!.ask ? word('Ask for this time') : word('Almost done')}</h1>${S.made ? `<p class="cc-note">${word('An assistant prepared this. Check it first: nothing is booked yet.')}</p>` : ''}
   <div class="cc-pick"><button data-a="when">${word('Change')}</button><p>${icon.date}<b>${f({ weekday: 'short', day: 'numeric', month: 'long' }).format(S.time)}</b></p><p>${icon.clock}<span>${word('{a} to {b}', { a: clock(S.time), b: clock(S.time + mins() * 6e4) })}</span></p>${what ? `<p>${icon.ok}<span>${E(what)}</span></p>` : ''}${who ? `<p>${icon.person}<span>${E(who)}</span></p>` : ''}</div>
   ${
     moving()

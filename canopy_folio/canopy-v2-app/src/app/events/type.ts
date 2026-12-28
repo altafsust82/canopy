@@ -4,12 +4,15 @@ import { CC } from '../../rules.ts';
 import { $, $$, app, el, norm, type Trouble } from '../dom.ts';
 import { S } from '../state.ts';
 import { acts } from '../acts/index.ts';
-import { api, keep, save, took } from '../api.ts';
+import { api, save, took } from '../api.ts';
+import { assist } from '../acts/assist.ts';
 import { close, pick, take } from '../flow.ts';
-import { draw } from '../draw.ts';
 import { eb, endForm, redo } from '../sheet.ts';
 import { fetch1, archive, cards, cv } from '../bring.ts';
+import { draw } from '../draw.ts';
 import { fill, opts, stageOf, wide } from '../frame.ts';
+import { logo } from '../colours.ts';
+import { retool } from '../tools.ts';
 import { head, read } from '../nets.ts';
 import { hlink, idea } from '../address.ts';
 import { marks, photo, works } from '../forms/photo.ts';
@@ -20,6 +23,12 @@ import { say } from '../say.ts';
 import { shift } from '../order.ts';
 import { soc } from '../icons.ts';
 import { pinHint } from '../extra.ts';
+
+const tint = (c: string) => {
+  S.tone = c;
+  retool();
+  fill();
+};
 
 /* bringing a page over: the list only shows what was really found */
 addEventListener('paste', (e) => {
@@ -187,7 +196,9 @@ app.addEventListener('change', (e) => {
   if (c) {
     S[c as 'msg'] = el(e).checked;
     save();
-    if (c !== 'list') {
+    if (c === 'adult') {
+      draw();
+    } else if (c !== 'list') {
       fill();
     }
     if (c === 'mark' && S.mark && S.user) {
@@ -207,6 +218,14 @@ app.addEventListener('change', (e) => {
   }
   if ('f6' in el(e).dataset) {
     works([...el(e).files!]);
+  }
+  if ('lg' in el(e).dataset) {
+    void logo(el(e).files![0]).then((c) => {
+      if (c) tint(c);
+    });
+  }
+  if ('anyc' in el(e).dataset) {
+    tint(el(e).value);
   }
   if ('f8' in el(e).dataset) {
     const l = [...el(e).files!];
@@ -252,24 +271,21 @@ app.addEventListener('change', (e) => {
   }
   const as = el(e).dataset.as;
   if (as) {
-    api('POST', '/api/assist', { [as]: el(e).checked })
-      .then((o) => {
-        took(o);
-        S.ai = o.page.draft.ai !== false;
-        S.shy = !!o.page.draft.shy;
-        keep(false);
-        if (as === 'ai') {
-          draw();
-        }
-        say('Saved');
-      })
-      .catch((x: Trouble) => {
-        el(e).checked = !el(e).checked;
-        say(x.message);
-      });
+    assist({ [as]: el(e).checked }, () => (el(e).checked = !el(e).checked));
+  }
+  if (el(e).dataset.mu1) {
+    const off = [...document.querySelectorAll<HTMLInputElement>('[data-mu1]')].filter((x) => !x.checked);
+    assist({ mute: off.map((x) => x.dataset.mu1!) }, () => (el(e).checked = !el(e).checked));
   }
 });
 
+app.addEventListener(
+  'toggle',
+  (e) => {
+    if (el(e).classList.contains('see')) S.seeing = (e.target as HTMLDetailsElement).open;
+  },
+  true,
+);
 app.addEventListener('focusin', (e) => {
   if (['sb', 'tel', 'mt', 'mu', 'ae', 'ap'].includes(el(e).id) && $('.sheet')) {
     wide(true);
