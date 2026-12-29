@@ -23,13 +23,20 @@ const DRAW: Record<LastId, (c: Page, h: Helpers) => string> = {
 
   'small-site': (c, h) => {
     const { pic, portrait, left, list } = parts(c, h);
-    const sticker = !!pic && alone(h.acts);
+    /* a round button breaks no word: a long one is set smaller, a very long one gets the wide button */
+    const word = Math.max(
+      ...h.acts
+        .replace(/<[^>]*>/g, ' ')
+        .split(/\s+/)
+        .map((w) => w.length),
+    );
+    const sticker = !!pic && alone(h.acts) && word < 14;
     const short = c.me.line && c.me.line.length < 64 ? c.ln : '';
     const initial = c.E(([...c.n.trim()][0] || '').toLocaleUpperCase());
     const tag = c.real ? 'h2' : 'h3';
     return (
       `<div class="cv1${pic ? portrait : ' no'}">${pic ? h.img(pic, 'cvp') : `<b class="cvi" aria-hidden="true">${initial}</b>`}` +
-      `<div class="cvt">${poster(c, 284, portrait ? 62 : 118)}${c.jb}</div><div class="cvb"><div>${short}${c.un}${c.pl}</div>${sticker ? h.acts : ''}</div></div>` +
+      `<div class="cvt">${poster(c, 284, portrait ? 62 : 118)}${c.jb}</div><div class="cvb"><div>${short}${c.un}${c.pl}</div>${sticker ? (word > 9 ? `<div class="lw">${h.acts}</div>` : h.acts) : ''}</div></div>` +
       (short ? '' : c.ln) +
       (sticker ? '' : h.acts) +
       h.bd +

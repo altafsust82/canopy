@@ -63,7 +63,7 @@ export const directoryPage = (g: URLSearchParams): string => {
   const list = r.got
     .map(({ row, live, low, times, said, p }) => {
       const facts = [
-        low ? `From ${E(low)}` : '',
+        low ? (/^from\b/i.test(low) ? E(low) : `From ${E(low)}`) : '',
         times ? 'Free that day' : p.book ? 'Books online' : '',
         said ? `${said} checked ${said === 1 ? 'review' : 'reviews'}` : '',
         p.json.website_verified ? 'Website checked' : '',

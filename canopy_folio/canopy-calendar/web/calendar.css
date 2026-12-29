@@ -725,7 +725,7 @@
     min-height: 118px;
   }
   .cc-times {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
     gap: 8px;
   }
   .cc-grid {
@@ -985,7 +985,7 @@
 .cd-k {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   gap: 10px;
   padding: 14px;
 }
@@ -1227,7 +1227,7 @@
     width: 36px;
   }
   .cd-k {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0,1fr);
   }
   .cd-hero {
     padding: 20px 18px;
@@ -1968,7 +1968,7 @@ button.cd-old {
 .cd-lf li {
   counter-increment: n;
   display: grid;
-  grid-template-columns: 30px 1fr;
+  grid-template-columns: 30px minmax(0,1fr);
   gap: 12px;
   align-items: start;
 }
@@ -2259,7 +2259,7 @@ button.cd-old {
 }
 .cc-t2 > .cc-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   gap: 10px;
 }
 .cc-t2 .cc-pair .cc-btn {
@@ -2481,7 +2481,7 @@ button.cd-old {
 /* the two things an owner adds by hand */
 .cd-do {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   gap: 9px;
   margin-top: 14px;
 }
@@ -2865,7 +2865,7 @@ button.cd-old {
 }
 @media (min-width: 700px) {
   .cd-3 {
-    grid-template-columns: 1.4fr 1fr 1fr;
+    grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);
   }
   .cd-3 > label:first-child {
     grid-column: auto;
@@ -2875,7 +2875,7 @@ button.cd-old {
   .cc-again,
   .cd-do {
     flex-direction: column;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0,1fr);
   }
 }
 /* ---- small corrections after looking at every screen ---- */
@@ -3284,7 +3284,7 @@ button.cd-old {
     margin: 8px auto 0;
   }
   .cd-charts {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   }
   .cd-tiles {
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -3362,7 +3362,7 @@ button.cd-old {
 }
 @media (min-width: 840px) {
   .cc-types:has(> :nth-child(4):last-child) {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   }
 }
 @container desk (min-width: 760px) {
@@ -3660,7 +3660,7 @@ button.cd-old {
   height: 15px;
 }
 .cd-offer {
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);
   margin-top: 0;
 }
 .cd-offer > label:first-child {
@@ -3935,7 +3935,7 @@ button.cd-old {
 }
 .cc-gifted .cc-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   gap: 10px;
 }
 .cc-paybox {
@@ -4163,7 +4163,7 @@ button.cd-old {
 }
 .cc-let dl div {
   display: grid;
-  grid-template-columns: 78px 1fr;
+  grid-template-columns: 78px minmax(0,1fr);
   gap: 12px;
   padding: 9px 0;
   border-top: 1px solid #180b1214;

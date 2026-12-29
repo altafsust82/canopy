@@ -1,4 +1,5 @@
 /* Builds a published page with the same code the app uses for its previews. */
+import fs from 'node:fs';
 import { back, DARK, draw, E, hue, needsFonts } from '../src/page/index.ts';
 import { job, jobs, network, profiles } from '../src/page/library.ts';
 import { amount, amounts, asks, crowd, mailOk, risky, stars, STATS, tipTo, videoOf } from '../src/rules.ts';
@@ -7,6 +8,23 @@ import * as Reads from '../src/reads.ts';
 import type { Me } from '../src/page/types.ts';
 import type { Bit, Block, BlockKind, Note, Post, Said, Status } from '../src/types.ts';
 import { offered, safe, type Public } from './clean.ts';
+
+const FACES = [
+  ...fs
+    .readFileSync(new URL('../build/fonts.css', import.meta.url), 'utf8')
+    .matchAll(/font-family:"?([^";]+)"?;src:url\(\.\.([^)]+)\)/g),
+];
+/**
+ * The lettering of the text and of the name, fetched together with the page. Without this the name is
+ * first drawn in a wider stand-in and can break inside a word until the right letters arrive.
+ */
+const letters = (html: string): string => {
+  const name = [...html.matchAll(/\.nm\b[^{}]*\{[^}]*?font-family:["']?([^"',;}]+)/g)].at(-1)?.[1];
+  const face = FACES.find((f) => f[1] === name)?.[2];
+  return ['/fonts/host-grotesk.woff2', face]
+    .map((u) => (u ? `<link rel="preload" href="${u}" as="font" type="font/woff2" crossorigin>` : ''))
+    .join('');
+};
 
 /** What the server knows about a page besides what its owner wrote. */
 export type About = {
@@ -214,7 +232,7 @@ export const html = (l: Public, o: About): string => {
   const shot = part?.card || o.card;
   const data = (o: object) =>
     `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${E(words)} (@${o.un}), ${E(at(l))}</title><meta name="description" content="${E(more)}"><link rel="canonical" href="${E(room && !o.table ? `${o.url}/${PART[room.k]}` : o.url)}">${l.list && !l.adult && !o.table ? '' : '<meta name="robots" content="noindex">'}${l.adult ? '<meta name="rating" content="adult">' : ''}${auto ? `<meta name="theme-color" content="${bk[0]}" media="(prefers-color-scheme:light)"><meta name="theme-color" content="${bk[1]}" media="(prefers-color-scheme:dark)">` : `<meta name="theme-color" content="${l.look === 'photo' ? tone.c : bk[dark ? 1 : 0]}">`}<meta property="og:type" content="profile"><meta property="og:title" content="${E(words)}"><meta property="og:description" content="${E(more)}"><meta property="og:url" content="${E(link)}"><meta property="og:site_name" content="Canopy"><meta property="profile:username" content="${o.un}">${l.adult ? '' : shot ? `<meta property="og:image" content="${E(o.base + shot)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : l.photo ? `<meta property="og:image" content="${E(o.base + l.photo)}">` : ''}${l.ai === false ? '' : `<link rel="alternate" type="application/json" href="${E(o.url)}.json"><link rel="alternate" type="text/markdown" title="For assistants" href="${E(o.url)}/llms.txt">`}${l.shy ? '<meta name="robots" content="noai, noimageai"><meta name="tdm-reservation" content="1">' : ''}<link rel="icon" href="/${o.un}/icon.svg" type="image/svg+xml">${needsFonts(l) ? '<link rel="stylesheet" href="/build/fonts.css">' : ''}<link rel="stylesheet" href="/public.css">${data(ld)}${faq ? data(faq) : ''}${dates.length ? data(dates) : ''}</head><body class="v-photo${l.look === 'photo' ? '' : ' v-' + l.look}${room ? ' room1' : ''}${auto ? ' au' : dark ? ' dk' : ''}${!dark && l.look !== 'photo' && l.look !== 'cinema' ? ' lt' : ''}" style="${auto ? `--pl:${bk[0]};--pd:${bk[1]}` : `--pg:${bk[dark ? 1 : 0]}`};--g1:${tone.g1};--g2:${tone.g2}"${part ? ` data-part="${E(part.t)}"${part.id ? ` data-part-id="${part.id}"` : ''}` : ''}${o.table ? ` data-table="${E(o.table)}"` : ''}${l.fx ? ` data-fx="${E(l.fx)}"` : ''}>${menu}${air}<main class="pubp">${body}</main>${l.msg ? form(l, o) : ''}${open(l, 'file').some((x) => x.b) ? gate(l, o) : ''}${l.extra?.some((b) => ['form', 'wall', 'count', 'pack', 'gig', 'calc'].includes(b.k)) || l.bye ? tell(l) : ''}<dialog id="report" aria-labelledby="rh"><form novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="rh" tabindex="-1">What is wrong with this page?</h2>${[
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${E(words)} (@${o.un}), ${E(at(l))}</title><meta name="description" content="${E(more)}"><link rel="canonical" href="${E(room && !o.table ? `${o.url}/${PART[room.k]}` : o.url)}">${l.list && !l.adult && !o.table ? '' : '<meta name="robots" content="noindex">'}${l.adult ? '<meta name="rating" content="adult">' : ''}${auto ? `<meta name="theme-color" content="${bk[0]}" media="(prefers-color-scheme:light)"><meta name="theme-color" content="${bk[1]}" media="(prefers-color-scheme:dark)">` : `<meta name="theme-color" content="${l.look === 'photo' ? tone.c : bk[dark ? 1 : 0]}">`}<meta property="og:type" content="profile"><meta property="og:title" content="${E(words)}"><meta property="og:description" content="${E(more)}"><meta property="og:url" content="${E(link)}"><meta property="og:site_name" content="Canopy"><meta property="profile:username" content="${o.un}">${l.adult ? '' : shot ? `<meta property="og:image" content="${E(o.base + shot)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : l.photo ? `<meta property="og:image" content="${E(o.base + l.photo)}">` : ''}${l.ai === false ? '' : `<link rel="alternate" type="application/json" href="${E(o.url)}.json"><link rel="alternate" type="text/markdown" title="For assistants" href="${E(o.url)}/llms.txt">`}${l.shy ? '<meta name="robots" content="noai, noimageai"><meta name="tdm-reservation" content="1">' : ''}<link rel="icon" href="/${o.un}/icon.svg" type="image/svg+xml">${letters(body)}${needsFonts(l) ? '<link rel="stylesheet" href="/build/fonts.css">' : ''}<link rel="stylesheet" href="/public.css">${data(ld)}${faq ? data(faq) : ''}${dates.length ? data(dates) : ''}</head><body class="v-photo${l.look === 'photo' ? '' : ' v-' + l.look}${room ? ' room1' : ''}${auto ? ' au' : dark ? ' dk' : ''}${!dark && l.look !== 'photo' && l.look !== 'cinema' ? ' lt' : ''}" style="${auto ? `--pl:${bk[0]};--pd:${bk[1]}` : `--pg:${bk[dark ? 1 : 0]}`};--g1:${tone.g1};--g2:${tone.g2}"${part ? ` data-part="${E(part.t)}"${part.id ? ` data-part-id="${part.id}"` : ''}` : ''}${o.table ? ` data-table="${E(o.table)}"` : ''}${l.fx ? ` data-fx="${E(l.fx)}"` : ''}>${menu}${air}<main class="pubp">${body}</main>${l.msg ? form(l, o) : ''}${open(l, 'file').some((x) => x.b) ? gate(l, o) : ''}${l.extra?.some((b) => ['form', 'wall', 'count', 'pack', 'gig', 'calc'].includes(b.k)) || l.bye ? tell(l) : ''}<dialog id="report" aria-labelledby="rh"><form novalidate><button type="button" class="mx" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2 id="rh" tabindex="-1">What is wrong with this page?</h2>${[
     ['fake', 'It pretends to be someone else'],
     ['harm', 'It is harmful or against the law'],
     ['scam', 'It tries to trick people'],
