@@ -14,6 +14,7 @@ export const assist = async (what: object, undo?: () => void): Promise<void> => 
     S.shy = !!d.shy;
     S.less = !!d.less;
     S.hint = d.hint || '';
+    S.terms = { ...d.terms };
     S.mute = d.mute || [];
     keep(false);
     say('Saved');
@@ -24,10 +25,11 @@ export const assist = async (what: object, undo?: () => void): Promise<void> => 
   } catch (err) {
     const e = err as Trouble;
     undo?.();
-    const at = e.at === 'hint' && $('#hx');
+    const [box, field] = e.at === 'off' ? ['#tmx', '#tm-off'] : ['#hx', '#ht'];
+    const at = (e.at === 'hint' || e.at === 'off') && $(box);
     if (at) {
       at.textContent = e.message;
-      $('#ht')?.focus();
+      $(field)?.focus();
     } else {
       say(e.message);
     }

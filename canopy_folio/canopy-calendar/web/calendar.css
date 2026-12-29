@@ -4234,3 +4234,292 @@ button.cd-old {
 .cc-tick:has(+ .cc-then) {
   filter: none;
 }
+
+/* ---------- a time that is kept, paying what you want, tables, payments and proposals ---------- */
+.cc-pick .cc-held {
+  min-height: 24px;
+  font-size: 16px;
+  color: #5d4f57;
+}
+.cc-held svg {
+  opacity: 0;
+}
+.cc-held span:empty::before {
+  content: '\00a0';
+}
+.cc-held.on {
+  color: #1a6a3e;
+  font-weight: 500;
+}
+.cc-held.on svg {
+  color: #1c7a46;
+  opacity: 1;
+}
+#cc-f .cc-payn small {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  color: #5d4f57;
+}
+#cc-f .cc-payn input {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+#cc-f .cc-nudge {
+  background: none;
+  box-shadow: none;
+  padding: 2px 6px;
+  min-height: 44px;
+}
+#cc-f .cc-nudge[hidden] {
+  display: none;
+}
+#cc-f .cc-nudge span {
+  font-size: 16px;
+  font-weight: 400;
+  color: #3d2f37;
+}
+.cc-rest {
+  margin-top: 6px !important;
+  font-size: 16px;
+  color: #5d4f57;
+}
+.cc-rest b {
+  font-weight: 500;
+}
+.cc-page .cc-rcpt {
+  margin-top: 16px;
+}
+.cc-then .cc-btn {
+  margin-top: 14px;
+}
+.cd-table {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cd-tplan {
+  --key: 104px;
+  position: relative;
+  margin-top: 12px;
+  padding: 12px 14px 14px;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #180b120d,
+    0 18px 34px -24px #7a0e3c80;
+  display: grid;
+  gap: 8px;
+}
+.cd-tkey {
+  display: flex;
+  justify-content: space-between;
+  padding-left: calc(var(--key) + 10px);
+  color: #5d4f57;
+  font-size: 14px;
+}
+.cd-trow {
+  display: grid;
+  grid-template-columns: var(--key) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.cd-trow > span {
+  min-width: 0;
+  line-height: 1.2;
+}
+.cd-trow > span b,
+.cd-trow > span small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cd-trow > span b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.cd-trow > span small {
+  font-size: 14px;
+  color: #5d4f57;
+}
+.cd-tday {
+  position: relative;
+  height: calc(var(--n) * 46px);
+  border-radius: 12px;
+  background: repeating-linear-gradient(#f7eef0 0 44px, #fff 44px 46px);
+}
+.cd .cd-tday button {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 9px;
+  border-radius: 10px;
+  background: var(--cc-deep);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+.cd-tday button span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cd-tplan > u {
+  position: absolute;
+  top: 34px;
+  bottom: 12px;
+  left: calc(14px + var(--key) + 10px + (100% - 28px - var(--key) - 10px) * var(--x));
+  width: 2px;
+  background: var(--cc-g1);
+  pointer-events: none;
+}
+.cd-pt {
+  margin-top: 14px;
+}
+.cd-pay {
+  display: flex;
+  background: #fff;
+}
+.cd-pay > :first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 6px 12px 18px !important;
+}
+.cd-pay em {
+  color: #180b12;
+  font-variant-numeric: tabular-nums;
+}
+.cd-pay > a {
+  flex: none;
+  width: 56px;
+  display: grid;
+  place-items: center;
+  color: #5d4f57;
+}
+.cd-pay > a svg {
+  width: 24px;
+  height: 24px;
+}
+.cd-deal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  margin-top: 12px;
+  padding: 16px 18px 14px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #180b120d,
+    0 18px 34px -24px #7a0e3c80;
+}
+.cd-deal b {
+  display: block;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.cd-deal small {
+  display: block;
+  font-size: 15px;
+  color: #5d4f57;
+  overflow-wrap: anywhere;
+}
+.cd .cd-deal mark {
+  margin-left: 0;
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 11px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #f3e8ea;
+  color: #3d2f37;
+}
+.cd-deal mark.yes {
+  background: #e0f3e7;
+  color: #12532f;
+}
+.cd-deal mark.ask {
+  background: #fff0da;
+  color: #7a4300;
+}
+.cd-deal q {
+  display: block;
+  margin-top: 8px;
+  color: #3d2f37;
+  overflow-wrap: anywhere;
+}
+.cd-deal em {
+  font-style: normal;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cd-deal .cd-ac {
+  grid-column: 1/-1;
+}
+.cd-dls,
+.cd-dl {
+  display: grid;
+  gap: 10px;
+}
+.cd-dl {
+  grid-template-columns: minmax(0, 1fr) 118px;
+}
+
+/* a question first */
+.cc-ways button {
+  min-height: 72px;
+  align-content: center;
+}
+/* proposals: how long they hold, and the rest in parts */
+.cd-parts {
+  grid-column: 1/-1;
+  display: grid;
+  margin-top: 10px;
+  border-top: 1px solid #180b1214;
+}
+.cd-parts a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid #180b1214;
+}
+.cd-parts span {
+  flex: 1;
+  min-width: 0;
+}
+.cd-parts svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #9d0f45;
+}
+.cd-split {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #180b1214;
+}
+.cd-split .cd-err {
+  grid-column: 1/-1;
+}
+.cd-split .cd-err:empty {
+  display: none;
+}
+.cd-x3 > :nth-child(3):last-child {
+  grid-column: 1 / -1;
+}

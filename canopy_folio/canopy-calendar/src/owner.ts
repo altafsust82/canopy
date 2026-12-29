@@ -1,9 +1,11 @@
 // What the owner can do at their desk: bookings, clients, settings, the team, passes, links and other calendars.
 import { address, read } from './away.ts';
+import { personOf } from './db.ts';
 import { DAY, id, sha, soonish, type Core } from './core.ts';
 import { crewOf, crewOwner } from './crew.ts';
 import { forgetGiver, giftOwner, giftsOf, newCode } from './gifts.ts';
 import { Oops } from './get.ts';
+import { moneyOwner } from './money.ts';
 import { numbers } from './numbers.ts';
 import { sheet } from './sheet.ts';
 import { pollOwner, pollsOf } from './polls.ts';
@@ -89,7 +91,7 @@ export const ownerSide = (C: Core) => {
       gifts: giftsOf(C, c),
       reach: C.reach.shown(c.id),
       sample: C.reach.sample(c),
-      pay: ((p) => (p ? { must: !!p.must, ok: p.ok, err: p.err } : null))(C.pay.row(c.id)),
+      pay: ((p) => (p ? { must: !!p.must, part: p.part, ok: p.ok, err: p.err } : null))(C.pay.row(c.id)),
       polls: pollsOf(C, c),
       crew: crewOf(C, c),
       hooks: all('SELECT id,url,secret,ok,err FROM cal_hook WHERE cal=? ORDER BY at', c.id),
@@ -115,6 +117,7 @@ export const ownerSide = (C: Core) => {
     ...pollOwner(C, desk),
     ...crewOwner(C, desk),
     ...giftOwner(C, desk),
+    ...moneyOwner(C, desk),
     'GET desk': ({ owner }) => desk(owner),
     'POST begin'({ owner, body, name }) {
       if (!mine(owner))
@@ -221,11 +224,11 @@ export const ownerSide = (C: Core) => {
       let key = '';
       safe(() => {
         const series = times > 1 ? id() : '',
-          able = C.team(r, type);
+          able = type.table ? [] : C.team(r, type);
         for (let i = 0; i < times; i++) {
           const a = C.weeksOn(r, start, i * weeks),
             b = a + mins * 6e4,
-            want = inTeam(r, body.staff),
+            want = type.table ? '' : inTeam(r, body.staff),
             staff = want ? [want] : able.length ? able.map((p) => p.id) : [''],
             fits = staff.find((s) => !C.clash(c, a, b, s, { type, n }));
           if (fits === undefined)
@@ -236,12 +239,14 @@ export const ownerSide = (C: Core) => {
                 : 'There is already something at that time.',
               'start',
             );
+          const tab = type.table ? C.tableFor(c, r, type, n, a, b, { want: text(body.tab, 12) }) : null;
+          if (type.table && !tab) throw new No(409, 'No table for that many is free at that time.', 'start');
           const gone = C.lacks(c, r, type, a, b, fits);
           if (gone) throw new No(409, `${gone}: all in use at that time.`, 'start');
           const made = C.write(c, {
             ...{ start: a, end: b, type: type.id, kind: type.name, place: type.place, name, status: 'ok' },
             ...{ reply: text(body.reply, 120), addr: text(body.addr, 160), note: text(body.note, 500) },
-            ...{ staff: fits, n, price: type.price * n, series, seen: 1 },
+            ...{ staff: fits, tab: tab?.id || '', n, price: type.price * n, series, seen: 1 },
           });
           key ||= made.key;
         }
@@ -266,11 +271,20 @@ export const ownerSide = (C: Core) => {
           throw new No(409, 'There is already something at that time.', 'start');
         const gone = C.lacks(c, r, type, start, end, staff, b.id);
         if (gone) throw new No(409, `${gone}: all in use at that time.`, 'start');
+        /* the table they chose, or the one it was at, or another that fits */
+        const asked = text(body.tab, 12),
+          tab = type?.table
+            ? asked && asked !== b.tab
+              ? C.tableFor(c, r, type, b.n, start, end, { not: b.id, want: asked })
+              : C.tableFor(c, r, type, b.n, start, end, { not: b.id, want: b.tab || '-' }) ||
+                C.tableFor(c, r, type, b.n, start, end, { not: b.id })
+            : null;
+        if (type?.table && !tab) throw new No(409, 'No table for that many is free at that time.', 'start');
         run(
-          'UPDATE cal_bookings SET start=?,end=?,staff=?,told=0,hinted=0,nudged=0 WHERE id=?',
-          ...[start, end, staff, b.id],
+          'UPDATE cal_bookings SET start=?,end=?,staff=?,tab=?,told=0,hinted=0,nudged=0 WHERE id=?',
+          ...[start, end, staff, tab?.id || '', b.id],
         );
-        C.moved(b.id, false);
+        if (start !== b.start || staff !== b.staff) C.moved(b.id, false);
       });
       C.near.delete(c.id);
       return desk(owner);
@@ -347,6 +361,8 @@ export const ownerSide = (C: Core) => {
     },
     'GET person'({ owner, query }) {
       const c = must(owner);
+      /* one booking, also one from long ago */
+      if (query.id) return { bookings: [C.forDesk(rules(c))(own(c, query.id))] };
       return {
         bookings: all<Booking>(
           "SELECT * FROM cal_bookings WHERE cal=? AND person=? AND kind<>'' ORDER BY start DESC LIMIT 100",
@@ -385,6 +401,16 @@ export const ownerSide = (C: Core) => {
           );
           run('DELETE FROM cal_people WHERE cal=? AND person=?', c.id, p);
           run('DELETE FROM cal_wait WHERE cal=? AND person=?', c.id, p);
+          run('DELETE FROM cal_half WHERE cal=? AND person=?', c.id, p);
+          for (const d of all<{ id: string; reply: string }>(
+            "SELECT id,reply FROM cal_deal WHERE cal=? AND reply<>''",
+            c.id,
+          ))
+            if (personOf(d.reply) === p) run("UPDATE cal_deal SET name='Removed',reply='' WHERE id=?", d.id);
+          run(
+            "UPDATE cal_refund SET name='Removed' WHERE cal=? AND ref IN(SELECT id FROM cal_bookings WHERE cal=? AND name='Removed')",
+            ...[c.id, c.id],
+          );
           run("UPDATE cal_bookings SET link='' WHERE cal=? AND name='Removed'", c.id);
           forgetGiver(C, c.id, p);
         });
@@ -504,7 +530,8 @@ export const ownerSide = (C: Core) => {
     async 'POST card'({ owner, body }) {
       const c = must(owner);
       slow('l' + owner, 60, 60);
-      await C.pay.connect(c.id, text(body.key, 100), body.must === true);
+      const part = [100, 50, 30, 25, 20, 10].includes(Number(body.part)) ? Number(body.part) : 100;
+      await C.pay.connect(c.id, text(body.key, 100), body.must === true, part);
       return desk(owner);
     },
     'POST uncard'({ owner }) {

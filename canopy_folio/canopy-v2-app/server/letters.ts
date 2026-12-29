@@ -7,6 +7,7 @@ import type { Letter } from './calendar.ts';
 import { id } from './auth.ts';
 import type { Kept, Public } from './clean.ts';
 import { cal, day, s } from './kept.ts';
+import { due as reports, report } from './care.ts';
 import { sign } from './locker.ts';
 import { base, log } from './settings.ts';
 import type { PageRow } from './store.ts';
@@ -41,7 +42,7 @@ export type News = {
   sent: number;
   bad: number;
 };
-type Kind = 'told' | 'hello' | 'sure' | 'week' | 'news';
+type Kind = 'told' | 'hello' | 'sure' | 'week' | 'news' | 'half' | 'month';
 type Mail = { id: number; page: string; kind: Kind; ref: string; reply: string; at: number; tries: number };
 /** What the owner wants to leave by itself. */
 export type Auto = {
@@ -189,11 +190,40 @@ export const weekLetter = (p: PageRow, to: string, now = Date.now()): Letter | n
   };
 };
 
+/** The month that ended, for the client of somebody who looks after this page. */
+const monthLetter = (ref: string, to: string): Letter | null => {
+  const [code = '', month = ''] = ref.split(' ');
+  const r = report(code, month);
+  if (!r) return null;
+  const name = new Date(month + '-15T12:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+  const { now, was } = r;
+  const vs = (a: number, b: number, f = (n: number) => String(n)) => `${f(a)}, the month before ${f(b)}`;
+  return {
+    to,
+    subject: `${r.name} in ${name}: ${many(now.views, 'visit')}, ${many(now.msgs, 'message')}`,
+    title: `${name} for ${r.name}`,
+    words: r.by ? `From ${r.by}, who looks after your page.` : 'How your page did.',
+    rows: [
+      ['Visits', vs(now.views, was.views)],
+      ['Messages', vs(now.msgs, was.msgs)],
+      ['Bookings', vs(now.books, was.books)],
+      ['Calls, WhatsApp and email', vs(now.calls, was.calls)],
+      ...(now.won || was.won
+        ? [['Brought in', vs(now.won, was.won, (n) => cash(n, r.cc))] as [string, string]]
+        : []),
+    ],
+    ...{ link: `${base}/report/${code}?m=${month}`, button: 'See the whole report' },
+    foot: ['Answer this email if you do not want these reports.'],
+  };
+};
+
 const later = (page: string, kind: Kind, ref: string, reply: string, at = Date.now()) =>
   s.run('INSERT INTO mails(page,kind,ref,reply,at,tries) VALUES(?,?,?,?,?,0)', page, kind, ref, reply, at);
 
 /** A new message came in: the owner hears about it, and the visitor gets the first answer. */
 export const wrote = (p: PageRow, message: string, reply: string) => {
+  /* they finished, so there is nothing to remind them of */
+  s.run("DELETE FROM mails WHERE page=? AND kind='half' AND reply=?", p.id, reply.toLowerCase());
   const a = autoOf(p.id);
   const w = (a.hello || a.tell) && waysOf(p.user);
   if (!w) return;
@@ -208,6 +238,25 @@ export const wrote = (p: PageRow, message: string, reply: string) => {
   if (a.hello && can && !again && reply.toLowerCase() !== me?.toLowerCase())
     later(p.id, 'hello', message, reply);
   soon();
+};
+const REST = 7 * 864e5;
+/** Somebody began a message and wants one reminder in case they do not finish. One email after an hour, and then none for a week. */
+export const halfway = (p: PageRow, reply: string, name: string, off: boolean) => {
+  const k = reply.toLowerCase();
+  if (off) {
+    if (s.run("DELETE FROM mails WHERE page=? AND kind='half' AND reply=?", p.id, k).changes)
+      s.run('DELETE FROM halves WHERE page=? AND reply=?', p.id, k);
+    return;
+  }
+  s.run('DELETE FROM halves WHERE at<?', Date.now() - REST);
+  if (
+    !waysOf(p.user)?.mail ||
+    s.get('SELECT 1 FROM halves WHERE page=? AND reply=?', p.id, k) ||
+    s.count('SELECT count(*) n FROM halves WHERE page=?', p.id) >= 300
+  )
+    return;
+  s.run('INSERT INTO halves VALUES(?,?,?)', p.id, k, Date.now());
+  later(p.id, 'half', name, k, Date.now() + 36e5);
 };
 /** Puts somebody on the list. They count only after they said yes in their own mailbox. */
 export const join = (p: PageRow, reply: string, name: string, words: string, via: string) => {
@@ -273,6 +322,19 @@ const made = (p: PageRow, m: Mail): Letter | null => {
       : null;
   }
   if (m.kind === 'week') return weekLetter(p, m.reply);
+  if (m.kind === 'month') return monthLetter(m.ref, m.reply);
+  if (m.kind === 'half') {
+    const l: Public | null = p.live ? JSON.parse(p.live) : null;
+    return l?.msg
+      ? {
+          ...{ to: m.reply, subject: `Your message to ${l.name}`, title: 'Your message is not sent yet' },
+          ...{ hello: `Hi${first(m.ref) ? ' ' + first(m.ref) : ''},`, how: 'answer' },
+          words: `You began a message to ${l.name} and asked for one reminder. On the same device your words are still there.`,
+          ...{ link: `${base}/${p.slug}#message`, button: 'Finish it' },
+          foot: ['This is the only reminder. Nothing more follows.'],
+        }
+      : null;
+  }
   const x = s.get<{ name: string; reply: string; body: string; about: string }>(
     'SELECT name,reply,body,about FROM messages WHERE id=?',
     m.ref,
@@ -379,6 +441,12 @@ const weeks = () => {
 export const fromNow = (p: PageRow) =>
   put(p.id, 'last', weekOf(cal?.zone(p.user) || 'UTC', Date.now()).monday);
 
+/** On the first day of a month, from the mailbox of the page. */
+const months = () => {
+  for (const x of reports((page) => !!waysOf(pageOf(page)?.user || '')?.mail))
+    later(x.page, 'month', `${x.code} ${x.month}`, x.mail);
+};
+
 let going: Promise<void> | null = null;
 let more = false;
 /** Sends what is due. News goes last and slowly, about ten in a minute for one page. */
@@ -394,6 +462,7 @@ export const tick = (): Promise<void> => {
         more = false;
         ask();
         weeks();
+        months();
         const l = s.all<Mail>(
           "SELECT * FROM mails WHERE at<=? AND kind<>'news' ORDER BY id LIMIT 40",
           Date.now(),

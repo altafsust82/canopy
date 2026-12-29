@@ -1,4 +1,5 @@
 /* Short links of somebody's own: canopy/name/word leads anywhere, and the taps are counted. */
+import { PART } from '../src/page/blocks.ts';
 import { risky } from '../src/rules.ts';
 import { mine, s, safe } from './kept.ts';
 import { need, type Call } from './talk.ts';
@@ -6,7 +7,24 @@ import { No, slow } from './web.ts';
 
 const WORD = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,29}$/;
 /** Words that are addresses of Canopy itself. */
-const OURS = new Set(['book', 'mcp', 'llms', 'canopy', 'easy', 'icon', 'meet', 'card', 'json', 'cv']);
+const OURS = new Set([
+  'book',
+  'mcp',
+  'llms',
+  'canopy',
+  'easy',
+  'icon',
+  'meet',
+  'card',
+  'json',
+  'cv',
+  'demo',
+  'table',
+  'map',
+  'print',
+  'tables',
+  ...Object.values(PART),
+]);
 const list = (page: string) => ({
   shorts: s.all(
     "SELECT x.code,x.url,coalesce((SELECT sum(n) FROM hits h WHERE h.page=x.page AND h.kind='short' AND h.label=x.code),0) n FROM shorts x WHERE x.page=? ORDER BY x.at DESC",

@@ -15,17 +15,21 @@ import { draw, show } from '../draw.ts';
 import { eb, openForm, redo, setSh, words } from '../sheet.ts';
 import { fill, front, own1, pic, wide } from '../frame.ts';
 import { paint } from '../share/poster.ts';
-import { pick } from '../flow.ts';
+import { go, pick } from '../flow.ts';
+import { may } from '../pages.ts';
 import { res } from '../forms/social.ts';
 import { retool } from '../tools.ts';
 import { say } from '../say.ts';
 import { sentIt, waNo } from '../forms/fields.ts';
 import { blockOf, isKind } from '../extra.ts';
+import { link } from '../nets.ts';
 import { newRow, openPart } from '../acts/extra.ts';
 import { picOf } from '../forms/pic.ts';
 import { again } from '../acts/inbox.ts';
 import { dropKey } from '../locks.ts';
 import { dropShort } from '../hand.ts';
+import { tieDo } from '../ties.ts';
+import { mindDo } from '../mind.ts';
 
 app.addEventListener('click', (e) => {
   const p = el(e).closest<HTMLElement>('[data-idp]');
@@ -42,6 +46,10 @@ app.addEventListener('click', (e) => {
     }
     return;
   }
+  const ti = el(e).closest<HTMLElement>('[data-ti]');
+  if (ti) return void tieDo(ti.dataset.ti!, ti);
+  const mi = el(e).closest<HTMLButtonElement>('[data-mi]');
+  if (mi) return void mindDo(mi.dataset.mi!, mi);
   const b = el(e).closest<HTMLElement>(
     '[data-bd],[data-t],[data-s],[data-k],[data-j],[data-a],[data-g],[data-l],[data-d],[data-m],[data-x],[data-pk],[data-o],[data-w],[data-pi],[data-pd],[data-tw],[data-pt],[data-un],[data-del],[data-q],[data-tn],[data-fn2],[data-tl],[data-vw],[data-st],[data-star],[data-mx],[data-edit],[data-bu],[data-dy],[data-ask1],[data-may],[data-cp],[data-sh1],[data-ok1],[data-sh],[data-fa],[data-fe2],[data-bs],[data-pw],[data-fe],[data-tb],[data-sn],[data-nd],[data-hot],[data-pkd],[data-shd]',
   );
@@ -109,6 +117,8 @@ app.addEventListener('click', (e) => {
   }
   if (d.vw) {
     const on = d.vw === 'pub';
+    /* somebody who only looks has nothing to go back to but the start */
+    if (!on && !may.edit()) return go('home');
     if (on === S.pub) {
       return;
     }
@@ -163,6 +173,14 @@ app.addEventListener('click', (e) => {
   } else if (d.fe !== undefined) {
     S.feel = d.fe;
     $$('[data-fe]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  } else if (d.air !== undefined) {
+    api('POST', '/api/air', d.air ? { url: link(d.air), hours: 2 } : { off: true })
+      .then((o) => {
+        took(o);
+        draw();
+        say(d.air ? 'Your page says you are live' : 'Stopped');
+      })
+      .catch((x: Trouble) => say(x.message));
   } else if (d.tb !== undefined) {
     api('POST', '/api/assist', { stat: d.tb })
       .then((o) => {
@@ -372,8 +390,9 @@ app.addEventListener('click', (e) => {
       : api('POST', '/api/follower/remove', { name: d.un })
     )
       .then(async () => {
-        took(await api('GET', '/api/me'));
-        S.people = await api('GET', '/api/people');
+        const [me, l] = await Promise.all([api('GET', '/api/me'), api('GET', '/api/people')]);
+        took(me);
+        S.people = l;
         draw();
       })
       .catch((e: Trouble) => say(e.message));

@@ -177,6 +177,59 @@ export const open = (dir: string) => {
     INSERT OR IGNORE INTO subs(id,page,reply,name,state,words,via,at) SELECT id,page,lower(reply),name,'wait','Also tell me about news and offers','a message',at FROM messages WHERE okay LIKE '%news%' AND reply LIKE '%_@_%._%' ORDER BY at;
     PRAGMA user_version=11;COMMIT;`);
   }
+  /* 12: applause, only as numbers and never who; and "I am live now", which ends by itself */
+  if (version() < 12) {
+    db.exec(`BEGIN;
+    CREATE TABLE claps(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,what TEXT NOT NULL,kind TEXT NOT NULL,n INTEGER NOT NULL,PRIMARY KEY(page,what,kind)) WITHOUT ROWID;
+    CREATE TABLE air(page TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,url TEXT NOT NULL,name TEXT NOT NULL,until INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE halves(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,reply TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(page,reply)) WITHOUT ROWID;
+    CREATE TABLE progs(user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL,note TEXT NOT NULL,state TEXT NOT NULL,at INTEGER NOT NULL,until INTEGER NOT NULL,PRIMARY KEY(user,kind)) WITHOUT ROWID;
+    CREATE TABLE refs(code TEXT PRIMARY KEY,user TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE) WITHOUT ROWID;
+    CREATE TABLE brought(user TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL,at INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE earned(id INTEGER PRIMARY KEY,who TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,source TEXT NOT NULL,kind TEXT NOT NULL,cents INTEGER NOT NULL,money TEXT NOT NULL,at INTEGER NOT NULL,out INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE looks(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,json TEXT NOT NULL,cents INTEGER NOT NULL,state TEXT NOT NULL,used INTEGER NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX brought_by ON brought(by);CREATE INDEX earned_who ON earned(who,out);CREATE INDEX looks_user ON looks(user);
+    PRAGMA user_version=12;COMMIT;`);
+  }
+  /* 13: accounts somebody connected. `keys` is locked with canopy.key: a copied data file opens nothing elsewhere.
+     How often somebody asked Claude today, and what assistants answered about a page.
+     Drafts shown to somebody by a secret link, with their notes.
+     Two addresses of one person, and when a message was answered for the first time.
+     Parts kept to use again. Who looks after a page for somebody else, and what they did there. */
+  if (version() < 13) {
+    db.exec(`BEGIN;
+    CREATE TABLE ties(user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,k TEXT NOT NULL,sub TEXT NOT NULL,name TEXT NOT NULL,at TEXT NOT NULL,keys TEXT NOT NULL,data TEXT NOT NULL,show INTEGER NOT NULL,seen INTEGER NOT NULL,tried INTEGER NOT NULL,fails INTEGER NOT NULL,PRIMARY KEY(user,k)) WITHOUT ROWID;
+    CREATE UNIQUE INDEX ties_sub ON ties(k,sub);
+    CREATE TABLE minds(user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,day INTEGER NOT NULL,n INTEGER NOT NULL,PRIMARY KEY(user,day)) WITHOUT ROWID;
+    CREATE TABLE asked(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,at INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(page,at)) WITHOUT ROWID;
+    CREATE TABLE rooms(code TEXT PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,at INTEGER NOT NULL,opened INTEGER NOT NULL,last INTEGER NOT NULL,okay TEXT NOT NULL,okay_at INTEGER NOT NULL,seen INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE pins(id TEXT PRIMARY KEY,room TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,at TEXT NOT NULL,body TEXT NOT NULL,name TEXT NOT NULL,made INTEGER NOT NULL,done INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE INDEX pins_room ON pins(room);
+    CREATE TABLE touched(page TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,at INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE pairs(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,a TEXT NOT NULL,b TEXT NOT NULL,yes INTEGER NOT NULL,PRIMARY KEY(page,a,b)) WITHOUT ROWID;
+    ALTER TABLE messages ADD COLUMN first INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE reviews ADD COLUMN visit TEXT NOT NULL DEFAULT '';
+    CREATE TABLE bits(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,json TEXT NOT NULL,at INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE INDEX bits_user ON bits(user);
+    CREATE TABLE care(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,role TEXT NOT NULL,folder TEXT NOT NULL DEFAULT '',shelf INTEGER NOT NULL DEFAULT 0,at INTEGER NOT NULL,PRIMARY KEY(page,user)) WITHOUT ROWID;
+    CREATE INDEX care_user ON care(user);
+    CREATE TABLE keys(code TEXT PRIMARY KEY,pages TEXT NOT NULL,role TEXT NOT NULL,by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,until INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE cared(page TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,made TEXT NOT NULL DEFAULT '',ask TEXT NOT NULL DEFAULT '',ask_at INTEGER NOT NULL DEFAULT 0,until INTEGER NOT NULL DEFAULT 0,was TEXT NOT NULL DEFAULT '',code TEXT NOT NULL DEFAULT '',mail TEXT NOT NULL DEFAULT '',sent TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
+    CREATE INDEX cared_code ON cared(code) WHERE code<>'';
+    CREATE TABLE trail(id INTEGER PRIMARY KEY,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,who TEXT NOT NULL,what TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX trail_page ON trail(page,at);
+    PRAGMA user_version=13;COMMIT;`);
+  }
+  if (version() < 14) {
+    db.exec(`BEGIN;
+    CREATE TABLE stock(id TEXT PRIMARY KEY,user TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,bytes BLOB NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX stock_user ON stock(user);
+    CREATE TABLE used(page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,month TEXT NOT NULL,what TEXT NOT NULL,n INTEGER NOT NULL,PRIMARY KEY(page,month,what)) WITHOUT ROWID;
+    CREATE TABLE weekly(id TEXT PRIMARY KEY,nums TEXT NOT NULL DEFAULT '[]',tried INTEGER NOT NULL) WITHOUT ROWID;
+    CREATE TABLE parcels(message TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,page TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,code TEXT NOT NULL UNIQUE,state TEXT NOT NULL,url TEXT NOT NULL,note TEXT NOT NULL,at INTEGER NOT NULL,file TEXT NOT NULL DEFAULT '',free INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+    CREATE INDEX parcels_page ON parcels(page);
+    PRAGMA user_version=14;COMMIT;`);
+  }
   const c = new Map<string, StatementSync>();
   const q = (s: string) => {
     let p = c.get(s);

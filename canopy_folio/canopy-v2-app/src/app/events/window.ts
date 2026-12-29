@@ -56,6 +56,7 @@ addEventListener('popstate', (e) => {
       'account',
       'me',
       'bring',
+      'speak',
       'bringing',
       'keep',
       'stats',
@@ -71,6 +72,7 @@ addEventListener('popstate', (e) => {
       'write',
       'mailbox',
       'copies',
+      'rooms',
       'events',
       'event',
     ].includes(S.step) &&
@@ -79,7 +81,7 @@ addEventListener('popstate', (e) => {
     (!S.user &&
       [
         ...['me', 'which', 'rename', 'inbox', 'people', 'code', 'meet', 'cal', 'stats', 'ai'],
-        ...['auto', 'news', 'write', 'mailbox', 'copies', 'events', 'event'],
+        ...['auto', 'news', 'write', 'mailbox', 'copies', 'rooms', 'events', 'event', 'pages', 'page1'],
       ].includes(S.step)) ||
     (['bringing', 'keep'].includes(S.step) && !S.got) ||
     (['code', 'meet', 'rename', 'cal', 'ai', 'events', 'event'].includes(S.step) && !S.page?.live)
@@ -89,6 +91,7 @@ addEventListener('popstate', (e) => {
   if (S.step === 'ask' && S.page && !S.chg) {
     S.step = 'home';
   }
+  if (S.step === 'page1' && !S.pgo) S.step = 'pages';
   S.mode = S.box = '';
   S.form = null;
   S.blk = '';

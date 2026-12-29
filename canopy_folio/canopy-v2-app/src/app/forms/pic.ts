@@ -3,6 +3,7 @@ import { spot } from '../../rules.ts';
 import { $, app, el, esc } from '../dom.ts';
 import { I, svg } from '../icons.ts';
 import { S } from '../state.ts';
+import { picHelp } from '../mind.ts';
 import { called } from './photo.ts';
 
 /** The picture that is open: -1 is the portrait or logo. */
@@ -23,7 +24,7 @@ export const picForm = (): string => {
     tip && !F.v.d
       ? `<div class="chips"><button data-pd="${esc(tip)}">${svg(I.plus, 18, 2.6)}<span>${esc(tip)}</span></button></div>`
       : ''
-  }<p class="hint">Read aloud to people who cannot see it. It also helps search engines.</p><p class="err" id="fx1" role="alert"></p>`;
+  }${picHelp()}<p class="hint">Read aloud to people who cannot see it. It also helps search engines.</p><p class="err" id="fx1" role="alert"></p>`;
 };
 /** Keeps what was chosen. The middle needs no note. */
 export const savePic = (): void => {

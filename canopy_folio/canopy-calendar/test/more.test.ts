@@ -295,3 +295,73 @@ test('deleting somebody takes the new things with them, and strangers get none o
   for (const t of ['code', 'poll', 'vote', 'crew', 'hook', 'send'])
     assert.equal(x.db.prepare(`SELECT count(*) n FROM cal_${t}`).get()!.n, 0, t);
 });
+
+test('a question first: answers open visits, also hidden ones, and nothing that is gone', async () => {
+  const x = await ana(
+    [
+      { id: A, name: 'First talk' },
+      { id: B, name: 'Long job', hidden: true },
+    ],
+    {},
+  );
+  const R = ok(await x.own('GET', 'desk')).rules;
+  const open = async (query: Record<string, string> = {}) =>
+    ok(await x.call('GET', 'open', { query: { who: 'ana', ...query } }));
+  assert.equal((await open()).route, undefined);
+  const put = async (route: object) => ok(await x.own('PUT', 'rules', { rules: { ...R, route } })).rules;
+  const l = [
+    { say: 'I am new', type: A },
+    { say: 'A big job', type: B, staff: 'nobody' },
+    { say: 'Gone', type: 'zzz' },
+  ];
+  const r = await put({ ask: 'What do you need?', l });
+  assert.deepEqual(
+    r.route.l.map((y: { type: string; staff: string }) => [y.type, y.staff]),
+    [
+      [A, ''],
+      [B, ''],
+    ],
+  );
+  const o = await open();
+  assert.equal(o.route.ask, 'What do you need?');
+  assert.deepEqual(
+    o.types.map((t: { id: string; hidden?: boolean }) => [t.id, !!t.hidden]),
+    [
+      [A, false],
+      [B, true],
+    ],
+  );
+  assert.equal((await open({ v: B })).route, undefined, 'a direct link asks nothing');
+  await put({ ask: '', l });
+  assert.equal((await open()).route, undefined, 'no question, no detour');
+});
+
+test('Slack, Discord and Teams get a line of text, everybody else the facts', async () => {
+  const got: { url: string; body: Loose }[] = [];
+  const x = make({
+    post: async (url, body) => void got.push({ url, body: JSON.parse(body) }),
+    outside: (owner, event, ref) =>
+      owner === 'o1' && ref === 'm1'
+        ? { data: { message: { id: ref } }, line: `New message from <b>Tom</b>: ${event}` }
+        : null,
+  });
+  await x.own('POST', 'begin', { tz: 'UTC' });
+  for (const url of [
+    'https://hooks.slack.com/services/a',
+    'https://discord.com/api/webhooks/1/b',
+    'https://x.webhook.office.com/c',
+    'https://hooks.slack.com.a.example/d',
+  ])
+    ok(await x.own('POST', 'hook', { url }));
+  x.cal.tell('o1', 'message.new', 'm1');
+  x.cal.tell('o1', 'message.new', 'gone');
+  x.cal.tell('o2', 'message.new', 'm1');
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(got.length, 4);
+  const of = (h: string) => got.find((g) => new URL(g.url).host === h)!.body;
+  assert.deepEqual(of('hooks.slack.com'), { text: 'New message from &lt;b&gt;Tom&lt;/b&gt;: message.new' });
+  assert.deepEqual(of('discord.com').allowed_mentions, { parse: [] });
+  assert.match(of('x.webhook.office.com').attachments[0].content.body[0].text, /Tom/);
+  assert.equal(of('hooks.slack.com.a.example').message.id, 'm1');
+  assert.match(of('hooks.slack.com.a.example').text, /New message/);
+});

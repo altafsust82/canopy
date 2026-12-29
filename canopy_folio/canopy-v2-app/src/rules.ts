@@ -1,12 +1,16 @@
 /* What a page may show. The app and the server both use this file, so the preview and the published page always agree. */
+import { choices, demoOf, groupOf, payTo } from './reads.ts';
 import type {
   Bit,
   Bye,
+  Foot,
   Block,
   BlockKind,
   Draft,
   Edge,
   Font,
+  Mood,
+  Pace,
   Pic,
   Room,
   Round,
@@ -47,6 +51,50 @@ export const EDGE: readonly Edge[] = ['thin', 'bold'];
 export const ROOM: readonly Room[] = ['tight', 'airy'];
 export const SKINS: readonly Skin[] = ['matte', 'glass', 'paper', 'wire'];
 export const TOPS: readonly Top[] = ['split', 'poster', 'card', 'rail'];
+export const PACES: readonly Pace[] = ['still', 'lively'];
+export const MOODS: readonly Mood[] = ['grain', 'drift', 'dust', 'foil'];
+/** A font of the owner's own: the file, and its name. */
+export const faceOf = (v?: string): { f: string; n: string } | null => {
+  const m = /^(\/f\/[0-9a-f]{32}\.woff2) ([^<>"'\\{};]{1,40})$/.exec(v || '');
+  return m ? { f: m[1]!, n: m[2]! } : null;
+};
+/** The most an owner can write as style rules of their own. */
+export const CSS_MOST = 6000;
+/** What is wrong with style rules somebody wrote, or nothing. They may only touch the page itself: nothing from other
+    websites, nothing around the page, and no way out of the box they are put in. */
+export const cssWrong = (v: string): string => {
+  const t = v.replace(/\/\*[^]*?\*\//g, '');
+  if (t.length > CSS_MOST) return 'That is too long. ' + CSS_MOST + ' letters at most.';
+  if (/[<\\]/.test(t) || t.includes('/*')) return 'Leave out <, \\ and open comments.';
+  if (t.includes('&')) return 'Leave out &. Every rule already counts only inside your page.';
+  if (/url\s*\(|image-set|image\s*\(|src\s*:|expression|-moz-binding|behavior\s*:/i.test(t))
+    return 'Pictures and files from other addresses are not possible here.';
+  const at = [...t.matchAll(/@([\w-]+)/g)].find(
+    (m) => !['media', 'supports', 'container'].includes(m[1]!.toLowerCase()),
+  );
+  if (at) return '@' + at[1] + ' is not possible here. @media, @supports and @container are.';
+  let deep = 0;
+  let text = '';
+  for (const c of t) {
+    if (text) {
+      if (c === text) text = '';
+      else if (c === '\n') return 'A text in quotes does not end.';
+    } else if (c === '"' || c === "'") text = c;
+    else if (c === '{') deep++;
+    else if (c === '}' && --deep < 0) return 'There is one } too many.';
+  }
+  if (text) return 'A text in quotes does not end.';
+  if (deep) return 'A } is missing.';
+  if (
+    (t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length ||
+    (t.match(/\[/g) || []).length !== (t.match(/\]/g) || []).length
+  )
+    return 'A bracket is missing.';
+  return '';
+};
+/** Style rules as the page uses them: without comments, or nothing when they are not fine. */
+export const cssOf = (v?: string): string =>
+  v && !cssWrong(v) ? v.replace(/\/\*[^]*?\*\//g, '').trim() : '';
 /** The point of a picture that stays in sight, or nothing when it is not two numbers from 0 to 100. */
 export const spot = (v: unknown): string => {
   const m = typeof v === 'string' && /^(\d{1,3}) (\d{1,3})$/.exec(v);
@@ -140,7 +188,7 @@ export const BLOCKS: Readonly<
   >
 > = {
   price: { max: 40, f: { t: 60, p: 24, d: 140, g: 30, n: 20 }, need: ['t'] },
-  pack: { max: 4, f: { t: 40, p: 24, d: 400, b: 1, s: 1 }, need: ['t'], tall: ['d'] },
+  pack: { max: 4, f: { t: 40, p: 24, d: 400, b: 1, s: 1, u: 300 }, need: ['t'], tall: ['d'] },
   ask: { max: 12, f: { t: 140, d: 800 }, need: ['t', 'd'], tall: ['d'] },
   video: { max: 4, f: { u: 300, t: 80 }, need: ['u'] },
   file: { max: 6, f: { f: 40, t: 60, b: 1, n: 12, w: 64 }, need: ['f', 't'] },
@@ -149,13 +197,13 @@ export const BLOCKS: Readonly<
   count: { max: 1, f: { t: 60, at: 24, d: 80, b: 1 }, need: ['t', 'at'] },
   place: { max: 6, f: { t: 60, d: 160, h: 60, n: 160 }, need: ['d'] },
   form: { max: 3, f: { t: 50, i: 240, q: 2400, b: 1, k: 8 }, need: ['t', 'q'], tall: ['q'] },
-  feed: { max: 3, f: { u: 300, t: 60 }, need: ['u'] },
+  feed: { max: 6, f: { u: 300, t: 60, b: 1 }, need: ['u'] },
   wall: { max: 1, f: { t: 60 }, need: ['t'] },
   num: { max: 4, f: { v: 10, t: 30 }, need: ['v', 't'] },
   high: { max: 8, f: { t: 24, w: 40, d: 200 }, need: ['t', 'w'] },
   note: { max: 4, f: { t: 80, d: 2400, c: 1 }, need: ['d'], tall: ['d'] },
   tip: { max: 3, f: { u: 300, t: 60, a: 40, m: 3 }, need: ['u'] },
-  news: { max: 1, f: { t: 60, d: 140 }, need: ['t'] },
+  news: { max: 1, f: { t: 60, d: 140, u: 300 }, need: ['t'] },
   give: {
     max: 2,
     f: { t: 60, d: 240, u: 300, y: 300, a: 40, g: 12, r: 12, i: 300, m: 3 },
@@ -164,9 +212,52 @@ export const BLOCKS: Readonly<
   },
   rate: { max: 4, f: { s: 30, v: 4, n: 9, u: 300 }, need: ['s', 'v', 'u'] },
   kit: { max: 6, f: { s: 24, f: 10, v: 10, e: 6, w: 120, m: 7 }, need: ['s', 'f'] },
+  home: { max: 12, f: { t: 60, p: 24, a: 120, d: 160, g: 400, w: 40, s: 5, u: 300 }, need: ['t'] },
+  cred: { max: 6, f: { t: 60, i: 80, n: 40, e: 10, u: 300 }, need: ['t'] },
+  week: { max: 20, f: { t: 80, m: 30, d: 600, u: 300 }, need: ['t'], tall: ['d'] },
+  calc: { max: 6, f: { t: 80, o: 700, b: 1, m: 3 }, need: ['t', 'o'], tall: ['o'] },
+  area: { max: 1, f: { d: 1500, y: 140, n: 140 }, need: ['d'], tall: ['d'] },
+  swap: { max: 3, f: { t: 60, a: 40, b: 40 }, need: ['a', 'b'] },
+  demo: { max: 3, f: { t: 60, u: 300, h: 12000 }, need: ['t'], tall: ['h'] },
+  club: { max: 4, f: { u: 200, t: 40, d: 90 }, need: ['u'] },
+  pals: { max: 8, f: { h: 40, d: 90 }, need: ['h'] },
+  gig: { max: 20, f: { t: 80, at: 24, p: 100, d: 200, u: 300, b: 1, n: 5 }, need: ['t', 'at'] },
+  shop: { max: 60, f: { t: 70, p: 24, g: 30, d: 90, w: 40, u: 400, s: 1, f: 1 }, need: ['t'] },
+  cash: { max: 4, f: { k: 8, v: 160, n: 60, d: 160 }, need: ['k', 'v'] },
+  edge: { max: 8, f: { t: 28, v: 4, w: 4 }, need: ['t', 'v'] },
+  solid: { max: 3, f: { f: 40, t: 60, d: 200, w: 40, n: 12 }, need: ['f', 't'] },
+};
+/** Fields that hold a photo of the owner's own. */
+export const PHOTOS: Partial<Record<BlockKind, readonly string[]>> = {
+  home: ['w'],
+  swap: ['a', 'b'],
+  solid: ['w'],
+  shop: ['w'],
+};
+/** Fields that are only on or off. */
+export const ONOFF: Partial<Record<BlockKind, readonly string[]>> = {
+  pack: ['b', 's'],
+  file: ['b'],
+  count: ['b'],
+  form: ['b'],
+  note: ['c'],
+  calc: ['b'],
+  gig: ['b'],
+  shop: ['s', 'f'],
 };
 export const KINDS = Object.keys(BLOCKS) as BlockKind[];
 export const FILE = /^\/f\/[0-9a-f]{32}\.(pdf|mp3|m4a)$/;
+export const MODEL = /^\/f\/[0-9a-f]{32}\.glb$/;
+/** A score from 0 to 10, with one figure behind the point. Nothing when it is no score. */
+export const score = (v?: string): string => {
+  const n = Number(
+    (v || '')
+      .trim()
+      .replace(',', '.')
+      .replace(/\s*\/\s*10$/, ''),
+  );
+  return (v || '').trim() && n >= 0 && n <= 10 ? String(Math.round(n * 10) / 10) : '';
+};
 /** A code for locked parts: short enough to say, long enough not to guess in a few tries. */
 export const pinOk = (v: string): boolean => /^[\p{L}\p{N}][\p{L}\p{N} -]{2,18}[\p{L}\p{N}]$/u.test(v.trim());
 export const samePin = (v: string): string => v.toLowerCase().replace(/[\s-]+/g, '');
@@ -248,6 +339,11 @@ export const rows = (b: Block): Bit[] => {
         .filter((x) => b.k !== 'form' || asks(x.q!).length)
         .filter((x) => b.k !== 'rate' || stars(x.v))
         .filter((x) => b.k !== 'give' || tipTo(x.u!))
+        .filter((x) => b.k !== 'calc' || choices(x.o).length > 1)
+        .filter((x) => b.k !== 'demo' || !!(demoOf(x.u) || x.h))
+        .filter((x) => b.k !== 'club' || groupOf(x.u))
+        .filter((x) => b.k !== 'gig' || Date.parse(x.at!))
+        .filter((x) => b.k !== 'cash' || payTo(x.k!, x.v))
         .slice(0, s.max)
     : [];
 };
@@ -443,7 +539,25 @@ export const byeOf = (b?: Bye): Bye => {
   const t = (b?.t || '').trim();
   const u = (b?.u || '').trim();
   const ok = t && u && !risky(u);
-  return { ...(d ? { d } : {}), ...(ok ? { t, u: /^https?:/i.test(u) ? u : 'https://' + u } : {}) };
+  return {
+    ...(d ? { d } : {}),
+    ...(ok ? { t, u: /^https?:/i.test(u) ? u : 'https://' + u, ...(b?.g ? { g: '1' } : {}) } : {}),
+  };
+};
+
+/** What the law or a company wants at the foot of a page. */
+export const footOf = (f?: { t?: unknown; u?: unknown } | null): Foot | undefined => {
+  const t =
+    typeof f?.t === 'string'
+      ? f.t
+          .replace(/[ \t]+/g, ' ')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+          .slice(0, 600)
+      : '';
+  const u = typeof f?.u === 'string' ? f.u.trim().slice(0, 300) : '';
+  const ok = u && !risky(u);
+  return t || ok ? { t, ...(ok ? { u: /^https?:/i.test(u) ? u : 'https://' + u } : {}) } : undefined;
 };
 
 export const statOk = (v: unknown): v is Status | 'auto' =>
@@ -494,7 +608,11 @@ export const shown = (s: Partial<Draft> & { photo?: string }): Shown => {
     info: Object.fromEntries(Object.entries(s.info || {}).filter(([, v]) => v && (v.d || v.p))),
     story: (s.story || [])
       .filter((x) => x && x.t)
-      .map((x) => ({ ...x, w: x.w && work.includes(x.w) ? signed(x.w) : '' })),
+      .map((x) => ({
+        ...x,
+        w: x.w && work.includes(x.w) ? signed(x.w) : '',
+        u: x.u && !risky(x.u) ? x.u : '',
+      })),
     path: (s.path || []).filter((x) => x && x.t),
     badge: (s.badge || []).filter(Boolean),
     shade: one(SHADES, s.shade),
@@ -517,5 +635,15 @@ export const shown = (s: Partial<Draft> & { photo?: string }): Shown => {
     pics: about(s, signed),
     order: s.order === true,
     hand: s.hand === true,
+    clap: s.clap === true,
+    fx: /^[A-Z]{3}$/.test(s.fx || '') ? s.fx! : '',
+    map: s.map === true,
+    fast: s.fast === true,
+    pace: one(PACES, s.pace),
+    mood: one(MOODS, s.mood),
+    stick: s.stick || '',
+    face: faceOf(s.face) ? s.face! : '',
+    css: cssOf(s.css),
+    foot: footOf(s.foot),
   };
 };

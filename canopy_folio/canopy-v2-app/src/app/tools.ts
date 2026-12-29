@@ -2,12 +2,14 @@
 import type { Message } from './types.ts';
 
 import { patch } from '../page/patch.ts';
-import { $ } from './dom.ts';
+import { $, esc } from './dom.ts';
+import { cssWrong } from '../rules.ts';
 import { I, seg, svg } from './icons.ts';
 import { S } from './state.ts';
 import { kind, looks, page } from './page.ts';
 import { letters, nameBox, own1, pic, tones } from './frame.ts';
 import { words } from './sheet.ts';
+import { stickers } from './stick.ts';
 
 export const lv = (h: string) => (own1() ? h.replace('data-look', 'data-live="1" data-look') : h);
 
@@ -58,7 +60,7 @@ export const retool = (f?: string) => {
 };
 
 const SHAPES: [
-  key: 'shade' | 'round' | 'edge' | 'room' | 'skin' | 'top',
+  key: 'shade' | 'round' | 'edge' | 'room' | 'skin' | 'top' | 'pace' | 'mood',
   words: string,
   choices: [string, string][],
 ][] = [
@@ -122,6 +124,26 @@ const SHAPES: [
       ['airy', 'Airy'],
     ],
   ],
+  [
+    'pace',
+    'Moves',
+    [
+      ['still', 'Still'],
+      ['', 'A little'],
+      ['lively', 'Lively'],
+    ],
+  ],
+  [
+    'mood',
+    'Over it',
+    [
+      ['', 'None'],
+      ['grain', 'Grain'],
+      ['drift', 'Glow'],
+      ['dust', 'Dust'],
+      ['foil', 'Shine'],
+    ],
+  ],
 ];
 
 const shapes = () =>
@@ -134,7 +156,7 @@ const shapes = () =>
     looks()[S.look] === 'photo' && ['split', 'poster'].includes(S.top) && !S.photo && !S.work.length
       ? 'This top needs a photo. Add one under “You”.'
       : 'Auto is light or dark to match each visitor’s phone.'
-  }</p></div>`;
+  }</p>${stickers()}<details class="pss css1"${S.css ? ' open' : ''}><summary>${svg('M8.500 8L4.500 12l4 4M15.500 8l4 4-4 4', 22, 2)}<b>Your own style rules</b></summary><p class="hint">For designers: CSS that counts only inside your page. </p><p class="err" id="ocx" role="alert">${esc(cssWrong(S.css))}</p><textarea id="ocs" rows="5" maxlength="6000" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your own CSS" placeholder="h1 { letter-spacing: -.06em }">${esc(S.css)}</textarea></details></div>`;
 
 /* a reminder with the words ready. The owner reads it, changes it and sends it from their own phone or email. */
 export const nudge = (m: Message) => {

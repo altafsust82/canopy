@@ -59,11 +59,19 @@ export const FRAMED = {
   ),
 };
 
+/* somebody's own small demo: it runs inside a box of its own. It cannot reach the page around it, the visitor's Canopy, or any other website. */
+export const BOXED = {
+  'content-security-policy':
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+  'x-robots-tag': 'noindex, noai',
+  'referrer-policy': 'no-referrer',
+};
+
 /* a page with a video or a place may show the players and the map we know, or a video file. Nothing loads before somebody taps it. */
 export const FILM = {
   'content-security-policy':
     String(HEAD['content-security-policy']).replace("media-src 'self'", "media-src 'self' https:") +
-    '; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://www.google.com',
+    "; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://w.soundcloud.com https://www.google.com https://codepen.io https://www.figma.com https://sketchfab.com https://codesandbox.io https://observablehq.com 'self'",
 };
 
 export const TYPE = {
@@ -81,6 +89,7 @@ export const TYPE = {
   '.pdf': 'application/pdf',
   '.mp3': 'audio/mpeg',
   '.m4a': 'audio/mp4',
+  '.glb': 'model/gltf-binary',
 };
 
 const takes = (q: Req, z: string) => String(q.headers['accept-encoding'] || '').includes(z);
@@ -150,7 +159,7 @@ export const go = (r: Res, to: string, h: Heads = {}): void => {
 
 /* files anyone may fetch. Nothing else in this folder is ever served. */
 export const OPEN =
-  /^\/(?:(?:index\.html|app\.css|public\.css|icon\.svg)|build\/(?:app|public|data|profiles|cv)\.js|build\/fonts\.css|fonts\/[\w-]+\.woff2|profiles\/(?:img|fonts)\/[\w-]+\.(?:webp|woff2))$/;
+  /^\/(?:(?:index\.html|app\.css|public\.css|map\.css|paper\.css|icon\.svg)|build\/(?:app|public|data|profiles|cv|map|glb)\.js|build\/fonts\.css|fonts\/[\w-]+\.woff2|profiles\/(?:img|fonts)\/[\w-]+\.(?:webp|woff2))$/;
 
 type Ready = { tag: string; b: Buffer; type: string; z: Buffer | null; br: Buffer | null };
 

@@ -3,6 +3,7 @@ import type { Reach } from '../../src/reach.ts';
 import type { Place, Rules, Week } from '../../src/types.ts';
 import { DF, E, Fault, addDays, ask, cash, dateIn, lang } from '../shared/html.ts';
 import type { Pen } from './money.ts';
+import type { Deals, Payments } from './pays.ts';
 
 export type Visit = {
   id: string;
@@ -43,6 +44,14 @@ export type Visit = {
   due: number;
   /** Paid with a gift card. */
   gift: number;
+  /** The table it is at, by its number and in words. */
+  tab: string;
+  table: string;
+  /** Only this part was asked by card. */
+  dep: number;
+  /** What was given back by card. */
+  back: number;
+  receipt: string;
 };
 export type Waiting = {
   id: string;
@@ -122,7 +131,7 @@ export type Data = {
   };
   /** The reminder as it would be read. */
   sample: string;
-  pay: { must: boolean; ok: number; err: string } | null;
+  pay: { must: boolean; part: number; ok: number; err: string } | null;
   made?: string;
 };
 export type Client = {
@@ -160,6 +169,8 @@ export type Numbers = {
 };
 export type Options = {
   who?: string;
+  /** Sent along with every request, for an app that works on somebody else's calendar. */
+  head?: Record<string, string>;
   types?: string[];
   link?: string;
   /** The currency to start with, "CAD". */
@@ -167,8 +178,13 @@ export type Options = {
   cash?(n: number): string;
   amount?(typed: string): number;
   changed?(d: Data): void;
+  /** Makes a link with which this guest can write a review. The host keeps the reviews. */
+  review?(booking: string): Promise<string>;
   /** Shows only the screen with the owner's mailbox and text account. */
   only?: 'reach';
+  /** Opens a new proposal for somebody who wrote, and tells when it was made. */
+  deal?: { name: string; reply: string; title?: string };
+  dealt?(link: string): void;
 };
 
 export const PLACE: Record<Place, string> = {
@@ -198,6 +214,10 @@ export const desk = (root: HTMLElement, opt: Options) => {
     find: '',
     clients: null as Client[] | null,
     numbers: null as Numbers | null,
+    payments: null as Payments | null,
+    deals: null as Deals | null,
+    /** Who the next proposal is for. */
+    dealFor: {} as { name?: string; reply?: string; title?: string },
     days: 30,
     /** What is chosen under Messages and not saved yet. */
     pen: null as Pen | null,
@@ -209,7 +229,7 @@ export const desk = (root: HTMLElement, opt: Options) => {
   };
   const find = <T extends HTMLElement = HTMLElement>(s: string): T | null => root.querySelector<T>(s);
   const api = <T = Data>(m: 'GET' | 'POST' | 'PUT', p: string, b?: object): Promise<T> =>
-    ask<T>(m, p, b, opt.who ? { 'x-canopy-who': opt.who } : {});
+    ask<T>(m, p, b, { ...(opt.who ? { 'x-canopy-who': opt.who } : {}), ...opt.head });
 
   const z = (o: Intl.DateTimeFormatOptions) => DF(lang, { timeZone: S.R.tz, ...o });
   const clock = (t: number) => z({ hour: 'numeric', minute: '2-digit' }).format(t);
@@ -250,7 +270,7 @@ export const desk = (root: HTMLElement, opt: Options) => {
   const took = (o: Data) => {
     S.D = o;
     if (o.rules) S.R = o.rules;
-    S.clients = S.numbers = null;
+    S.clients = S.numbers = S.payments = null;
   };
 
   /* every change saves itself. One at a time, always the newest. */

@@ -2,11 +2,13 @@
 import type { IncomingMessage as Req, OutgoingHttpHeaders as Heads } from 'node:http';
 import { answered, asks, mailOk, risky } from '../src/rules.ts';
 import { SOON } from '../src/leads.ts';
+import { shutOn } from '../src/reads.ts';
 import { id } from './auth.ts';
 import { str, type Kept, type Public } from './clean.ts';
 import { Oops } from './import.ts';
-import { bySlug, mine, notesOf, posts, prepared, s, safe, state } from './kept.ts';
-import { join, wrote } from './letters.ts';
+import { bySlug, cal, mine, notesOf, posts, prepared, s, safe, state, ties } from './kept.ts';
+import { club, pal } from './groups.ts';
+import { halfway, join, wrote } from './letters.ts';
 import { camefrom } from './sites.ts';
 import type { PageRow, User } from './store.ts';
 import { No, at, ip, slow } from './web.ts';
@@ -74,6 +76,8 @@ export const keepMessage = (page: string, m: Fresh): string => {
     ...[k, page, m.name, m.reply, m.text, m.about, Date.now(), m.soon || '', m.via || ''],
     ...[m.form || '', m.answers || '', m.day || '', m.camp || '', m.bot || '', m.okay || '', m.tags || ''],
   );
+  const who = s.get<{ user: string }>('SELECT user FROM pages WHERE id=?', page);
+  if (who) cal?.tell?.(who.user, 'message.new', k);
   return k;
 };
 /** A page that is online, or a plain "no". */
@@ -178,6 +182,14 @@ export const TALK: Record<string, Call> = {
     }
     return { ok: 1 };
   },
+  /* one reminder by email for somebody who stops halfway, only when they tick it */
+  'POST /api/half'(q, b) {
+    slow('hf' + ip(q), 12, 60);
+    const [p, l] = onlinePage(b.to, 'This page does not take messages now.');
+    if (!l.msg || !mailOk(b.reply)) throw new No(400, 'Add your email first.', 'reply');
+    halfway(p, str(b.reply, 120), str(b.name, 60), b.off === true);
+    return { ok: 1 };
+  },
   /* a link that an assistant prepared: is it still as it was made? The page shows the answer before it fills anything in. */
   'POST /api/prepared'(q, b) {
     slow('pr' + ip(q), 60, 10);
@@ -218,7 +230,7 @@ export const TALK: Record<string, Call> = {
     if (
       !l.extra?.some(
         (x) =>
-          (x.k === 'pack' || x.k === 'count') &&
+          (x.k === 'pack' || x.k === 'count' || x.k === 'gig') &&
           x.l.some((y) => (x.k === 'pack' ? y.s : y.b) && y.t === what),
       )
     ) {
@@ -229,6 +241,11 @@ export const TALK: Record<string, Call> = {
     slow('jp' + p.id, 300, 60);
     if (s.count('SELECT count(*) n FROM joins WHERE page=?', p.id) >= 5000) {
       throw new No(429, 'This list is full.');
+    }
+    /* a date with a number of places */
+    const most = Number(l.extra?.find((x) => x.k === 'gig')?.l.find((y) => y.b && y.t === what)?.n || 0);
+    if (most && s.count('SELECT count(*) n FROM joins WHERE page=? AND what=?', p.id, what) >= most) {
+      throw new No(409, 'It is full now. Write a message, in case a place opens.');
     }
     /* writing twice keeps one place. The answer is the same, so nobody can find out who is on a list. */
     s.run(
@@ -306,6 +323,18 @@ export const TALK: Record<string, Call> = {
 
   /* ---- for the owner ---- */
 
+  /* how many are in a group, and whether a page to recommend is online */
+  async 'POST /api/look'(q, b, u) {
+    need(u);
+    slow('lk' + u.id, 60, 10);
+    const h = (str(b.h, 80).match(/([\w-]{3,40})\/?$/)?.[1] || '').toLowerCase();
+    if (h) {
+      const p = pal(s, h);
+      if (!p) throw new No(404, 'There is no page with that name.', 'h');
+      return { h, pal: p };
+    }
+    return { club: await club(str(b.u, 200)) };
+  },
   /* the newest posts of an address: looks once, and says plainly when there is no list */
   async 'POST /api/feed'(q, b, u) {
     need(u);
@@ -316,6 +345,8 @@ export const TALK: Record<string, Call> = {
       throw new No(400, 'Paste the address of your channel, blog or podcast.', 'u');
     }
     const url = new URL(x).href.slice(0, 400);
+    const shut = shutOn(url);
+    if (shut && !ties.mine(u.id, url)) return { posts: [], u: url, shut };
     try {
       const o = b.look === true ? posts.state(url) : await posts.fresh(url);
       return { ...o, u: url };
@@ -382,16 +413,20 @@ export const TALK: Record<string, Call> = {
     need(u);
     slow('ra' + u.id, 60, 60);
     const p = mine(u);
-    const m =
-      p &&
-      typeof b.id === 'string' &&
-      s.get('SELECT id,name FROM messages WHERE id=? AND page=?', b.id, p.id);
+    /* after a message, or after a visit that took place */
+    const been = typeof b.booking === 'string' && cal?.visited?.(u.id, b.booking);
+    const m = been
+      ? { id: null, name: been.name }
+      : p &&
+        typeof b.id === 'string' &&
+        s.get<{ id: string; name: string }>('SELECT id,name FROM messages WHERE id=? AND page=?', b.id, p.id);
     if (!p?.live || !m) {
       throw new No(400, 'Publish your page first. Then customers can write about you.');
     }
     const had = s.get<{ code: string; at: number }>(
-      'SELECT code,at FROM reviews WHERE message=? ORDER BY asked DESC',
-      m.id,
+      `SELECT code,at FROM reviews WHERE page=? AND ${been ? 'visit' : 'message'}=? ORDER BY asked DESC`,
+      p.id,
+      m.id || String(b.booking),
     );
     if (had?.at) {
       throw new No(400, 'This customer wrote a review already.');
@@ -399,13 +434,14 @@ export const TALK: Record<string, Call> = {
     const code = had?.code || id();
     if (!had) {
       s.run(
-        'INSERT INTO reviews(id,page,message,code,name,asked) VALUES(?,?,?,?,?,?)',
+        'INSERT INTO reviews(id,page,message,code,name,asked,visit) VALUES(?,?,?,?,?,?,?)',
         id(),
         p.id,
         m.id,
         code,
         m.name,
         Date.now(),
+        been ? String(b.booking) : '',
       );
     }
     return { link: `${at()}/review/${code}` };

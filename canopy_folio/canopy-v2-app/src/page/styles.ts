@@ -7,6 +7,8 @@ import { drawSet, planes } from './four.ts';
 import { setCss } from './four-css.ts';
 import { E, HR, ICONS, mark } from './html.ts';
 import { lettering, PILL, pill } from './lettering.ts';
+import { airCss, airHtml } from './air.ts';
+import { sticksHtml } from './stick.ts';
 import { job, network } from './library.ts';
 import { contactCard, direct, networkNamed, NO_TOWN, person, social, wayTo } from './person.ts';
 import { lines } from './poster.ts';
@@ -133,7 +135,7 @@ const workOut = (
     ln: me.line ? `<p class="ln">${E(me.line)}</p>` : '',
     dl: facts.length ? `<dl>${facts.map((f) => `<dt>${E(f[0])}</dt><dd>${fact(f)}</dd>`).join('')}</dl>` : '',
     icons: acc.length ? `<div class="so">${acc.map(icon).join('')}</div>` : '',
-    bd: badges(E, me),
+    bd: badges(E, me, real),
     ex: extras(E, me, real),
     tag: real ? 'h1' : 'h2',
     ic,
@@ -348,7 +350,8 @@ export const draw = (host: HTMLElement, id: string, name: string, me: Me, opt: O
     skin(me, id) +
     PILL +
     STAR_CSS +
-    lettering(me.font);
+    lettering(me.font) +
+    airCss(me, opt.real);
   const style = (d.vars ?? '') + (opt.min ? `;min-height:${opt.min}px` : '');
   const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
   const put = opt.put && root.firstChild && host.dataset.look === id && opt.put;
@@ -356,7 +359,7 @@ export const draw = (host: HTMLElement, id: string, name: string, me: Me, opt: O
   const html =
     `<style>${css}</style><div class="w">` +
     `<div class="fnt st-${id}${d.cls ?? ''}${me.live ? ' live' : ''}" style="${style}">` +
-    `${opt.top || ''}${aim(d.html, me)}</div></div>`;
+    `${opt.top || ''}${aim(d.html, me)}${airHtml(me, hue(name, me.tone).g1, hue(name, me.tone).g2)}${opt.card ? '' : sticksHtml(E, me, !!opt.real)}</div></div>`;
   if (put) put(root, html);
   else root.innerHTML = html;
   if (!opt.real) root.querySelector<HTMLElement>('.w')!.inert = true;

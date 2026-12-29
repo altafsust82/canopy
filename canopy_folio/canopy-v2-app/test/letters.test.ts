@@ -1,5 +1,8 @@
 /* Letters that leave by themselves, and news for people who said yes. A mail server on this computer takes them. */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { weekOf } from '../server/week.ts';
 import { owner, start } from './home.ts';
@@ -140,6 +143,47 @@ test('a first answer once a day, a word to the owner, and nothing of the visitor
   );
   await mail.until(7);
   assert.ok(mail.mails.some((x) => x.to === 'dee@v.example' && /Do you want news from /.test(x.head)));
+});
+
+test('one reminder for a message that was not finished, and only for somebody who asks', async () => {
+  const { mail, home, visitor, on } = await set();
+  assert.doesNotMatch((await visitor('GET', '/nora')).o, /data-half/, 'no mailbox, no promise');
+  await on();
+  assert.match((await visitor('GET', '/nora')).o, /data-half/);
+  const half = (more = {}) =>
+    visitor('POST', '/api/half', { to: 'nora', reply: 'Ann@v.example', name: 'Ann Lee', ...more });
+  assert.equal((await half({ reply: 'no' })).s, 400);
+  const db = new DatabaseSync(
+    path.join(
+      home.dir,
+      fs.readdirSync(home.dir).find((f) => /\.db$/.test(f))!,
+    ),
+  );
+  const n = () => (db.prepare("SELECT count(*) n FROM mails WHERE kind='half'").get() as { n: number }).n;
+  await half();
+  await half();
+  assert.equal(n(), 1);
+  await half({ off: true });
+  assert.equal(n(), 0, 'unticked again');
+  await half();
+  await half({ reply: 'ben@v.example', name: '<b>' });
+  await visitor('POST', '/api/message', {
+    to: 'nora',
+    name: 'Ann',
+    reply: 'ann@V.example',
+    body: 'Here it is',
+  });
+  assert.equal(n(), 1, 'finished, so nothing is left for Ann');
+  db.prepare("UPDATE mails SET at=0 WHERE kind='half'").run();
+  await visitor('POST', '/api/news', { to: 'nora', reply: 'cy@v.example' });
+  await mail.until(2);
+  const m = mail.mails.find((x) => x.to === 'ben@v.example')!;
+  assert.match(m.text, /only reminder/);
+  assert.match(m.text, /\/nora#message/);
+  assert.doesNotMatch(m.html, /<b><\/?/);
+  await half({ reply: 'ben@v.example' });
+  assert.equal(n(), 0, 'not a second one within a week');
+  db.close();
 });
 
 test('an address that does not work is marked, and nobody else can read or stop a list', async () => {

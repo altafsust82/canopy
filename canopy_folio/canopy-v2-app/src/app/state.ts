@@ -31,6 +31,11 @@ export const S: State = {
   user: null,
   page: null,
   with: [],
+  ties: [],
+  mind: false,
+  cards: [],
+  places: null,
+  tieOpen: '',
   base: '',
   acc: 'up',
   word: '',
@@ -67,6 +72,7 @@ export const S: State = {
   mf: 'ask',
   mq: '',
   mo: '',
+  dealTo: null,
   mb: false,
   ready: [],
   rn: null,
@@ -98,9 +104,12 @@ export const S: State = {
   parts: null,
   pals: null,
   event: '',
+  one: null,
   hint: '',
+  terms: {},
   mute: [],
   sees: null,
+  tmo: false,
   seeing: false,
   mi: -1,
   mt: '',
@@ -111,6 +120,8 @@ export const S: State = {
   brought: null,
   five: false,
   bk: '',
+  told: '',
+  sites: null,
   bg: '',
   hot: false,
   drop: {},
@@ -130,7 +141,34 @@ export const S: State = {
   pics: {},
   order: false,
   hand: false,
+  clap: false,
+  fx: '',
+  map: false,
+  fast: false,
+  pace: '',
+  mood: '',
+  stick: '',
+  sko: false,
+  face: '',
+  css: '',
   copies: null,
+  bits: null,
+  stock: null,
+  shelf: '',
+  care: null,
+  cares: 0,
+  pages: null,
+  team: null,
+  pgo: '',
+  pgq: '',
+  fold: '',
+  many: false,
+  sel: [],
+  pgp: '',
+  pgadd: false,
+  pgall: false,
+  heat: false,
+  rooms: null,
   evs: null,
   evt: null,
   extra: [],
@@ -138,6 +176,8 @@ export const S: State = {
   bye: {},
   ban: '',
   posts: {},
+  clubs: {},
+  recs: {},
   qp: '',
   blk: '',
   form: null,
@@ -162,7 +202,16 @@ export const now = {
   still: false,
 };
 
-export const KEY = 'canopy-draft';
+/** The page of somebody else that this tab works on. Only this tab, so two pages can be open side by side. */
+export const FORKEY = 'canopy-for';
+export const FOR = (() => {
+  try {
+    return sessionStorage.getItem(FORKEY) || '';
+  } catch {
+    return '';
+  }
+})();
+export const KEY = FOR ? 'canopy-draft-' + FOR : 'canopy-draft';
 
 try {
   now.kept = JSON.parse(localStorage.getItem(KEY) || 'null');

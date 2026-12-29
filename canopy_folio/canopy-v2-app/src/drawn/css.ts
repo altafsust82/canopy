@@ -2,6 +2,7 @@
 import { FIVE_CSS } from './five-css.ts';
 import { LAST_CSS } from './last-css.ts';
 import { NEXT_CSS } from './next-css.ts';
+import { TRIO_CSS } from './trio-css.ts';
 import type { DrawnId, SwipeId, TenId } from './types.ts';
 
 const TORN =
@@ -39,4 +40,4 @@ const SWIPE_CSS: Record<SwipeId, string> = {
 
 /** Everything one style needs. `base` is what src/page shares with all newer styles. */
 export const css = (id: DrawnId, base: string): string =>
-  base + SHARED + { ...TEN_CSS, ...NEXT_CSS, ...LAST_CSS, ...FIVE_CSS, ...SWIPE_CSS }[id];
+  base + SHARED + { ...TEN_CSS, ...NEXT_CSS, ...LAST_CSS, ...FIVE_CSS, ...TRIO_CSS, ...SWIPE_CSS }[id];

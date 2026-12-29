@@ -4,6 +4,8 @@ import type { BlockKind } from '../types.ts';
 import { patch } from '../page/patch.ts';
 import { api } from './api.ts';
 import { $, esc } from './dom.ts';
+import { EXTRA } from './extra.ts';
+import { fitting } from './extra2.ts';
 import { I, svg } from './icons.ts';
 import { host1, link, linked } from './nets.ts';
 import { looks, shown } from './page.ts';
@@ -177,7 +179,7 @@ export const readyCard = (): string => {
     )
     .join(
       '',
-    )}${good.length ? `<li class="ok"><i>${svg(I.ok, 18, 3)}</i><span><b>${bad.length ? 'Ready' : 'Everything is ready'}</b><small>${esc(good.join(', ').replace(/^./, (c) => c.toUpperCase()))}</small></span></li>` : ''}</ul><p>${bad.length > 3 ? `${bad.length - 3} more after these. ` : ''}Canopy does not ask ChatGPT or others what they say about you, so this is no promise.</p></section>`;
+    )}${good.length ? `<li class="ok"><i>${svg(I.ok, 18, 3)}</i><span><b>${bad.length ? 'Ready' : 'Everything is ready'}</b><small>${esc(good.join(', ').replace(/^./, (c) => c.toUpperCase()))}</small></span></li>` : ''}</ul><p>${bad.length > 3 ? `${bad.length - 3} more after these. ` : ''}${S.mind ? 'This is about your page only, so it is no promise.' : 'Canopy does not ask ChatGPT or others what they say about you, so this is no promise.'}</p></section>`;
 };
 
 /* ---- one next step at home ---- */
@@ -205,6 +207,12 @@ export const nextStep = (): Next | null => {
   const p = S.page;
   if (!p?.live || p.changed || p.bad?.length) return null;
   const off = later();
+  /* what brings work in this kind of work, and is not on the page yet */
+  const lead = fitting(S.job).find(
+    (k) => ['form', 'calc', 'area', 'pack', 'home', 'gig', 'shop'].includes(k) && !has(k),
+  );
+  const seen = (p.week || []).reduce((a, b) => a + b, 0);
+  const quiet = seen >= 15 && !p.msgs;
   const all: Next[] = [
     {
       k: 'wait',
@@ -261,6 +269,17 @@ export const nextStep = (): Next | null => {
       b: 'Write it',
       go: 'about',
       on: !S.line.trim(),
+    },
+    {
+      k: 'lead',
+      t: quiet ? `${seen} visits in 7 days, and nobody wrote` : `Add “${lead ? EXTRA[lead].name : ''}”`,
+      s: lead
+        ? (quiet ? `In your work, “${EXTRA[lead].name}” makes the first step easier. ` : '') +
+          EXTRA[lead].hint.split('. ')[0]!.replace(/\.?$/, '.')
+        : '',
+      b: quiet ? `Add “${lead ? EXTRA[lead].name : ''}”` : 'Add it',
+      go: 'part:' + lead,
+      on: !!lead,
     },
     {
       k: 'ask',

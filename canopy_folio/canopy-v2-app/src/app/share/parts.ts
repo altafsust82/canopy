@@ -77,6 +77,13 @@ export const partCard = async (p: SharePart): Promise<HTMLCanvasElement> => {
 };
 
 let busy = false;
+/** Waits until nobody is tapping or scrolling: a picture for sharing is never worth a screen that stops. */
+const quiet = () =>
+  new Promise<void>((ok) =>
+    'requestIdleCallback' in window
+      ? requestIdleCallback(() => ok(), { timeout: 3000 })
+      : setTimeout(ok, 120),
+  );
 /** Draws what is missing. It stops after `most` milliseconds and goes on the next time Canopy opens. */
 export const partCards = async (most: number): Promise<void> => {
   /* drawn from what is on this screen, so only while that is what visitors see */
@@ -85,8 +92,11 @@ export const partCards = async (most: number): Promise<void> => {
   const end = Date.now() + most;
   try {
     const l = ((await api('GET', '/api/parts')).parts as SharePart[]).filter((p) => !p.had);
+    /* after publishing they are wanted at once. Otherwise they are drawn one by one, in quiet moments. */
+    const calm = most > 1500;
     const next = async () => {
       for (let p = l.shift(); p && Date.now() < end; p = l.shift()) {
+        if (calm) await quiet();
         const c = await partCard(p);
         const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.84));
         if (b) {
@@ -94,7 +104,7 @@ export const partCards = async (most: number): Promise<void> => {
         }
       }
     };
-    await Promise.all([next(), next(), next()]);
+    await Promise.all(calm ? [next()] : [next(), next(), next()]);
   } catch {
     /* without them, the picture of the whole page is shown */
   } finally {

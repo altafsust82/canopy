@@ -42,3 +42,6 @@ export const phone = () => mq('(max-width:899px)');
 export const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 export const ini = (n: string) => esc((n.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase());
+
+/** 1,234 and not 1234. The first comma costs a phone a sixth of a second, so small numbers go without asking. */
+export const num = (n: number): string => (Math.abs(n) < 1000 ? String(n) : n.toLocaleString());

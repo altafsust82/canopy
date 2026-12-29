@@ -69,6 +69,23 @@ const full = (u: string, base: string): string => {
 };
 
 type Raw = Post & { pic: string };
+/** How a letter begins, with its paragraphs. */
+const prose = (s: string): string =>
+  un(cdata(s.slice(0, 40000)))
+    .replace(/<(style|script|figure|table)\b[^>]{0,2000}>[^]*?<\/\1>/gi, ' ')
+    .replace(/<\/(p|h\d|li|blockquote|div)>|<br\b[^>]{0,200}>/gi, '\n')
+    .replace(/<[^>]{0,3000}>/g, ' ')
+    .split('\n')
+    .map((l) => words(l.replace(/</g, '&lt;')))
+    .filter((l) => l.length > 1)
+    .join('\n\n');
+/** Up to 900 letters, and never half a sentence when there is a better place to stop. */
+const start = (t: string): string => {
+  if (t.length <= 900) return t;
+  const s = t.slice(0, 900).toWellFormed();
+  const at = Math.max(s.lastIndexOf('. '), s.lastIndexOf('.\n'), s.lastIndexOf('? '), s.lastIndexOf('! '));
+  return at > 400 ? s.slice(0, at + 1) : s.replace(/\s\S*$/, '') + '…';
+};
 /** Reads RSS and Atom. Only names, addresses, days and one picture for each post are used. */
 export const readFeed = (xml: string, base: string): Raw[] => {
   const o: Raw[] = [];
@@ -81,7 +98,9 @@ export const readFeed = (xml: string, base: string): Raw[] => {
       base,
     );
     const t =
-      words(inside(x, 'title')) || words(inside(x, 'description') || inside(x, 'content')).slice(0, 110);
+      words(inside(x, 'title')) ||
+      words(inside(x, 'description') || inside(x, 'content')).slice(0, 110) ||
+      (/^https:\/\/www\.pinterest\.com\/pin\//.test(u) ? 'A pin' : '');
     const at = Date.parse(
       words(inside(x, 'pubDate') || inside(x, 'published') || inside(x, 'dc:date') || inside(x, 'updated')),
     );
@@ -98,21 +117,53 @@ export const readFeed = (xml: string, base: string): Raw[] => {
       (media && attr(media, 'url')) ||
       attr(tags(x, 'itunes:image')[0] || '', 'href') ||
       attr(un(x.replace(/<!\[CDATA\[|\]\]>/g, '')).match(/<img\s[^>]{1,1500}>/i)?.[0] || '', 'src');
+    /* tags the network gives, and the ones people write into their words */
+    const own = [
+      ...tags(x, 'category').map((c) => attr(c, 'term')),
+      ...[...x.matchAll(/<category[^>]{0,300}>([^]{1,80}?)<\/category>/gi)].map((c) => words(cdata(c[1]!))),
+      ...[
+        ...words(
+          `${inside(x, 'title')} ${inside(x, 'description') || inside(x, 'media:description')}`,
+        ).matchAll(/#([\p{L}\p{N}_]{2,30})/gu),
+      ].map((c) => c[1]!),
+    ];
+    const g = [
+      ...new Set(
+        own
+          .map((c) => c.trim().replace(/^#/, '').toLowerCase())
+          .filter((c) => c.length > 1 && c.length < 31 && !/^https?:|[<>"]/.test(c)),
+      ),
+    ].slice(0, 6);
+    const v = Number(attr(tags(x, 'media:statistics')[0] || '', 'views'));
     o.push({
+      ...(g.length ? { g } : {}),
+      ...(v > 0 && v < 1e12 ? { v: Math.floor(v) } : {}),
       t: t.slice(0, 140).toWellFormed(),
       u,
       at: at > 0 && at < Date.now() + 864e5 ? at : 0,
       pic: pic ? full(pic, base) : '',
+      b: start(
+        prose(
+          inside(x, 'content:encoded') ||
+            inside(x, 'content') ||
+            inside(x, 'description') ||
+            inside(x, 'summary'),
+        ),
+      ),
     });
     if (o.length === 40) {
       break;
     }
   }
   /* some lists start with the oldest */
-  return o.sort((a, b) => b.at - a.at).slice(0, 6);
+  return o
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 10)
+    .map(({ b, ...p }, i) => (!i && b && b.length > 80 ? { ...p, b } : p));
 };
 const isFeed = (t: string): boolean => /<(rss|feed|rdf:RDF)[\s>]/i.test(t.slice(0, 2000));
 
+const PINS = /(^|\.)pinterest\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/;
 /** Where the list of a channel or blog probably is. Nothing is asked of anybody yet. */
 export const guess = (u: string): string[] => {
   const x = new URL(u);
@@ -129,6 +180,13 @@ export const guess = (u: string): string[] => {
   if (h === 'bsky.app') {
     const w = p.match(/^\/profile\/([^/]+)/);
     return w ? [`https://bsky.app/profile/${w[1]}/rss`] : [];
+  }
+  /* Pinterest hands out a list for every board, and one for everything somebody saved */
+  if (PINS.test(h)) {
+    const w = /^\/([\w-]{2,60})(?:\/([^/]{1,100}))?$/.exec(p);
+    return !w || w[1] === 'pin'
+      ? []
+      : [`https://www.pinterest.com/${w[1]}/${w[2] && !w[2].startsWith('_') ? w[2] : 'feed'}.rss`];
   }
   if (h === 'medium.com' && /^\/@?[\w.-]+$/.test(p)) return ['https://medium.com/feed' + p];
   if (h.endsWith('.substack.com')) return [`https://${h}/feed`];
@@ -182,14 +240,20 @@ export const fetchPosts = async (u: string, known = ''): Promise<{ feed: string;
     }
   }
   throw new Oops(
-    'That address does not share a list of its posts. YouTube channels, podcasts, blogs, Bluesky, Mastodon, GitHub, ORCID, Apple Music and Dribbble do. Instagram and TikTok do not.',
+    'That address does not share a list of its posts. YouTube channels, podcasts, blogs, Bluesky, Mastodon, GitHub, ORCID, Pinterest, Apple Music and Dribbble do. Instagram and TikTok do not.',
   );
 };
 
 export type State = { posts: Post[]; good: number; tried: number; fails: number };
 type Row = { feed: string; items: string; tried: number; good: number; fails: number; used: number };
 
-export const feeds = (s: Store, bad: (u: string) => boolean, log: (...a: unknown[]) => void) => {
+export const feeds = (
+  s: Store,
+  bad: (u: string) => boolean,
+  log: (...a: unknown[]) => void,
+  /** Posts of an account its owner connected. null: nobody did. */
+  own: (u: string) => Promise<Raw[] | null> = async () => null,
+) => {
   const now = new Map<string, Promise<State>>();
   let running = 0;
   const row = (u: string) => s.get<Row>('SELECT feed,items,tried,good,fails,used FROM feeds WHERE url=?', u);
@@ -232,7 +296,8 @@ export const feeds = (s: Store, bad: (u: string) => boolean, log: (...a: unknown
     );
     running++;
     try {
-      const { feed, posts } = await fetchPosts(u, had?.feed);
+      const mine = await own(u);
+      const { feed, posts } = mine ? { feed: u, posts: mine } : await fetchPosts(u, had?.feed);
       const fine = posts.filter((p) => !bad(p.u));
       const items: Post[] = await Promise.all(
         fine.map(async ({ pic, ...p }) => {

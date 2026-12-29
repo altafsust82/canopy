@@ -1,6 +1,7 @@
 /* What buttons do: moving around. */
 import { job } from '../../page/library.ts';
 import { $, calm, type Trouble } from '../dom.ts';
+import { askYes, may } from '../pages.ts';
 import { KEY, S, WEB, now } from '../state.ts';
 import { acts } from './index.ts';
 import { after } from '../ask.ts';
@@ -15,7 +16,15 @@ import { ready } from '../page.ts';
 import { fromHome } from '../road.ts';
 import { say } from '../say.ts';
 import { step } from '../undo.ts';
+import { finder } from '../find.ts';
 
+/** Who follows whom, and what they wrote. Home asks for it early, so the screen is there at once. */
+export const folk = async (): Promise<void> => {
+  [S.people, S.crowd] = await Promise.all([
+    api('GET', '/api/people'),
+    S.page ? api('GET', '/api/more') : null,
+  ]);
+};
 export const moveActs = {
   go() {
     const t = S.q.trim();
@@ -32,6 +41,9 @@ export const moveActs = {
   },
   undo() {
     step(-1);
+  },
+  find() {
+    finder();
   },
   seepg() {
     location.href = '/' + S.page!.slug;
@@ -195,10 +207,7 @@ export const moveActs = {
   async people() {
     go('people');
     try {
-      [S.people, S.crowd] = await Promise.all([
-        api('GET', '/api/people'),
-        S.page ? api('GET', '/api/more') : null,
-      ]);
+      await folk();
       if (S.step === 'people') {
         draw();
       }
@@ -219,6 +228,7 @@ export const moveActs = {
     go('draft');
   },
   publish() {
+    if (!may.yes()) return void askYes();
     save();
     go('publish');
   },

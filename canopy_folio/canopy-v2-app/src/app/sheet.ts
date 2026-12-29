@@ -15,7 +15,9 @@ import { linked, read, rowOf } from './nets.ts';
 import { mid } from './search.ts';
 import { note1 } from './say.ts';
 import { tones } from './tone.ts';
+import { lineHelp } from './mind.ts';
 import { save } from './api.ts';
+import { may } from './pages.ts';
 import { social } from './forms/social.ts';
 import { blockOf, extraTab, isKind } from './extra.ts';
 
@@ -42,7 +44,7 @@ const ways = (): string => {
     ...{ services: S.seen ? S.on : [], us: kind() === 'business' },
   });
   return S.job && l.length
-    ? `<details class="pss tns3"><summary>${svg(I.let, 22, 1.9)}<b>${S.line.trim() ? 'Say it another way' : 'Ideas for this line'}</b></summary>${l.map(([n, t]) => `<button class="sug" data-tw="${esc(t)}"><small>${n}</small>${esc(t)}</button>`).join('')}<p class="hint">Made from your own words. Change anything you like.</p></details>`
+    ? `<details class="pss tns3"><summary>${svg(I.let, 22, 1.9)}<b>${S.line.trim() ? 'Say it another way' : 'Ideas for this line'}</b></summary>${l.map(([n, t]) => `<button class="sug" data-tw="${esc(t)}"><small>${n}</small>${esc(t)}</button>`).join('')}<p class="hint">Made from your own words. Change anything you like.</p>${lineHelp()}</details>`
     : '';
 };
 const about = () => {
@@ -95,7 +97,13 @@ export const eb = () => {
     return;
   }
   const same = S.page?.live && !S.page.changed;
-  let t = same ? 'See my page' : S.page?.live ? 'Review and publish changes' : 'Continue to publish';
+  let t = same
+    ? 'See my page'
+    : S.care && !may.yes()
+      ? 'Ask for a yes'
+      : S.page?.live
+        ? 'Review and publish changes'
+        : 'Continue to publish';
   let a = same ? 'seepg' : 'publish';
   let w = false;
   ticks();
@@ -175,6 +183,7 @@ export const openForm = (
     [k: 'info', i: string, v?: Form['v']] | [k: Exclude<FormKind, 'info'>, i: number, v?: Form['v']]
 ) => {
   S.form = { k, i, v: { ...v } } as Form;
+  S.sites = null;
   wide(narrow());
   redo();
   $('.ctl')!.scrollTop = 0;

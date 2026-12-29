@@ -28,7 +28,11 @@ export const start = async (more: Record<string, string> = {}) => {
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  for (const s of [run.stdout, run.stderr]) s.on('data', (d) => (out += String(d)));
+  for (const s of [run.stdout, run.stderr])
+    s.on('data', (d) => {
+      out += String(d);
+      if (process.env.CANOPY_LOUD) process.stderr.write(String(d));
+    });
   after(async () => {
     const gone = new Promise((r) => run.once('exit', r));
     run.kill();

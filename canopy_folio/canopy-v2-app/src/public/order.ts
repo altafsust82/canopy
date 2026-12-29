@@ -3,6 +3,7 @@
 import { hit } from './dom.ts';
 import { about, E } from './sheet.ts';
 
+const START = 'I would like to order';
 const list = document.querySelector<HTMLElement>('[data-order]');
 const rows = list ? [...list.querySelectorAll<HTMLElement>('[data-od]')] : [];
 /** "from £12.50" is £ and 12.50. Without one clear number there is no sum. */
@@ -47,7 +48,8 @@ if (list && rows.length) {
       many[i] ? [`${many[i]} x ${r.dataset.od}${r.dataset.pr ? ` (${r.dataset.pr})` : ''}`] : [],
     );
     const t = total();
-    return ['I would like to order:', ...l, ...(t ? ['About ' + t + ' in all'] : [])]
+    const at = document.body.dataset.table;
+    return [START + (at ? ` at table ${at}:` : ':'), ...l, ...(t ? ['About ' + t + ' in all'] : [])]
       .join('\n')
       .slice(0, 900);
   };
@@ -66,14 +68,16 @@ if (list && rows.length) {
       go.target = '_blank';
     } else {
       go.href = '#message';
-      go.dataset.about = 'An order';
+      go.dataset.about = document.body.dataset.table
+        ? 'An order for table ' + document.body.dataset.table
+        : 'An order';
     }
   };
   /* the words are in place before the message opens */
   go.addEventListener('click', () => {
     if (wa) return;
     const f = document.querySelector<HTMLTextAreaElement>('#message textarea[name=body]');
-    if (f && (!f.value.trim() || f.value.startsWith('I would like to order:'))) f.value = words();
+    if (f && (!f.value.trim() || f.value.startsWith(START))) f.value = words();
   });
   list.addEventListener('click', (e) => {
     const b = hit(e).closest<HTMLElement>('[data-on]');

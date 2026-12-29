@@ -7,7 +7,7 @@ import { S } from './state.ts';
 export type Way = 1 | -1 | 0 | null;
 
 /** Everything in the menu of a computer. */
-const PLACES: Step[] = ['home', 'inbox', 'cal', 'stats', 'people', 'ai', 'code', 'me'];
+const PLACES: Step[] = ['home', 'inbox', 'cal', 'stats', 'people', 'ai', 'code', 'pages', 'me'];
 /** The four places in the bar of a phone. Which ones depends on what this page has. */
 export const tabs = (): Step[] => {
   const p = S.page;
@@ -65,6 +65,7 @@ let clear: (() => void) | null = null;
 /** Puts a new screen over the one before and takes that one away once it is covered. */
 export const over = (next: HTMLElement, way: Way) => {
   clear?.();
+  $('.boot')?.remove();
   const was = $<HTMLElement>('.scr');
   app.prepend(next);
   if (!was) return;

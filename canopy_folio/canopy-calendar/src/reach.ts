@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import type { Store } from './db.ts';
 import { Oops, type Heard } from './get.ts';
+import { LATER, REST, type Half } from './half.ts';
 import { isAddress, Never, type Box, type Letter } from './mail.ts';
 import { local } from './time.ts';
 import { No, type Booking, type Owner, type Rules } from './types.ts';
@@ -30,11 +31,15 @@ export type Reach = {
   cc: string;
   /** Most texts in a day. */
   most: number;
+  /** The owner's own words under every letter. */
+  sign: string;
 };
 export type Texter = { sid: string; token: string; num: string };
 /** The accounts of the product around this. */
 export type App = { mail?: Box; text?: Texter };
-export type Say = 'new' | 'yes' | 'moved' | 'off' | 'soon' | 'gift' | 'mine';
+export type Say = 'new' | 'yes' | 'moved' | 'off' | 'soon' | 'gift' | 'mine' | 'half';
+/** What a booking message can be about. */
+type Told = Exclude<Say, 'gift' | 'mine' | 'half'>;
 /** A letter from the product around this. It leaves through the account the owner chose. */
 export type Own = {
   to: string;
@@ -64,7 +69,7 @@ type Gift = Record<'id' | 'code' | 'name' | 'reply' | 'lang' | 'link' | 'until' 
 
 const PLAIN: Reach = {
   ...{ mail: 'off', text: 'off', first: 24, second: 0, me: '', news: true, host: '', port: 465 },
-  ...{ user: '', from: '', sid: '', num: '', cc: '', most: 50 },
+  ...{ user: '', from: '', sid: '', num: '', cc: '', most: 50, sign: '' },
 };
 const AGAIN = [2, 10, 60],
   DAY = 864e5,
@@ -107,6 +112,7 @@ export const reaching = (o: {
   mail(b: Box, m: Letter): Promise<void>;
   call(method: string, url: string, head: Record<string, string>, body?: string): Promise<Heard>;
   site: string;
+  used?(owner: string, what: 'mail' | 'text'): void;
 }) => {
   const { S, V, app, rules, whoOf } = o,
     { get, all, run, count } = S;
@@ -163,6 +169,7 @@ export const reaching = (o: {
         num: b.num === undefined ? old.num : text(b.num, 20),
         cc: b.cc === undefined ? old.cc : text(b.cc, 6).replace(/\D/g, ''),
         most: Math.max(1, Math.min(1000, Math.round(Number(b.most)) || old.most)),
+        sign: b.sign === undefined ? old.sign : text(b.sign, 240),
       };
     /* a saved password belongs to one mailbox. Somewhere else it is never tried. */
     if (r.host !== old.host || r.user !== old.user) delete k.pass;
@@ -231,20 +238,14 @@ export const reaching = (o: {
       .formatToParts(t)
       .find((p) => p.type === 'timeZoneName')?.value || r.tz;
 
-  const LINE: Record<Exclude<Say, 'gift' | 'mine'>, [keyof Words, keyof Words]> = {
+  const LINE: Record<Told, [keyof Words, keyof Words]> = {
     new: ['new', 'sNew'],
     yes: ['yes', 'sYes'],
     moved: ['moved', 'sMoved'],
     off: ['off', 'sOff'],
     soon: ['soon', 'sSoon'],
   };
-  const visit = (
-    r: Rules,
-    w: Owner,
-    say: Exclude<Say, 'gift' | 'mine'>,
-    l: Booking[],
-    pay: boolean,
-  ): Made => {
+  const visit = (r: Rules, w: Owner, say: Told, l: Booking[], pay: boolean): Made => {
     const b = l[0]!,
       lang: Lang = isLang(b.lang) ? b.lang : 'en',
       T = WORDS[lang],
@@ -326,6 +327,22 @@ export const reaching = (o: {
       short: fill(T.sGift, { who: w.name, code }),
     };
   };
+  /** For somebody who started and asked to be reminded once. */
+  const halfWords = (r: Rules, w: Owner, h: Half): Made | null => {
+    const lang: Lang = isLang(h.lang) ? h.lang : 'en',
+      T = WORDS[lang],
+      t = r.types.find((x) => x.id === h.type),
+      page = w.book || '';
+    if (!r.on || !page || (!/^https?:/.test(page) && !o.site)) return null;
+    return {
+      ...{ to: h.reply, subject: `${T.half}, ${w.name}`, title: T.half },
+      hello: first(h.name) ? fill(T.hi, { name: first(h.name) }) : '',
+      lead: T.halfLead,
+      rows: [...(t ? [[T.what, t.name] as [string, string]] : []), [T.with, w.name]],
+      link: (/^https?:/.test(page) ? page : o.site + page) + (t ? '?v=' + t.id : ''),
+      ...{ button: T.halfOpen, foot: [T.halfWhy], short: '' },
+    };
+  };
   /** News for the owner. */
   const mine = (r: Rules, me: string, l: Booking[], say: string): Made => {
     const b = l[0]!,
@@ -358,16 +375,23 @@ export const reaching = (o: {
       },
     };
   };
-  const html = (m: Made, colour: string) =>
-    `<!doctype html><html><body style="margin:0;background:#f6eeec;padding:24px 12px;font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#180b12"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;overflow:hidden"><tr><td style="background:${colour};color:#ffffff;padding:28px 28px 26px;font-size:26px;line-height:1.2;font-weight:700">${E(m.title)}</td></tr><tr><td style="padding:24px 28px 28px">${m.hello ? `<p style="margin:0 0 12px">${E(m.hello)}</p>` : ''}${
+  /** Fonts that every mail program has. The one for headings is close to the page's own. */
+  const TYPE = {
+    serif: 'font-family:Georgia,Times New Roman,serif;font-weight:400;letter-spacing:-.01em',
+    poster: 'font-family:Impact,Arial Narrow,Arial,sans-serif;font-weight:400;text-transform:uppercase',
+    mono: 'font-family:Consolas,Menlo,Courier New,monospace;font-weight:700;letter-spacing:-.03em',
+    '': 'font-weight:700',
+  };
+  const html = (m: Made, colour: string, w: Owner, sign: string) =>
+    `<!doctype html><html><body style="margin:0;background:#f6eeec;padding:24px 12px;font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#180b12"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;overflow:hidden"><tr><td style="background:${colour};color:#ffffff;padding:28px 28px 26px;"><div style="font-size:15px;font-weight:600;margin:0 0 8px">${E(w.name)}</div><div style="font-size:26px;line-height:1.2;${TYPE[w.type || '']}">${E(m.title)}</div></td></tr><tr><td style="padding:24px 28px 28px">${m.hello ? `<p style="margin:0 0 12px">${E(m.hello)}</p>` : ''}${
       m.lead
         ? m.lead
             .split(/\n{2,}/)
             .map((p) => `<p style="margin:0 0 16px">${E(p).replace(/\n/g, '<br>')}</p>`)
             .join('')
         : ''
-    }<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${m.rows.map(([k, v]) => `<tr><td style="padding:10px 16px 10px 0;border-top:1px solid #f0e3e2;color:#6d5560;vertical-align:top;width:84px">${E(k)}</td><td style="padding:10px 0;border-top:1px solid #f0e3e2;font-weight:600">${E(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>${m.link ? `<p style="margin:22px 0 6px"><a href="${E(m.link)}" style="display:inline-block;background:${colour};color:#ffffff;text-decoration:none;font-weight:700;padding:14px 24px;border-radius:999px">${E(m.button)}</a></p>` : ''}${m.foot.map((x) => `<p style="margin:14px 0 0;color:#6d5560;font-size:14px">${E(x)}</p>`).join('')}${m.leave ? `<p style="margin:14px 0 0;font-size:14px"><a href="${E(m.leave[1])}" style="color:#6d5560">${E(m.leave[0])}</a></p>` : ''}</td></tr></table></td></tr></table></body></html>`;
-  const plain = (m: Made) =>
+    }<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${m.rows.map(([k, v]) => `<tr><td style="padding:10px 16px 10px 0;border-top:1px solid #f0e3e2;color:#6d5560;vertical-align:top;width:84px">${E(k)}</td><td style="padding:10px 0;border-top:1px solid #f0e3e2;font-weight:600">${E(v).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>${m.link ? `<p style="margin:22px 0 6px"><a href="${E(m.link)}" style="display:inline-block;background:${colour};color:#ffffff;text-decoration:none;font-weight:700;padding:14px 24px;border-radius:999px">${E(m.button)}</a></p>` : ''}${sign ? `<p style="margin:22px 0 0;padding:16px 0 0;border-top:1px solid #f0e3e2">${E(sign).replace(/\n/g, '<br>')}</p>` : ''}${m.foot.map((x) => `<p style="margin:14px 0 0;color:#6d5560;font-size:14px">${E(x)}</p>`).join('')}${m.leave ? `<p style="margin:14px 0 0;font-size:14px"><a href="${E(m.leave[1])}" style="color:#6d5560">${E(m.leave[0])}</a></p>` : ''}</td></tr></table></td></tr></table></body></html>`;
+  const plain = (m: Made, sign: string) =>
     [
       m.title,
       '',
@@ -377,6 +401,7 @@ export const reaching = (o: {
       ...m.rows.map(([k, v]) => `${k}: ${v.replace(/\n/g, ', ')}`),
       '',
       ...(m.link ? [`${m.button}: ${m.link}`, ''] : []),
+      ...(sign ? [sign, ''] : []),
       ...m.foot,
       ...(m.leave ? ['', m.leave.join(': ')] : []),
     ].join('\n');
@@ -403,13 +428,14 @@ export const reaching = (o: {
       await o.mail(b, {
         to: m.to,
         subject: m.subject,
-        text: plain(m),
-        html: html(m, colour),
+        text: plain(m, m.to === r.me ? '' : r.sign),
+        html: html(m, colour, w, m.to === r.me ? '' : r.sign),
         name: w.name,
         back: m.to === r.me ? '' : r.me,
         ...(m.how ? { how: m.how } : {}),
         ...(m.leave ? { leave: m.leave[1] } : {}),
       });
+      if (w.owner) o.used?.(w.owner, 'mail');
       return true;
     }
     const t = texterOf(r, k),
@@ -424,7 +450,10 @@ export const reaching = (o: {
       },
       new URLSearchParams({ To: to, From: t.num, Body: m.short }).toString(),
     );
-    if (x.code >= 200 && x.code < 300) return true;
+    if (x.code >= 200 && x.code < 300) {
+      if (w.owner) o.used?.(w.owner, 'text');
+      return true;
+    }
     if (x.code === 401 || x.code === 403) throw new Oops('The text account did not accept the SID or token.');
     /* a number that cannot get texts, or that asked for no more */
     if (x.code === 400) throw new Never('A text could not go to one number.');
@@ -438,6 +467,10 @@ export const reaching = (o: {
     if (x.say === 'gift') {
       const g = get<Gift>("SELECT * FROM cal_gift WHERE id=? AND cal=? AND state='on'", x.refs, c.id);
       return g?.reply ? giftWords(R, w, g) : null;
+    }
+    if (x.say === 'half') {
+      const h = get<Half>('SELECT * FROM cal_half WHERE id=? AND cal=?', x.refs, c.id);
+      return h ? halfWords(R, w, h) : null;
     }
     const [how = '', ids = ''] = x.say === 'mine' ? x.refs.split(':') : [x.say, x.refs],
       off = how === 'off',
@@ -530,7 +563,7 @@ export const reaching = (o: {
     setTimeout(() => void flush().catch(() => {}), 5).unref();
   };
   /** Something happened to a booking. guest: the visitor did it, so the owner hears about it. Dates of one series share one message. */
-  const tell = (b: Booking, say: Exclude<Say, 'gift' | 'mine' | 'soon'>, guest: boolean): void => {
+  const tell = (b: Booking, say: Exclude<Told, 'soon'>, guest: boolean): void => {
     const r = b.kind && b.reply && on(b.cal);
     if (!r) return;
     for (const [k, pre] of [[say, ''], ...(guest && r.news && r.me ? [['mine', say + ':']] : [])] as [
@@ -562,9 +595,19 @@ export const reaching = (o: {
   const tick = async (): Promise<void> => {
     const now = Date.now();
     run('DELETE FROM cal_sent WHERE day<?', day(now - 2 * DAY));
+    run('DELETE FROM cal_half WHERE at<?', now - REST * DAY);
     for (const x of all<Saved>('SELECT * FROM cal_reach')) {
       const r = of(x);
       if (r.mail === 'off' && r.text === 'off') continue;
+      if (r.mail !== 'off')
+        for (const h of all<Half>(
+          'SELECT * FROM cal_half WHERE cal=? AND sent=0 AND at<? LIMIT 50',
+          ...[x.cal, now - LATER * 6e4],
+        )) {
+          run('UPDATE cal_half SET sent=? WHERE id=?', now, h.id);
+          /* a reminder that is a day late helps nobody */
+          if (now - h.at < DAY) put(x.cal, 'half', h.id);
+        }
       for (const [bit, h] of [
         [1, r.first],
         [2, r.second],

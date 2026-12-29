@@ -12,7 +12,12 @@ export const field = (name: string, words: string, more = ''): string =>
 export const NAME = 'autocomplete="name" maxlength="60"';
 export const REPLY = 'autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120"';
 
-type About = { n: string; w?: string[]; d?: string[]; bye?: { d?: string; t?: string; u?: string } };
+type About = {
+  n: string;
+  w?: string[];
+  d?: string[];
+  bye?: { d?: string; t?: string; u?: string; g?: string };
+};
 let told: About | undefined;
 /** Who the page is about, and what the owner wants to say afterwards. */
 export const about = (): About => {
@@ -70,9 +75,21 @@ export const sheet = (inner: string, cls = '', onShut?: () => void): Sheet => {
   box.showModal();
   return { box, form: box.querySelector('form')!, shut };
 };
+/** The owner wants people to go on to a page of theirs: a moment to read, then on. A tap anywhere stops it. */
+export const goOn = (f: HTMLElement, b?: { u?: string; g?: string }): void => {
+  if (!b?.g || !b.u) return;
+  const u = b.u;
+  f.querySelector('h2')!.insertAdjacentHTML(
+    'afterend',
+    `<p>You go on to ${E(new URL(u).hostname.replace(/^www\./, ''))} in a moment.</p>`,
+  );
+  const t = setTimeout(() => location.assign(u), 3500);
+  f.addEventListener('click', () => clearTimeout(t), { once: true });
+};
 /** The last screen: it worked, and what the owner wants to add. */
 export const done = (s: Sheet, title: string, words: string, own = false): void => {
   const b = own ? about().bye : undefined;
   s.form.innerHTML = `${X}<h2 tabindex="-1">${E(title)}</h2><p>${E(b?.d || words)}</p>${b?.d ? `<p>${E(words)}</p>` : ''}${b?.u ? `<a class="b" href="${E(b.u)}" target="_blank" rel="noopener">${E(b.t!)}</a>` : ''}<button type="button" class="${b?.u ? 'lkt' : 'b'} mx">Done</button>`;
+  goOn(s.form, b);
   s.form.querySelector('h2')!.focus();
 };

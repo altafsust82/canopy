@@ -1,9 +1,12 @@
 /* What the app holds while somebody works on their page, and what the server tells it. */
+import type { Terms } from '../terms.ts';
 import type { Kind } from '../page/library.ts';
+import type { Me } from '../page/types.ts';
 import type {
   Block,
   BlockKind,
   Bye,
+  Foot,
   Detail,
   Moment,
   Note,
@@ -28,6 +31,7 @@ export type Step =
   | 'which'
   | 'bring'
   | 'bringing'
+  | 'speak'
   | 'keep'
   | 'inbox'
   | 'people'
@@ -42,6 +46,9 @@ export type Step =
   | 'write'
   | 'mailbox'
   | 'copies'
+  | 'rooms'
+  | 'pages'
+  | 'page1'
   | 'events'
   | 'event';
 
@@ -68,6 +75,21 @@ export type Copy1 = {
   job: string;
   photo: string;
   line: string;
+  /** A page as it was published, and what was new then. */
+  past?: boolean;
+  new?: string[];
+};
+/** A draft shown to somebody, with the notes they left. */
+export type Room1 = {
+  code: string;
+  name: string;
+  at: number;
+  opened: number;
+  last: number;
+  okay?: string;
+  okayAt?: number;
+  changed?: boolean;
+  pins: { id: string; at: string; body: string; name: string; made: number; done: boolean }[];
 };
 export type NewsDraft = { subject: string; body: string; url: string; label: string };
 /** Everything about letters: what they leave with, what leaves by itself, who wants news, and what was sent. */
@@ -142,6 +164,17 @@ export type Saved = {
   pics: Record<string, Pic>;
   order: boolean;
   hand: boolean;
+  clap: boolean;
+  fx: string;
+  map: boolean;
+  fast: boolean;
+  pace: string;
+  mood: string;
+  stick: string;
+  face: string;
+  css: string;
+  foot?: Foot;
+  terms: Terms;
   extra: Block[];
   pin: string;
   bye: Bye;
@@ -179,6 +212,8 @@ export type Account = {
   password: boolean;
   seats: number;
   linked: string[];
+  /** Accounts elsewhere that are connected. `again`: they took our access away. */
+  ties: (NonNullable<Me['tied']>[number] & { again: boolean })[];
   /** A code after the password is on, and the devices with a passkey. */
   steps: boolean;
   keys: { id: string; name: string; at: number }[];
@@ -217,6 +252,14 @@ export type Mine = {
   bad: string[];
   /** How often assistants came in the last 7 days. */
   bots: number;
+  /** Notes on a shared draft that the owner has not seen. */
+  talked?: number;
+  /** How fast they usually answer, once that is known. */
+  quick?: string;
+  /** Which parts people looked at in the last 30 days, once enough came. */
+  read?: Read;
+  /** Assistants act unusually in the last hour. */
+  odd?: { why: 'many' | 'fail'; n: number; who: string };
   /** How many messages became work. */
   won: number;
   /** Notes and reviews that wait for a yes, and people on a waiting list who were not told yet. */
@@ -225,6 +268,14 @@ export type Mine = {
   /** What came in from others and shows on the page. */
   alive: {
     posts?: Record<string, Post[]>;
+    clubs?: State['clubs'];
+    pals?: State['recs'];
+    going?: Record<string, number>;
+    issue?: Post;
+    claps?: Record<string, Record<string, number>>;
+    tied?: Me['tied'];
+    counts?: Me['counts'];
+    air?: { u: string; t: string; until: number };
     notes?: Note[];
     said?: Said[];
     /** Lists of posts that stopped answering, and when they last did. */
@@ -237,9 +288,19 @@ export type Who = {
   page: Mine | null;
   follows?: number;
   with?: { id: string; name: string }[];
+  /** Accounts elsewhere this Canopy can connect. */
+  ties?: { id: string; name: string }[];
+  /** This Canopy can ask Claude for help with words. */
+  mind?: boolean;
+  /** Wallets it can make a card for. */
+  cards?: ('apple' | 'google')[];
   base?: string;
   /** Versions of the calendar's files. */
   calv?: { css: string; js: string };
+  /** Set when the answer is about a page of somebody else. */
+  care?: Care;
+  /** How many pages they look after. */
+  cares?: number;
 };
 export type Message = {
   id: string;
@@ -280,6 +341,8 @@ export type Message = {
   warn?: boolean;
   /** A link for a review was made, and whether they wrote one. */
   asked?: 0 | 1 | 2;
+  /** Where their order is, and the private link that says so. */
+  parcel?: { state: string; url: string; note: string; link: string; at: number; file: string; free: number };
   /** An answer being written, before it is sent. */
   txt?: string;
 };
@@ -306,6 +369,56 @@ export type Crowd = {
   }[];
 };
 export type People = { following: Someone[]; followers: Someone[]; all: number };
+export type Role = 'owner' | 'admin' | 'editor' | 'reviewer' | 'reader';
+export type Care = {
+  id: string;
+  role: Role;
+  ask?: string;
+  askAt?: number;
+  until?: number;
+  away?: boolean;
+  held?: boolean;
+};
+/** One of the pages they look after. */
+export type Page1 = {
+  id: string;
+  name: string;
+  job: string;
+  town: string;
+  photo: string;
+  slug: string;
+  live: boolean;
+  changed: boolean;
+  mine: boolean;
+  role: Role;
+  folder: string;
+  away: boolean;
+  ask?: string;
+  until?: number;
+  views: number;
+  taps: number;
+  msgs: number;
+  unread: number;
+  calls: number;
+  books: number;
+  won: number;
+  held: boolean;
+};
+export type Did = { who: string; what: string; at: number; page?: string };
+export type Pages = { pages: Page1[]; feed: Did[] };
+export type Team = {
+  id: string;
+  role: Role;
+  people: { id: string; name: string; role: Role; me: boolean }[];
+  keys: { code: string; role: string; url: string; pages: number }[];
+  report: string;
+  mail: string;
+  foot?: Foot;
+  feed: Did[];
+};
+export type Read = { n: number; l: { k: string; seen: number; taps: number }[] };
+/** A part kept to use again. */
+export type Bit1 = { id: string; name: string; k: BlockKind; n: number; at: number };
 export type Numbers = {
   days: number;
   views: number;
@@ -331,6 +444,8 @@ export type Numbers = {
   /** Visits by people, and what assistants asked. */
   each: [day: string, people: number, bots: number][];
   bots: number;
+  /** Which parts people looked at, of the visits that stayed a moment. */
+  read?: Read;
 };
 /** What was found on a page they bring over. */
 export type Found = {
@@ -359,9 +474,17 @@ export type Found = {
   story?: { t: string; b: string }[];
   /** Lists that keep themselves up to date: projects at GitHub, published work at ORCID, new music. */
   feeds?: { u: string; t: string; posts: Post[] }[];
+  /** What customers said, and the stars, from Google. */
+  said?: { d: string; t: string; s: string; r: number }[];
+  score?: { s: string; v: string; n: string; u: string };
+  /** How often published work is cited, and with whom they write, from OpenAlex. */
+  nums?: { v: string; t: string }[];
+  mates?: string;
   /** The pages it was read from, and which of them gave each item. */
   src?: string[];
   from?: Record<string, number>;
+  /** What another of the pages says instead. */
+  alts?: Partial<Record<'name' | 'line' | 'town' | 'mail' | 'tel', { v: string; i: number }[]>>;
   /** Pages that did not open. `link`: added as a link only. */
   missed?: { u: string; link: boolean }[];
   /** They came from Buffer: a code for a free first year. */
@@ -413,6 +536,12 @@ export type State = {
   user: Account | null;
   page: Mine | null;
   with: { id: string; name: string }[];
+  ties: { id: string; name: string }[];
+  mind: boolean;
+  cards: ('apple' | 'google')[];
+  /** Places of a business on Google to choose from, and which connected account is open. */
+  places: { id: string; t: string; a: string }[] | null;
+  tieOpen: string;
   base: string;
   follows?: number;
   /** Save over what another device saved. */
@@ -462,6 +591,8 @@ export type State = {
   mf: 'ask' | 'wait' | 'later' | 'done';
   mq: string;
   mo: string;
+  /** Whoever the next proposal is for. */
+  dealTo: Message | null;
   mb: boolean;
   ready: Ready[];
   /** The name of a ready answer being saved, or null. `rx`: taking some away. */
@@ -489,7 +620,18 @@ export type State = {
   shy: boolean;
   /** For assistants: only hours and forms, what they should know, and parts they do not get. */
   less: boolean;
+  /** Everything with the person whose message is open. */
+  one: {
+    id: string;
+    all: boolean;
+    list: { at: number; k: string; t: string; s?: string; id?: string }[];
+    since: number;
+    ways: string[];
+    maybe: { name: string; reply: string; n: number }[];
+  } | null;
   hint: string;
+  /** What assistants keep to when somebody asks for a price. */
+  terms: Terms;
   mute: string[];
   adult: boolean;
   /** Signing in: the ticket for the second step, and a spare code instead. */
@@ -506,6 +648,7 @@ export type State = {
   /** The page as assistants get it, and whether that list is open. */
   sees: Sees | null;
   seeing: boolean;
+  tmo: boolean;
   /** The link being written: which one, its words, its address. */
   mi: number;
   mt: string;
@@ -520,7 +663,11 @@ export type State = {
   /** Five looks to choose from instead of three. */
   five: boolean;
   /** Which way of bringing a page is open, and the name of the old Google site. */
-  bk: '' | 'google' | 'cv' | 'cards';
+  bk: '' | 'google' | 'cv' | 'cards' | 'told';
+  /** What they said or typed to start a page. */
+  told: string;
+  /** Projects found on their own website, before they choose. */
+  sites: { t: string; b: string; u: string; pic: string; on: boolean }[] | null;
   bg: string;
   /** Messages: the most promising first. */
   hot: boolean;
@@ -541,7 +688,41 @@ export type State = {
   pics: Record<string, Pic>;
   order: boolean;
   hand: boolean;
+  clap: boolean;
+  fx: string;
+  map: boolean;
+  fast: boolean;
+  pace: string;
+  mood: string;
+  stick: string;
+  /** The box with stickers is open. */
+  sko: boolean;
+  face: string;
+  css: string;
+  foot?: Foot;
   copies: Copy1[] | null;
+  bits: Bit1[] | null;
+  /** Pictures a team shares, and the one that is open. */
+  stock: Shared[] | null;
+  shelf: string;
+  /** Set while the page of somebody else is open. */
+  care: Care | null;
+  /** How many pages they look after. */
+  cares: number;
+  pages: Pages | null;
+  team: Team | null;
+  /** Which page is open, what is looked for, and which folder. */
+  pgo: string;
+  pgq: string;
+  fold: string;
+  many: boolean;
+  sel: string[];
+  pgp: '' | 'style' | 'fold' | 'team';
+  pgadd: boolean;
+  pgall: boolean;
+  /** Show on the preview how many people see each part. */
+  heat: boolean;
+  rooms: Room1[] | null;
   evs: Event1[] | null;
   evt: { event: Event1; seats: Seat1[] } | null;
   /** The parts they added, the code for private ones, and which part is open in the editor. */
@@ -551,6 +732,8 @@ export type State = {
   ban: string;
   /** Newest posts that were looked up while editing. */
   posts: Record<string, Post[]>;
+  clubs: Record<string, { n: number; on: number }>;
+  recs: Record<string, { n: string; j: string; p: string }>;
   /** The QR code of one part, or of the whole page. */
   qp: BlockKind | '';
   blk: BlockKind | '';
@@ -589,6 +772,11 @@ export type Desk = (
     money: string;
     amount: (typed: unknown) => number;
     changed: () => void;
+    only?: 'reach';
+    head?: Record<string, string>;
+    deal?: { name: string; reply: string; title?: string };
+    dealt?: (link: string) => void;
+    review?: (booking: string) => Promise<string>;
   },
 ) => void;
 declare global {
@@ -611,3 +799,4 @@ export type SharePart = {
   had: boolean;
   card: string;
 };
+export type Shared = { id: string; name: string; at: number; mine: boolean };

@@ -1,6 +1,7 @@
 /* Canopy Calendar, the visitor's side: choose a visit, a day and a time, then change or cancel it from a private link. */
 import { E, Fault, ask } from '../shared/html.ts';
-import { checkCode, checkDates, drawForm, drawQueue, drawWaiting } from './form.ts';
+import { checkCode, checkDates, drawForm, drawQueue, drawWaiting, redrawSum } from './form.ts';
+import { hold } from './hold.ts';
 import { languages, said, speak, t } from '../shared/say.ts';
 import { buy, drawGive, giftPage, redrawFace } from './gift.ts';
 import {
@@ -20,17 +21,18 @@ import {
 import { poll } from './poll.ts';
 import { whence } from './whence.ts';
 import { drawTicket } from './ticket.ts';
-import { drawTried, type Tried } from './try.ts';
-import { drawTypes } from './types.ts';
+import { backFromPay, drawTried, tryPay, type Tried } from './try.ts';
+import { drawRoute, drawTypes } from './types.ts';
 import { drawWhen, load } from './when.ts';
 
-const choose = async (i: number): Promise<void> => {
+const choose = async (i: number, staff = ''): Promise<void> => {
   Object.assign(S, {
     type: S.info!.types[i]!,
     day: '',
     time: 0,
-    staff: '',
+    staff,
     n: 1,
+    area: '',
     extras: [],
     weeks: 0,
     dates: [],
@@ -51,6 +53,26 @@ const shift = (n: number) => {
 const changed = (focus: string) => {
   S.time = 0;
   void drawWhen(true, focus);
+};
+/* somebody else was faster: back to the times, and say so */
+const taken = async (words: string) => {
+  S.months.clear();
+  Object.assign(S, { time: 0, dates: [], weeks: 0, hold: { key: '', until: 0 } });
+  await drawWhen(true);
+  const n = document.createElement('p');
+  n.className = 'cc-err';
+  n.setAttribute('role', 'alert');
+  n.textContent = words;
+  find('h1')?.after(n);
+  top();
+};
+/** One reminder for later, or none after all. */
+const nudge = (): void => {
+  if (!S.form.reply?.includes('@') || !S.type) return;
+  ask('POST', 'half', {
+    ...{ who: S.who, reply: S.form.reply, name: S.form.name || '', type: S.type.id, lang: said },
+    ...(S.nudge ? {} : { off: true }),
+  }).catch(() => {});
 };
 const show = (b: Ticket, fresh = false) => {
   drawTicket(b, fresh);
@@ -78,7 +100,10 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
         ...(S.info!.once ? { once: url.get('o') } : {}),
         ...(S.made ? { made: S.made } : {}),
         ...{ staff: S.staff, n: S.n, extras: S.extras, answers: S.answers, agree: S.agree },
+        ...{ area: S.area, hold: S.hold.key },
+        ...(S.type!.pick && S.form.pay ? { pay: Number(S.form.pay.replace(',', '.')) } : { pay: '' }),
       });
+    S.hold = { key: '', until: 0 };
     if (o.tried) return drawTried({ ...o, tried: o.tried });
     if (!o.key) return;
     S.key = o.key;
@@ -88,17 +113,7 @@ const send = async (b: HTMLButtonElement): Promise<void> => {
   } catch (e) {
     const x = e as Fault;
     if (x.at !== 'start') return say(x.message, x.at);
-    S.months.clear();
-    S.time = 0;
-    S.dates = [];
-    S.weeks = 0;
-    await drawWhen(true);
-    const n = document.createElement('p');
-    n.className = 'cc-err';
-    n.setAttribute('role', 'alert');
-    n.textContent = x.message;
-    find('h1')?.after(n);
-    top();
+    await taken(x.message);
   } finally {
     b.disabled = false;
   }
@@ -123,6 +138,11 @@ const cancel = async (b: HTMLButtonElement, all: boolean): Promise<void> => {
 
 const act: Record<string, (b: HTMLButtonElement) => unknown> = {
   types() {
+    if (S.info!.route) drawRoute();
+    else drawTypes();
+    top();
+  },
+  all() {
     drawTypes();
     top();
   },
@@ -218,6 +238,7 @@ const act: Record<string, (b: HTMLButtonElement) => unknown> = {
     }
   },
   retry: () => location.reload(),
+  trypay: (b) => tryPay(b, S.tried as Ticket & { tried: Tried }),
   cancel: (b) => cancel(b, false),
   cancelall: (b) => cancel(b, true),
 };
@@ -237,13 +258,23 @@ booking?.addEventListener('click', (e) => {
     d = b?.dataset;
   if (!b || !d || b.disabled) return;
   if (d.type) void choose(+d.type);
-  else if (d.day) void tapDay(d.day);
+  if (d.way) {
+    const x = S.info!.route!.l[+d.way]!;
+    void choose(
+      S.info!.types.findIndex((k) => k.id === x.type),
+      x.staff,
+    );
+  } else if (d.day) void tapDay(d.day);
   else if (d.time) {
     S.time = +d.time;
     S.weeks = 0;
     S.dates = [];
     drawForm();
     top();
+    void hold(taken);
+  } else if (d.area !== undefined) {
+    S.area = d.area;
+    changed(`[data-area="${CSS.escape(d.area)}"]`);
   } else if (d.staff !== undefined) {
     S.staff = d.staff;
     changed(`[data-staff="${d.staff}"]`);
@@ -268,7 +299,12 @@ const keep = (e: Event) => {
   const t = e.target as HTMLInputElement;
   if (!t.name) return;
   if (t.name === 'agree') S.agree = t.checked;
-  else if (t.name.startsWith('q-')) S.answers[t.name.slice(2)] = t.type === 'checkbox' ? t.checked : t.value;
+  else if (t.name === 'nudge') {
+    if (e.type !== 'change') return;
+    S.nudge = t.checked;
+    nudge();
+  } else if (t.name.startsWith('q-'))
+    S.answers[t.name.slice(2)] = t.type === 'checkbox' ? t.checked : t.value;
   else if (t.name === 'weeks' || t.name === 'times') {
     if (e.type !== 'change') return;
     S[t.name] = +t.value;
@@ -276,6 +312,13 @@ const keep = (e: Event) => {
     return;
   } else {
     S.form[t.name] = t.value;
+    /* a reminder goes by email, so it is only offered then. And it follows the address. */
+    if (t.name === 'reply') {
+      const l = find('.cc-nudge');
+      if (l) l.hidden = !t.value.includes('@');
+      if (e.type === 'change' && S.nudge) nudge();
+    }
+    if (t.name === 'pay') redrawSum();
     if (t.name === 'pass' && e.type === 'change') void checkCode();
     if (t.name === 'sum' || t.name === 'to') redrawFace();
   }
@@ -308,6 +351,7 @@ const prepared = async (at: number, h: URLSearchParams) => {
     S.time = at;
     S.form = { name: (h.get('name') || '').slice(0, 60), reply: (h.get('reply') || '').slice(0, 120) };
     drawForm();
+    void hold(taken);
   } else {
     S.months.clear();
     await drawWhen(true);
@@ -317,6 +361,7 @@ const prepared = async (at: number, h: URLSearchParams) => {
 const start = async () => {
   try {
     if (root.dataset.gift) return await giftPage(root.dataset.gift);
+    if (root.dataset.try !== undefined && backFromPay(url.get('practice'))) return;
     if (S.key) {
       title(() => t('Your booking'));
       return drawTicket(await ask<Ticket>('GET', 'booking?t=' + S.key));
@@ -333,7 +378,14 @@ const start = async () => {
     const w = url.get('type'),
       v = url.get('v'),
       l = S.info.types,
-      i = l.length === 1 ? 0 : v ? l.findIndex((x) => x.id === v) : w ? l.findIndex((x) => x.name === w) : -1,
+      i =
+        l.filter((x) => !x.hidden).length === 1 && !S.info.route
+          ? 0
+          : v
+            ? l.findIndex((x) => x.id === v)
+            : w
+              ? l.findIndex((x) => x.name === w)
+              : -1,
       h = new URLSearchParams(location.hash.slice(1)),
       at = Number(h.get('at')),
       code = (h.get('code') || '').slice(0, 24);
@@ -341,7 +393,7 @@ const start = async () => {
       S.form.pass = code;
       history.replaceState(null, '', location.pathname + location.search);
     }
-    if (i < 0) return drawTypes();
+    if (i < 0) return S.info.route ? drawRoute() : drawTypes();
     await choose(i);
     if (at) await prepared(at, h);
   } catch (e) {

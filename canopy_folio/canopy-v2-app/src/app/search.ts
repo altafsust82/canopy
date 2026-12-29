@@ -54,11 +54,12 @@ export const best = (q: string) => {
   return h && (h[0] === 9 || (h[0] >= 5 && norm(q).length > 2)) ? h[1] : '';
 };
 
-export const land = (() => {
+/* the list of countries is slow to make on a phone, so only when a country has to be named */
+let lands: Intl.DisplayNames | undefined;
+export const land = (c: string): string => {
   try {
-    const d = new Intl.DisplayNames(['en'], { type: 'region' });
-    return (c: string): string => d.of(c) || c;
+    return (lands ??= new Intl.DisplayNames(['en'], { type: 'region' })).of(c) || c;
   } catch {
-    return (c: string): string => c;
+    return c;
   }
-})();
+};

@@ -3,10 +3,12 @@ import * as Rules from '../rules.ts';
 import { $ } from './dom.ts';
 import { draw } from './draw.ts';
 import { nav } from './nav.ts';
-import { S, who } from './state.ts';
+import { FOR, S, who } from './state.ts';
 import { api, took } from './api.ts';
 import { money } from './forms/fields.ts';
+import { keep1 } from './acts/inbox.ts';
 import { say } from './say.ts';
+import type { Message } from './types.ts';
 
 let warmed = false;
 /** Fetches the calendar's screens while nothing else happens, so opening it does not start with an empty page. */
@@ -24,6 +26,9 @@ export const warm = () => {
     document.head.append(l);
   }
 };
+
+/** A proposal was made for somebody who wrote: their message moves on to "Quoted". */
+const dealt = (m: Message) => () => void keep1(m, { stage: 'quote' }).catch(() => {});
 
 /* the calendar's own screens, loaded only when they are opened */
 export const desk = async (only?: 'reach') => {
@@ -49,11 +54,21 @@ export const desk = async (only?: 'reach') => {
     }
   }
   const e = $('#cd');
+  const to = S.dealTo;
+  S.dealTo = null;
   if (e) {
     globalThis.CanopyDesk!(e, {
       ...(only ? { only } : {}),
+      ...(to
+        ? {
+            deal: { name: to.name, reply: to.reply, title: to.about },
+            dealt: dealt(to),
+          }
+        : {}),
       who: S.user!.id,
+      ...(FOR ? { head: { 'x-canopy-for': FOR } } : {}),
       types: S.on,
+      review: async (booking) => (await api('POST', '/api/reviews/ask', { booking })).link,
       link: S.page!.url + '/book',
       cash: money,
       money: Rules.moneyOf(S.page!.draft.cc || S.cc),

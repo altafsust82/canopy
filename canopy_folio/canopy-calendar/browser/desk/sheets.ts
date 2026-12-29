@@ -1,6 +1,7 @@
 /* What opens over the desk: one booking, a class, a new booking, blocked time, another time, a client. */
 import { E, addDays, icon } from '../shared/html.ts';
 import { reminder, staffName } from './bookings.ts';
+import { tableField } from './tables.ts';
 import {
   PLACE,
   len,
@@ -49,10 +50,10 @@ export const card = (K: Desk, b: Visit): string => {
         : '',
     came =
       b.status === 'ok' && b.start < now
-        ? `<div class="cd-tabs" role="group" aria-label="Did they come?"><button data-mark="${b.id},came" aria-pressed="${b.mark === 'came'}">They came</button><button data-mark="${b.id},missed" aria-pressed="${b.mark === 'missed'}">Did not come</button></div><label class="cd-f"><span>What did this visit bring in? Only you see it</span><input data-paid="${b.id}" inputmode="decimal" maxlength="14" placeholder="0" value="${b.paid || ''}"></label>`
+        ? `<div class="cd-tabs" role="group" aria-label="Did they come?"><button data-mark="${b.id},came" aria-pressed="${b.mark === 'came'}">They came</button><button data-mark="${b.id},missed" aria-pressed="${b.mark === 'missed'}">Did not come</button></div><label class="cd-f"><span>What did this visit bring in? Only you see it</span><input data-paid="${b.id}" inputmode="decimal" maxlength="14" placeholder="0" value="${b.paid || ''}"></label>${K.opt.review && b.end < now && b.mark !== 'missed' && b.reply ? `<div class="cd-ac cd-soft" data-rv><button data-review="${b.id}">Ask for a review</button></div>` : ''}`
         : '';
-  return `${head(when, E(b.name))}<dl>${row('Visit', E([b.kind, ...b.extras].join(', ')) + ', ' + PLACE[b.place].toLowerCase())}${b.n > 1 ? row('People', String(b.n)) : ''}${row('With', E(staffName(K, b.staff)))}${row('Address', E(b.addr))}${row('Contact', E(b.reply))}${b.price || b.pass || b.gift ? row('Price', [b.price ? E(K.price(b.price)) : '', b.pass ? 'with a pass' : '', b.gift ? E(K.price(b.gift)) + ' by gift card' : ''].filter(Boolean).join(', ')) : ''}${b.card === 'paid' ? row('Card', `${E(K.price(b.total))} paid`) : b.card === 'open' && b.status === 'ok' ? row('Card', `not paid yet${b.due ? `, kept until ${K.clock(b.due)}` : ''}`) : ''}${b.answers.map(([q, a], i) => row(i ? '&nbsp;' : 'Asked', `<small>${E(q)}</small>${E(a)}`)).join('')}${row('Came from', E([b.via, b.camp].filter(Boolean).join(', ')))}${row('Prepared', b.helper ? 'with ' + E(b.helper) : '')}${row('Code', E(b.code))}${row('Note', E(b.note))}${series > 1 ? row('Repeats', `${series} dates from here`) : ''}${b.status === 'off' ? row('Status', 'Cancelled') : ''}</dl>
-  ${lost(b) ? `<p class="cd-warn">${icon.card}<span><b>Paid, but the time was gone</b>Give the money back in Invoice Optic, or offer another time.</span></p>` : ''}${acts ? `<div class="cd-ac">${acts}</div>` : ''}${came}${remind}
+  return `${head(when, E(b.name))}<dl>${row('Visit', E([b.kind, ...b.extras].join(', ')) + ', ' + PLACE[b.place].toLowerCase())}${b.n > 1 ? row('People', String(b.n)) : ''}${row('With', E(staffName(K, b.staff)))}${row('Address', E(b.addr))}${row('Contact', E(b.reply))}${b.price || b.pass || b.gift ? row('Price', [b.price ? E(K.price(b.price)) : '', b.pass ? 'with a pass' : '', b.gift ? E(K.price(b.gift)) + ' by gift card' : ''].filter(Boolean).join(', ')) : ''}${b.table ? row('Table', E(b.table)) : ''}${b.card === 'paid' ? row('Card', `${E(K.price(b.paid + b.back || b.total))} paid${b.dep ? ` as a deposit, ${E(K.price(Math.round((b.price - b.dep) * 100) / 100))} at the visit` : ''}${b.back ? `<br>${E(K.price(b.back))} given back` : ''}`) : b.card === 'open' && b.status === 'ok' ? row('Card', `not paid yet${b.due ? `, kept until ${K.clock(b.due)}` : ''}`) : ''}${b.answers.map(([q, a], i) => row(i ? '&nbsp;' : 'Asked', `<small>${E(q)}</small>${E(a)}`)).join('')}${row('Came from', E([b.via, b.camp].filter(Boolean).join(', ')))}${row('Prepared', b.helper ? 'with ' + E(b.helper) : '')}${row('Code', E(b.code))}${row('Note', E(b.note))}${series > 1 ? row('Repeats', `${series} dates from here`) : ''}${b.status === 'off' ? row('Status', 'Cancelled') : ''}</dl>
+  ${lost(b) ? `<p class="cd-warn">${icon.card}<span><b>Paid, but the time was gone</b>${b.back ? 'You gave money back.' : 'Give the money back, or offer another time.'}</span></p>` : ''}${acts ? `<div class="cd-ac">${acts}</div>` : ''}${b.card === 'paid' && K.S.D.pay ? `<div class="cd-ac cd-soft">${b.receipt ? `<a href="${E(b.receipt)}" target="_blank" rel="noopener">Receipt</a>` : ''}<button data-refund="${b.id}">Give money back</button></div>` : ''}${came}${remind}
   <div class="cd-mini">${b.person ? `<button data-client="${E(b.person)}">All visits of ${E(b.name.split(' ')[0])}</button>` : ''}${ahead && b.status === 'ok' ? `<button data-no="${b.id}">Cancel visit</button>${series > 1 ? `<button data-no="${b.id}" data-every="1">Cancel all ${series}</button>` : ''}` : ''}</div>`;
 };
 
@@ -93,8 +94,8 @@ export const adding = (K: Desk, o: Start = {}): string => {
   )}</select></label>
   <div class="cd-2">${field('d', 'Day', o.day || (K.S.day >= today ? K.S.day : today), `type="date" min="${addDays(today, -30)}"`)}${field('a', 'Time', o.time || '10:00', 'type="time"')}</div>
   ${field('name', 'Name', o.name || '', 'maxlength="60" autocomplete="off"')}${field('reply', 'Email or phone (optional)', o.reply || '', 'maxlength="120" autocomplete="off" autocapitalize="off"')}
-  ${staffField(K, o.staff || '', 'Whoever is free')}
-  <details class="cd-opt"><summary>More</summary><div class="cd-2">${field('mins', 'Minutes', String(t.mins), 'inputmode="numeric" maxlength="4"')}${field('n', 'People', String(o.n || 1), 'inputmode="numeric" maxlength="3"')}</div>
+  ${K.S.R.tables.length ? `<div class="cd-2">${field('n', 'People', String(o.n || 2), 'inputmode="numeric" maxlength="3"')}${tableField(K, '', 'The one that fits')}</div>` : ''}${staffField(K, o.staff || '', 'Whoever is free')}
+  <details class="cd-opt"><summary>More</summary><div class="cd-2">${field('mins', 'Minutes', String(t.mins), 'inputmode="numeric" maxlength="4"')}${K.S.R.tables.length ? '' : field('n', 'People', String(o.n || 1), 'inputmode="numeric" maxlength="3"')}</div>
   <div class="cd-2"><label><span>Repeat</span><select name="weeks">${opts(
     [
       [0, 'Just once'],
@@ -118,7 +119,7 @@ export const blocking = (K: Desk): string => {
 };
 export const shifting = (K: Desk, b: Visit): string => {
   const time = new Date(b.start + K.offset(b.start)).toISOString().slice(11, 16);
-  return `${head('Now: ' + E(K.title(b.start)) + ', ' + K.clock(b.start), 'Change the time')}<form data-f="shift" data-id="${b.id}" class="cd-form"><div class="cd-2">${field('d', 'Day', K.ymd(b.start), 'type="date"')}${field('a', 'Time', time, 'type="time"')}</div>${staffField(K, b.staff, '')}<p class="cd-h">${told(K, b.reply) ? E(b.name) + ' gets a message with the new time.' : E(b.name) + ' is not told automatically. Please let them know.'}</p>${foot('Move it')}</form>`;
+  return `${head('Now: ' + E(K.title(b.start)) + ', ' + K.clock(b.start), 'Change the time')}<form data-f="shift" data-id="${b.id}" class="cd-form"><div class="cd-2">${field('d', 'Day', K.ymd(b.start), 'type="date"')}${field('a', 'Time', time, 'type="time"')}</div>${b.tab ? tableField(K, b.tab, 'Another that fits') : staffField(K, b.staff, '')}<p class="cd-h">${told(K, b.reply) ? E(b.name) + ' gets a message with the new time.' : E(b.name) + ' is not told automatically. Please let them know.'}</p>${foot('Move it')}</form>`;
 };
 export const waitStart = (K: Desk, w: Waiting): Start => ({
   ...{ type: w.type, day: K.ymd(w.free), name: w.name, reply: w.reply, staff: w.staff, n: w.n, wait: w.id },
@@ -133,8 +134,8 @@ export const client = (K: Desk, c: Client, l: Visit[] | null): string => {
     c.off ? `${c.off} cancelled` : '',
     c.paid ? `${K.cash(c.paid)} brought in` : '',
   ].filter(Boolean);
-  return `${head(E(facts.join(', ')), E(c.name))}<dl>${row('Contact', E(c.reply))}</dl><div class="cd-ac">${reach(c.reply)}<button data-again="${E(c.person)}">Book again</button></div>
+  return `${head(E(facts.join(', ')), E(c.name))}<dl>${row('Contact', E(c.reply))}</dl><div class="cd-ac">${reach(c.reply)}<button data-again="${E(c.person)}">Book again</button>${K.S.D.pay ? `<button data-deal="${E(c.person)}">Proposal</button>` : ''}</div>
   <label class="cd-f"><span>Private note. Only you see it</span><textarea data-note="${E(c.person)}" rows="3" maxlength="1000" placeholder="Likes the window seat">${E(c.note)}</textarea></label>
-  <h3>Visits</h3>${l ? `<div class="cd-tl">${l.map((b) => `<button class="cd-old${b.start > Date.now() && b.status !== 'off' ? ' on' : ''}" data-b="${b.id}"><b>${K.z({ day: 'numeric', month: 'short', year: 'numeric' }).format(b.start)}, ${K.clock(b.start)}</b>${E(b.kind)}, ${len((b.end - b.start) / 6e4)}${b.status === 'off' ? ', cancelled' : b.mark === 'missed' ? ', did not come' : ''}</button>`).join('')}</div>` : '<p class="cd-p">Looking…</p>'}
+  <h3>Visits</h3>${l ? `<div class="cd-tl">${l.map((b) => `<button class="cd-old${b.start > Date.now() && b.status !== 'off' ? ' on' : ''}" data-b="${b.id}"><b>${K.z({ day: 'numeric', month: 'short', year: 'numeric' }).format(b.start)}, ${K.clock(b.start)}</b>${E(b.kind)}, ${len((b.end - b.start) / 6e4)}${b.status === 'off' ? ', cancelled' : b.mark === 'missed' ? ', did not come' : ''}${b.card === 'paid' ? ', paid by card' : ''}${b.back ? ', ' + E(K.price(b.back)) + ' given back' : ''}</button>`).join('')}</div>` : '<p class="cd-p">Looking…</p>'}
   <div class="cd-mini"><button data-forget="${E(c.person)}">Forget this client</button></div>`;
 };

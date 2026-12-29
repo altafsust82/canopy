@@ -72,14 +72,14 @@ export const polls = (K: Desk): string => {
 
 export const signals = (K: Desk): string => {
   const { D } = K.S;
-  return `<h2 tabindex="-1">Signals to other software</h2><p class="cd-p">Tells another program when somebody books, moves, cancels or joins the waiting list, and a day before each visit. With Zapier or Make you can turn that into an email, a text or a row in a sheet.</p>${D.hooks
+  return `<h2 tabindex="-1">Signals to other software</h2><p class="cd-p">Tells another program when somebody books, moves, cancels, stops halfway or joins the waiting list, and a day before each visit. Slack, Discord and Microsoft Teams show it as a line of text. With Zapier or Make you can turn it into an email or a row in a sheet. What does not arrive is sent again.</p>${D.hooks
     .map(
       (h) =>
         `<div class="cd-hook"><div class="cd-lk${h.err ? ' bad' : ''}"><i aria-hidden="true"></i><span><b>${E(new URL(h.url).host)}</b><small>${h.err ? E(h.err) + ' We try again.' : h.ok ? 'Last sent ' + K.short(h.ok) + ', ' + K.clock(h.ok) : 'Nothing sent yet'}</small></span><button data-unhook="${h.id}" aria-label="Remove ${E(new URL(h.url).host)}">${icon.x}</button></div><div class="cd-ac cd-soft"><button data-tryhook="${h.id}">Send a test</button></div><details><summary>For a developer</summary><p class="cd-h">Each signal is signed. X-Canopy-Signature is sha256= and the HMAC of the time, a dot and the body, with this secret:</p><div class="cd-feed"><code>${h.secret}</code><button data-a="copy">Copy</button></div></details></div>`,
     )
     .join(
       '',
-    )}${D.hooks.length < 5 ? `<form data-f="hook" class="cd-form"><label><span>Address of the other program</span><input name="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="600" placeholder="https://hooks.zapier.com/…"></label><p class="cd-h">It receives names and contact details of people who book. Only use a program you trust.</p><p class="cd-err" role="alert"></p><button class="cd-btn w">Add this address</button></form>` : ''}`;
+    )}${D.hooks.length < 5 ? `<form data-f="hook" class="cd-form"><label><span>Address of the other program</span><input name="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="600" placeholder="https://hooks.slack.com/…"></label><p class="cd-h">It receives names and contact details of people who book. Only use a program you trust.</p><p class="cd-err" role="alert"></p><button class="cd-btn w">Add this address</button></form>` : ''}`;
 };
 
 /** On the page of one person: their own desk. */

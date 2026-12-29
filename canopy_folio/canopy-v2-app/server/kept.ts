@@ -6,9 +6,15 @@ import { id, sessions } from './auth.ts';
 import { findCalendar, type Ice } from './calendar.ts';
 import { over } from '../src/rules.ts';
 import type { Block, Note, Post, Said } from '../src/types.ts';
+import { shutOn } from '../src/reads.ts';
+import { free as proFree } from './programs.ts';
+import { seenBy } from './seen.ts';
 import { feeds } from './feeds.ts';
 import { pub, type Kept, type Public } from './clean.ts';
 import { providers } from './oidc.ts';
+import { tied } from './ties.ts';
+import { weekly } from './weekly.ts';
+import { wallet } from './wallet.ts';
 import * as R from './render.ts';
 import { camefrom } from './sites.ts';
 import { open, type LiveRow, type PageRow, type User } from './store.ts';
@@ -16,8 +22,14 @@ import { guard } from './unsafe.ts';
 import { LIM, base, env, log, secure, store } from './settings.ts';
 import { No, at } from './web.ts';
 import { bossy } from '../src/leads.ts';
+import { PHOTOS } from '../src/rules.ts';
+import { clubs, going, pals } from './groups.ts';
 import { sign, signed } from './locker.ts';
 import { AWAY, brandOf } from './names.ts';
+import { talked } from './rooms.ts';
+import { quick } from './person.ts';
+import { readNow } from './bits.ts';
+import { lettering } from './lettering.ts';
 
 export const s = open(store);
 
@@ -38,27 +50,87 @@ const ices = (v?: string): Ice[] =>
 /* links on the list of harmful addresses are never shown to anybody */
 export const safe = guard(store, env, log);
 
-export const posts = feeds(s, (u) => safe.bad(u), log);
+/** Accounts people connected: Instagram, TikTok, YouTube, Spotify, ORCID and Google Business. */
+export const ties = tied(s, env, base, log);
+export const cards = wallet(env, store, log);
+
+export const posts = feeds(s, (u) => safe.bad(u), log, ties.posts);
+
+/** Numbers from open lists, looked up again once a week. */
+export const counts = weekly(s, log);
 
 /** What visitors and customers added to a page, and the newest posts: only what its owner let in. */
-export const alive = (page: string, l: Pick<Public, 'extra'>, all = false) => {
+export const alive = (
+  page: string,
+  l: Pick<Public, 'extra'> & Partial<Pick<Public, 'links' | 'more'>>,
+  all = false,
+) => {
+  const user = s.get<{ user: string }>('SELECT user FROM pages WHERE id=?', page)?.user || '';
+  /* Instagram and TikTok show their posts elsewhere only when their owner connected them */
+  const open = (u: string) => !shutOn(u) || ties.mine(user, u);
+  const tie = ties.onPage(user, [
+    ...(l.links ? R.accounts({ links: l.links, more: l.more || [] }).map((x) => x.url) : []),
+    ...(l.extra || []).filter((b) => b.k === 'feed').flatMap((b) => b.l.map((x) => x.u!)),
+  ]);
   const has = (k: Block['k']) => l.extra?.find((b) => b.k === k && (all || !b.lock));
   const feed = has('feed');
+  const club = has('club');
+  const pal = has('pals');
+  const gig = has('gig');
+  const issue = has('news')?.l[0]?.u;
+  const letter = issue ? posts.posts(issue)[0] : undefined;
+  const fast = (l as { fast?: boolean }).fast && !all ? quick(page) : '';
   return {
+    ...(tie.length ? { tied: tie } : {}),
+    ...((c) => (c.length ? { counts: c } : {}))(counts.of(l)),
+    ...(fast ? { quick: fast } : {}),
     ...(feed
-      ? { posts: Object.fromEntries(feed.l.map((x): [string, Post[]] => [x.u!, posts.posts(x.u!)])) }
+      ? {
+          posts: Object.fromEntries(
+            feed.l
+              .filter((x) => open(x.u!))
+              .map((x): [string, Post[]] => [x.u!, posts.posts(x.u!).map(({ b: _, ...y }) => y)]),
+          ),
+        }
       : {}),
     /* only for the owner: lists that did not answer three times or more, and when they last did */
     ...(feed && all
       ? {
           stuck: feed.l
+            .filter((x) => open(x.u!))
             .map((x) => ({ u: x.u!, ...posts.state(x.u!) }))
             .filter((x) => x.fails > 2)
             .map((x) => ({ u: x.u, good: x.good })),
         }
       : {}),
     ...(has('wall') ? { notes: notesOf(page) } : {}),
+    ...(club ? { clubs: clubs(club.l) } : {}),
+    ...(pal ? { pals: pals(s, pal.l) } : {}),
+    ...(gig ? { going: going(s, page, gig.l) } : {}),
+    ...(letter?.b ? { issue: letter } : {}),
+    ...signs(page),
     said: saidOf(page),
+  };
+};
+/** Applause as numbers, and where somebody is live until the time they chose is over. */
+const signs = (
+  page: string,
+): { claps?: Record<string, Record<string, number>>; air?: { u: string; t: string; until: number } } => {
+  const claps: Record<string, Record<string, number>> = {};
+  for (const x of s.all<{ what: string; kind: string; n: number }>(
+    'SELECT what,kind,n FROM claps WHERE page=? AND n>0',
+    page,
+  )) {
+    (claps[x.what] ??= {})[x.kind] = x.n;
+  }
+  const a = s.get<{ url: string; name: string; until: number }>(
+    'SELECT url,name,until FROM air WHERE page=? AND until>?',
+    page,
+    Date.now(),
+  );
+  return {
+    ...(Object.keys(claps).length ? { claps } : {}),
+    ...(a && !safe.bad(a.url) ? { air: { u: a.url, t: a.name, until: a.until } } : {}),
   };
 };
 export const notesOf = (page: string): Note[] =>
@@ -70,18 +142,19 @@ export const notesOf = (page: string): Note[] =>
     .map((x) => ({ id: x.id, n: x.name, t: x.body, a: x.answer, at: x.at }));
 const saidOf = (page: string): Said[] =>
   s
-    .all<{ name: string; body: string; stars: number; at: number }>(
-      'SELECT name,body,stars,at FROM reviews WHERE page=? AND shown=1 ORDER BY at DESC LIMIT 12',
+    .all<{ name: string; body: string; stars: number; at: number; b: number }>(
+      "SELECT name,body,stars,at,visit<>'' b FROM reviews WHERE page=? AND shown=1 ORDER BY at DESC LIMIT 12",
       page,
     )
-    .map((x) => ({ n: x.name, t: x.body, r: x.stars, at: x.at }));
+    .map((x) => ({ n: x.name, t: x.body, r: x.stars, at: x.at, ...(x.b ? { b: 1 as const } : {}) }));
 
-type Links = Pick<Public, 'links' | 'more' | 'extra' | 'pin' | 'bye'>;
+type Links = Pick<Public, 'links' | 'more' | 'extra' | 'pin' | 'bye'> & Partial<Pick<Public, 'story'>>;
 
 export const bads = (l: Links) => R.out(l).filter((x) => safe.bad(x[1]));
 
 /** A page as everybody may see it: no harmful links, nothing past its last day, and nothing from inside a locked part. */
-export const kind = <T extends Links>(l: T): T => {
+export const kind = <T extends Links>(all: T, who: Parameters<typeof seenBy>[1] = {}): T => {
+  const l = seenBy(all, who);
   const { pin: _, ...o } = l;
   const links = { ...l.links };
   if (links.web && safe.bad(links.web)) {
@@ -99,7 +172,7 @@ export const kind = <T extends Links>(l: T): T => {
 export const fit = (b: Block): Block => ({
   ...b,
   l: b.l
-    .filter((x) => !['video', 'feed', 'tip'].includes(b.k) || !safe.bad(x.u!))
+    .filter((x) => !['video', 'feed', 'tip', 'club', 'demo'].includes(b.k) || !x.u || !safe.bad(x.u))
     .map((x) => (x.u && safe.bad(x.u) ? { ...x, u: '' } : x)),
 });
 
@@ -117,10 +190,13 @@ export const lent = (f: string, k: string): boolean => {
   return parseInt(t, 36) > Date.now() && a.length === b.length && timingSafeEqual(a, b);
 };
 /** The files of a page: every one of them, or only those that anybody may open. */
-export const papers = (d: { extra?: Block[] } | null | undefined | '', free = false): string[] =>
-  ((d || {}).extra || [])
-    .filter((b) => b.k === 'file' && !(free && b.lock))
-    .flatMap((b) => b.l.filter((x) => !(free && x.b)).map((x) => x.f!));
+export const papers = (d: { extra?: Block[] } | null | undefined | '', free = false): string[] => [
+  ...((d || {}).extra || [])
+    .filter((b) => (b.k === 'file' || b.k === 'solid') && !(free && b.lock))
+    .flatMap((b) => b.l.filter((x) => !(free && x.b)).map((x) => x.f!)),
+  /* a font of the owner's own is a file of the page too */
+  ...(((d || {}) as { face?: string }).face ? [((d || {}) as { face?: string }).face!.split(' ')[0]!] : []),
+];
 
 /* Canopy Calendar is its own product in the folder beside this one. Without that folder Canopy runs as before, without booking. */
 const other = await findCalendar();
@@ -140,6 +216,29 @@ export const cal =
       return (p && prepared(p.id, link)?.by) || '';
     },
     named: camefrom,
+    used: (owner, what) => {
+      const p = s.get<{ id: string }>('SELECT id FROM pages WHERE user=?', owner);
+      if (p) used(p.id, what);
+    },
+    /* a new message, read at the moment it is sent on: what was deleted meanwhile stays here */
+    outside: (owner, event, ref) => {
+      const m = s.get<Record<string, string | number>>(
+        'SELECT m.* FROM messages m JOIN pages p ON p.id=m.page WHERE m.id=? AND p.user=?',
+        ref,
+        owner,
+      );
+      return m
+        ? {
+            line: `New message from ${m.name}${m.about ? ` about ${m.about}` : ''}: ${String(m.body).slice(0, 300)} ${m.reply}`,
+            data: {
+              message: {
+                ...{ id: m.id, name: m.name, contact: m.reply, text: m.body, about: m.about, when: m.soon },
+                ...{ day: m.day, from: m.via, campaign: m.camp },
+              },
+            },
+          }
+        : null;
+    },
     find: (name, owner) => {
       const p = owner
         ? s.get<PageRow>('SELECT * FROM pages WHERE user=?', owner)
@@ -159,6 +258,7 @@ export const cal =
         photo: p.live ? l.photo : '',
         colour: R.colour(l),
         glow: R.glow(l),
+        type: lettering(l),
         home: '/',
         like: p.live ? '/?like=' + p.slug : '',
         back: p.live ? '/' + p.slug : '',
@@ -201,7 +301,11 @@ export const busy = (user: string): ((day: string) => boolean) | null => {
 
 export const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-export const hit = (page: string, kind: 'view' | 'from' | 'tap' | 'camp' | 'short', label = '') =>
+export const hit = (
+  page: string,
+  kind: 'view' | 'from' | 'tap' | 'camp' | 'short' | 'part' | 'act',
+  label = '',
+) =>
   s.run(
     'INSERT INTO hits VALUES(?,?,?,?,1) ON CONFLICT(page,day,kind,label) DO UPDATE SET n=n+1',
     page,
@@ -265,6 +369,7 @@ const known = (x: LiveRow): agent.Known => {
     json: agent.told(everything(x, l), l),
     hint: l.hint && !bossy(l.hint) ? l.hint : '',
     less: !!l.less,
+    ...(l.terms && !l.less && !bossy(l.terms.off || '') ? { terms: l.terms } : {}),
     forms: mute.includes('request_forms')
       ? []
       : (l.extra || [])
@@ -294,6 +399,15 @@ const FAMILY: [RegExp, string][] = [
 ];
 /** Which assistant this is, by the name it gives itself. '' when it is none we know. */
 export const family = (ua: string): string => FAMILY.find((x) => x[0].test(ua))?.[1] || '';
+/** What costs somebody something: counted for each page and month. */
+export type Used = 'mail' | 'text' | 'ask' | 'mind';
+/** One more. Months are counted in universal time, like every other number here. */
+export const used = (page: string, what: Used, n = 1): void => {
+  s.run(
+    'INSERT INTO used(page,month,what,n) VALUES(?,?,?,?) ON CONFLICT(page,month,what) DO UPDATE SET n=n+excluded.n',
+    ...[page, new Date().toISOString().slice(0, 7), what, n],
+  );
+};
 export const called = (page: string, agent: string, tool: string, ok: boolean) => {
   s.run(
     'INSERT INTO calls(page,at,who,tool,ok) VALUES(?,?,?,?,?)',
@@ -303,12 +417,36 @@ export const called = (page: string, agent: string, tool: string, ok: boolean) =
     tool.slice(0, 40),
     ok ? 1 : 0,
   );
+  used(page, 'ask');
   s.run(
     'DELETE FROM calls WHERE page=? AND (at<? OR id<=(SELECT id FROM calls WHERE page=? ORDER BY id DESC LIMIT 1 OFFSET 1000))',
     page,
     Date.now() - 90 * 864e5,
     page,
   );
+};
+
+/** Something is unusual with assistants in the last hour: far more questions than normal, or many that fail. */
+export const odd = (page: string): { why: 'many' | 'fail'; n: number; who: string } | null => {
+  const hour = Date.now() - 36e5;
+  const now = s.get<{ n: number; bad: number }>(
+    'SELECT count(*) n,coalesce(sum(ok=0),0) bad FROM calls WHERE page=? AND at>?',
+    page,
+    hour,
+  )!;
+  if (now.n < 12) return null;
+  const usual =
+    s.count('SELECT count(*) n FROM calls WHERE page=? AND at>? AND at<=?', page, hour - 7 * 864e5, hour) /
+    168;
+  const why =
+    now.bad >= 12 && now.bad * 2 > now.n ? 'fail' : now.n >= Math.max(60, usual * 8) ? 'many' : null;
+  if (!why) return null;
+  const top = s.get<{ who: string }>(
+    'SELECT who,count(*) n FROM calls WHERE page=? AND at>? GROUP BY who ORDER BY n DESC LIMIT 1',
+    page,
+    hour,
+  )!;
+  return { why, n: why === 'fail' ? now.bad : now.n, who: top.who };
 };
 
 /* a website is "verified" only while the page still shows the very address that was proved */
@@ -351,7 +489,7 @@ const ways = () => (at() === base ? oidc.list : []);
 
 /* pages and addresses */
 const TAKEN = new Set(
-  'ideas picks roadmap event events buffer switch names mcp go review status meet card api auth p cal calendar book booking bookings desk directory build fonts profiles data figma tools server storage screens admin login signin signup account settings help support about terms privacy legal blog news press jobs careers status security contact pricing canopy canopy-folio www mail app dashboard search explore home index new edit publish draft me user users team billing pay payments shop store report abuse robots sitemap llms favicon well-known static assets public null undefined'.split(
+  'order orders join draft drafts lang words openapi schema ideas programs programmes looks partners pricing picks roadmap event events buffer switch names mcp go review status meet card api auth p cal calendar book booking bookings desk directory build fonts profiles data figma tools server storage screens admin login signin signup account settings help support about terms privacy legal blog news press jobs careers status security contact pricing canopy canopy-folio www mail app dashboard search explore home index new edit publish draft me user users team billing pay payments shop store report abuse robots sitemap llms favicon well-known static assets public null undefined'.split(
     ' ',
   ),
 );
@@ -372,12 +510,24 @@ export const same = (d: Kept, live: string) => JSON.stringify(pub(d)) === live;
 export const fans = (k: string) => s.count('SELECT count(*) n FROM follows WHERE page=? AND blocked=0', k);
 
 export const pics = (
-  d: { photo?: string; work?: string[]; marked?: Record<string, string> } | null | undefined | '',
+  d:
+    | { photo?: string; work?: string[]; marked?: Record<string, string>; extra?: Block[] }
+    | null
+    | undefined
+    | '',
   card?: string | null,
+  /** Only what anybody may see: nothing from a locked part. */
+  open = false,
 ): string[] =>
-  [(d || {}).photo, ...((d || {}).work || []), ...Object.values((d || {}).marked || {}), card].filter(
-    (x): x is string => !!x,
-  );
+  [
+    (d || {}).photo,
+    ...((d || {}).work || []),
+    ...Object.values((d || {}).marked || {}),
+    ...((d || {}).extra || [])
+      .filter((b) => PHOTOS[b.k] && !(open && b.lock))
+      .flatMap((b) => b.l.flatMap((x) => PHOTOS[b.k]!.map((f) => x[f]))),
+    card,
+  ].filter((x): x is string => !!x);
 
 export const bySlug = (k: unknown) =>
   typeof k === 'string'
@@ -386,7 +536,7 @@ export const bySlug = (k: unknown) =>
 
 export const state = (u?: User | null) => {
   if (!u) {
-    return { user: null, page: null, with: ways(), base: at() };
+    return { user: null, page: null, with: ways(), ties: [], base: at() };
   }
   const p = mine(u);
   const d: Kept | undefined = p && JSON.parse(p.draft);
@@ -396,12 +546,13 @@ export const state = (u?: User | null) => {
       email: u.email || '',
       password: !!u.pass,
       seats: ses.count(u.id),
-      pro: !!s.get('SELECT 1 FROM perks WHERE user=?', u.id),
+      pro: !!s.get('SELECT 1 FROM perks WHERE user=?', u.id) || proFree(u.id),
       steps: !!s.get('SELECT 1 FROM steps WHERE user=? AND live=1', u.id),
       keys: s.all<{ id: string; name: string; at: number }>(
         'SELECT id,name,at FROM passkeys WHERE user=? ORDER BY at',
         u.id,
       ),
+      ties: ties.of(u.id),
       linked: s.all('SELECT provider FROM identities WHERE user=?', u.id).map((x) => x.provider as string),
     },
     page:
@@ -445,11 +596,19 @@ export const state = (u?: User | null) => {
               s.count('SELECT count(*) n FROM reviews WHERE page=? AND at>0 AND shown=0', p.id),
             joined: s.count('SELECT count(*) n FROM joins WHERE page=? AND told=0', p.id),
             ...{ alive: alive(p.id, d, true) },
+            talked: talked(p.id),
+            odd: odd(p.id) || undefined,
+            quick: quick(p.id) || undefined,
+            read: readNow(p.id),
             bots: s.count('SELECT count(*) n FROM calls WHERE page=? AND at>?', p.id, Date.now() - 7 * 864e5),
           }
         : null,
     follows: s.count('SELECT count(*) n FROM follows WHERE who=?', u.id),
+    cares: s.count('SELECT count(*) n FROM care WHERE user=?', u.id),
     with: ways(),
+    ties: at() === base ? ties.list : [],
+    ...(cards.list.length ? { cards: cards.list } : {}),
+    ...(env.CANOPY_MIND_KEY && at() === base ? { mind: true } : {}),
     base: at(),
   };
 };
@@ -457,6 +616,9 @@ export const state = (u?: User | null) => {
 export const sweep = (u: User) => {
   const p = mine(u);
   /* the draft, the page that is live, and the copies the owner keeps */
+  const kept = s
+    .all<{ json: string }>('SELECT json FROM bits WHERE user=?', u.id)
+    .map((x) => ({ extra: [JSON.parse(x.json)] }) as unknown as Kept);
   const all: Kept[] = p
     ? [
         p.draft,
@@ -466,6 +628,8 @@ export const sweep = (u: User) => {
         .filter((x): x is string => !!x)
         .map((x) => JSON.parse(x))
     : [];
+  /* parts they keep to use again may hold photos and files */
+  all.push(...kept);
   const use = new Set(
     [...all.flatMap((d) => pics(d)), ...(p?.card ? [p.card] : [])].map((x) => x.slice(3, 35)),
   );

@@ -7,6 +7,8 @@ export type Week = Record<string, Span[]>;
 export type Off = { from: string; to: string; why?: string };
 /** A room, a chair or a machine that visits share, and how many of it there are. */
 export type Thing = { id: string; name: string; count: number };
+/** A table, or several alike: "Window, 2 seats, 3 of them". */
+export type Table = { id: string; name: string; area: string; seats: number; count: number };
 export type Place = 'here' | 'yours' | 'phone' | 'online';
 
 /** Something the owner wants to know before a visit. */
@@ -42,6 +44,10 @@ export type Visit = {
   needs: string[];
   /** The months it can be booked in, 1 is January. Empty is the whole year. */
   months: number[];
+  /** Everybody who books gets a table of their own, and people choose by the size of their party. */
+  table: boolean;
+  /** The visitor says what to pay. The price is the least. */
+  pick: boolean;
 };
 
 /** Somebody in the team. No hours of their own means the hours of the calendar. */
@@ -79,8 +85,11 @@ export type Rules = {
   money: string;
   staff: Person[];
   things: Thing[];
+  tables: Table[];
   /** Gift cards people can buy, and for how much. */
   gifts: { on: boolean; sums: number[] };
+  /** A question before anything else. Each answer leads to a visit, and maybe to one person. */
+  route: { ask: string; l: { say: string; type: string; staff: string }[] };
 };
 
 /** Something in the calendar that takes time. */
@@ -91,6 +100,8 @@ export type Taken = {
   type?: string;
   n?: number;
   gap?: number;
+  /** The table that is in use. */
+  tab?: string;
 };
 
 /** One row of cal_bookings. A block has no kind. */
@@ -146,6 +157,12 @@ export type Booking = {
   /** The post or advert, and the website, that led to it. */
   camp: string;
   via: string;
+  /** The table it is at. */
+  tab: string;
+  /** What is asked by card before the visit, when that is only a part. */
+  dep: number;
+  /** What was given back by card. */
+  back: number;
 };
 /** What a visitor told or added, kept as text so it stays true when the questions change. */
 export type More = {
@@ -174,6 +191,8 @@ export type Owner = {
   photo?: string;
   colour?: string;
   glow?: [string, string];
+  /** The lettering of this page's headings. Letters to clients follow it. */
+  type?: 'serif' | 'poster' | 'mono' | '';
   home?: string;
   like?: string;
   /** Where this person can be booked. */

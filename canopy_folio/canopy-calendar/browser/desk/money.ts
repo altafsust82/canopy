@@ -142,7 +142,8 @@ export const messages = (K: Desk, only?: boolean): string => {
   ${
     p.mail === 'off' && p.text === 'off'
       ? ''
-      : `${only && !K.S.R.on ? '' : `<h3>Reminders</h3><div class="cd-2"><label><span>First</span><select name="first">${opts(HOURS, r.first)}</select></label><label><span>Second</span><select name="second">${opts(SECOND, r.second)}</select></label></div>${K.S.D.sample ? `<div class="cd-bubble"><small>They read</small><p>${E(K.S.D.sample)}</p></div>` : ''}`}
+      : `${only && !K.S.R.on ? '' : `<h3>Reminders</h3>${p.mail === 'off' ? '' : '<p class="cd-h">People who start a booking can also ask for one reminder in case they do not finish. It leaves after an hour, once.</p>'}<div class="cd-2"><label><span>First</span><select name="first">${opts(HOURS, r.first)}</select></label><label><span>Second</span><select name="second">${opts(SECOND, r.second)}</select></label></div>${K.S.D.sample ? `<div class="cd-bubble"><small>They read</small><p>${E(K.S.D.sample)}</p></div>` : ''}`}
+  ${p.mail === 'off' ? '' : `<h3>Under every email</h3><p class="cd-h">Your emails follow the colour and lettering of your page by themselves.</p><label><span>Your closing words (optional)</span><textarea name="sign" rows="3" maxlength="240" placeholder="See you soon,&#10;Vera">${E(r.sign)}</textarea></label>`}
   <h3>For you</h3>${field('me', 'Your own email', r.me, `${plain} type="email"`)}${only && !K.S.R.on ? '' : `<label class="cd-tg"><span><b>Tell me about new bookings</b></span><input type="checkbox" role="switch" name="news"${r.news ? ' checked' : ''}></label>`}`
   }<p class="cd-err" role="alert"></p><button class="cd-btn">Save</button></form>
   ${live ? `<form data-f="tryreach" class="cd-form"><h3>Send a test</h3><div class="cd-one"><label><span>${r.mail === 'off' ? 'Phone number' : r.text === 'off' ? 'Email' : 'Email or phone number'}</span><input name="to" value="${E(r.mail === 'off' ? '' : r.me)}" ${plain}></label><button class="cd-btn w">Send</button></div><p class="cd-err" role="alert"></p></form><p class="cd-h">${r.ok ? `Last sent ${K.short(r.ok)}, ${K.clock(r.ok)}.` : 'Nothing sent yet.'}</p>` : ''}`;
@@ -150,12 +151,23 @@ export const messages = (K: Desk, only?: boolean): string => {
 
 export const card = (K: Desk): string => {
   const p = K.S.D.pay,
+    part = `<label><span>How much do they pay by card?</span><select name="part">${opts(
+      [
+        [100, 'All of it'],
+        [50, 'Half as a deposit'],
+        [30, '30% as a deposit'],
+        [25, '25% as a deposit'],
+        [20, '20% as a deposit'],
+        [10, '10% as a deposit'],
+      ],
+      p?.part ?? 100,
+    )}</select></label>`,
     must = `<label class="cd-tg"><span><b>They pay before the visit counts</b><small>A time is kept for 30 minutes. Off: they can pay by card or at the visit.</small></span><input type="checkbox" role="switch" name="must"${p?.must ? ' checked' : ''}></label>`;
   return `<h2 tabindex="-1">Card payments</h2><p class="cd-p">Invoice Optic makes the invoice and takes the card. The money goes to your own account there.</p>
   ${p?.err ? `<p class="cd-warn">${icon.card}<span><b>The last payment page was not made</b>${E(p.err)}</span></p>` : ''}
   ${p ? `<p class="cd-good">${icon.ok}<span>Connected to Invoice Optic</span></p>` : '<ol class="cd-ol"><li>In Invoice Optic, connect Stripe, Square or PayPal, so it can take cards.</li><li>Open Settings, then the API keys, and make a key that can also write.</li><li>Paste it here. It is kept locked, and never shown again.</li></ol>'}
-  <form data-f="card" class="cd-form">${p ? '' : `<label><span>Key from Invoice Optic</span><input name="key" type="password" autocomplete="off" maxlength="100" placeholder="io_…"></label>`}${must}<p class="cd-err" role="alert"></p><button class="cd-btn${p ? ' w' : ''}">${p ? 'Save' : 'Connect'}</button></form>
-  <p class="cd-h">Only visits with a price ask for money. Your tax settings in Invoice Optic are added on top. Giving money back also happens there.</p>
+  <form data-f="card" class="cd-form">${p ? '' : `<label><span>Key from Invoice Optic</span><input name="key" type="password" autocomplete="off" maxlength="100" placeholder="io_…"></label>`}${part}${must}<p class="cd-err" role="alert"></p><button class="cd-btn${p ? ' w' : ''}">${p ? 'Save' : 'Connect'}</button></form>
+  <p class="cd-h">Only visits with a price ask for money. Your tax settings in Invoice Optic are added on top. With a deposit, the rest is paid at the visit. Say under “What people read and accept” when it is given back.</p>
   ${p ? '<button class="cd-add" data-a="uncard">' + icon.x + 'Stop card payments</button>' : ''}`;
 };
 

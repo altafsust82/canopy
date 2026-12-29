@@ -11,6 +11,7 @@ export type Owner = {
   photo: string;
   colour: string;
   glow: [string, string];
+  type?: 'serif' | 'poster' | 'mono' | '';
   home: string;
   like: string;
   back: string;
@@ -90,8 +91,12 @@ export type Calendar = {
   } | null;
   list(owner: string): Booking[];
   count(owner: string, since: number): number;
+  /** A visit that took place, or null. */
+  visited(owner: string, id: string): { name: string; reply: string; kind: string } | null;
   /** Did somebody with this email or phone number book before? */
   knows(owner: string, reply: string): boolean;
+  /** Visits and proposals of one person. Not in older calendars. */
+  history?(owner: string, reply: string): { at: number; k: 'visit' | 'quote'; t: string; s?: string }[];
   paid(owner: string, since: number): { n: number; sum: number };
   /** Bookings that an assistant prepared, and the money they brought in. */
   /** Money by the kind of visit. Not in older calendars. */
@@ -99,12 +104,22 @@ export type Calendar = {
   /** Bookings by what led to them. Not in older calendars. */
   sources?(owner: string, since: number): { t: string; n: number; sum: number }[];
   helped(owner: string, since: number): { n: number; paid: number; sum: number };
+  /** Is everything in the newest proposal of this person paid? Not in older calendars. */
+  allPaid?(owner: string, reply: string): boolean;
+  /** Paid visits that took place, prepared by an assistant or sent by the directory. Not in older calendars. */
+  brought?(
+    owner: string,
+    since: number,
+    directory: string,
+  ): { money: string; l: { at: number; kind: string; sum: number; by: 'assistant' | 'directory' }[] };
   /** The mailbox and text account the owner chose. Not in older calendars. */
   ways?(
     owner: string,
   ): { mail: '' | 'app' | 'own'; from: string; text: '' | 'app' | 'own'; me: string } | null;
   send?(owner: string, m: Letter): Promise<{ ok: true } | { ok: false; why: string; again: boolean }>;
   remove(owner: string): void;
+  /** Tells the programs that listen. Not in older calendars. */
+  tell?(owner: string, event: 'message.new', ref: string): void;
   /** query: v shows a hidden visit, o is a link for one booking, embed is for inside another website. */
   page(of: Owner, query?: Record<string, string>, me?: string): Reply;
   handle(q: {
@@ -134,6 +149,10 @@ type Module = {
     invoices?: string;
     helper(owner: string, link: string): string;
     named?(host: string): string;
+    /** An email or a text left. */
+    used?(owner: string, what: 'mail' | 'text'): void;
+    /** What happened outside the calendar, for the programs that listen. */
+    outside?(owner: string, event: string, ref: string): { data: object; line: string } | null;
     find(name: string | null, owner?: string): Owner | null;
   }): Calendar;
 };

@@ -1,6 +1,7 @@
 // The free times. Pure: give it the rules, what is taken and the time now, and it says when somebody can book.
 import { addDays, local, mins, moment, weekday } from './time.ts';
-import type { Off, Person, Rules, Taken, Visit } from './types.ts';
+import { tableAt } from './tables.ts';
+import type { Off, Person, Rules, Table, Taken, Visit } from './types.ts';
 
 const MIN = 6e4,
   HOUR = 36e5;
@@ -23,6 +24,8 @@ export type Look = {
   n?: number;
   /** Rooms and things this visit needs: how many there are, and when they are in use. */
   need?: Need[];
+  /** The tables somebody can get. Then only tables are counted, and visits at other tables do not matter. */
+  tables?: Table[] | undefined;
 };
 export type Need = { name: string; count: number; used: [from: number, to: number][] };
 /** The most that are in use at one moment between a and b. */
@@ -31,7 +34,7 @@ export const peak = (used: Need['used'], a: number, b: number): number => {
   return Math.max(0, ...l.map(([p]) => l.filter(([x, y]) => x <= p && y > p).length));
 };
 /** left: places still free. joined: somebody is already in this class. */
-export type Slot = { t: number; left: number; joined: boolean };
+export type Slot = { t: number; left: number; joined: boolean; tab?: string };
 
 const monday = (date: string) => addDays(date, -((weekday(date) + 6) % 7));
 
@@ -44,6 +47,7 @@ export const slots = ({
   now = Date.now(),
   n = 1,
   need = [],
+  tables,
 }: Look): Slot[] => {
   const out: Slot[] = [],
     { tz } = rules,
@@ -57,6 +61,8 @@ export const slots = ({
     pace = (rules.every || step(type.mins)) * MIN,
     dayMax = rules.dayMax || 0,
     weekMax = rules.weekMax || 0,
+    shut = tables ? busy.filter((x) => !x.type && !x.staff) : [],
+    dining = tables ? busy.filter((x) => x.tab) : [],
     other = new Map((rules.special || []).map((s) => [s.date, s.spans]));
 
   /* a class counts once, however many people are in it */
@@ -66,7 +72,7 @@ export const slots = ({
     const seen = new Set<string>();
     for (const b of busy) {
       const k = b.type + '@' + b.start;
-      if (!b.type || seen.has(k)) continue;
+      if (!b.type || b.tab || seen.has(k)) continue;
       seen.add(k);
       const d = local(tz, b.start).date,
         w = monday(d);
@@ -85,14 +91,22 @@ export const slots = ({
     const full =
       (!!dayMax && (byDay.get(date) || 0) >= dayMax) ||
       (!!weekMax && (byWeek.get(monday(date)) || 0) >= weekMax);
-    if (full && seats === 1) continue;
+    if (full && seats === 1 && !tables) continue;
     for (const [a, b] of other.get(date) || rules.hours[weekday(date)] || []) {
       const close = moment(tz, date, mins(b));
       for (let t = moment(tz, date, mins(a)); t + len <= close; t += pace) {
         if (t < first) continue;
+        if (tables) {
+          const x = shut.some((y) => t < y.end && t + len > y.start)
+            ? null
+            : tableAt(tables, dining, n, t, t + len, gap);
+          if (x) out.push({ t, left: 1, joined: false, tab: x.id });
+          continue;
+        }
         let used = 0,
           clash = false;
         for (const x of busy) {
+          if (x.tab) continue;
           if (seats > 1 && x.type && x.type === type.id && x.start === t && x.end === t + len) {
             used += x.n ?? 1;
             continue;

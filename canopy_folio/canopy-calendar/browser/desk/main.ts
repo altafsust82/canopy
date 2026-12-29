@@ -18,9 +18,19 @@ import {
   type Options,
   type Tab,
   type Visit,
+  tell,
   told,
 } from './state.ts';
 import { BOXES, messages, pen } from './money.ts';
+import {
+  agreement,
+  dealLine,
+  isAgreement,
+  refunding,
+  type Credit,
+  type Deals,
+  type Payments,
+} from './pays.ts';
 import { kinds, newVisit } from './visits.ts';
 
 const TABS: [Tab, string][] = [
@@ -85,12 +95,26 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     S.clients ??= (await api<{ people: Client[] }>('GET', 'people')).people;
     return S.clients;
   };
+  /** A new proposal for this person, ready to be written. */
+  const offer = async (who: typeof S.dealFor) => {
+    S.tab = 'set';
+    S.deals = null;
+    S.dealFor = who;
+    S.sub = 'deals';
+    draw();
+    await fill();
+    find('[data-f="deal"] [name="title"]')?.scrollIntoView({ block: 'center' });
+    focus('[data-f="deal"] [name="title"]');
+  };
   /* two tabs ask for what they show only when they are opened */
   const fill = async () => {
     const tab = S.tab;
     if (tab === 'people' && !S.clients) await people();
     else if (tab === 'numbers' && S.numbers?.days !== S.days)
       S.numbers = await api<Numbers>('GET', 'numbers?days=' + S.days);
+    else if (tab === 'set' && S.sub === 'pays' && !S.payments)
+      S.payments = await api<Payments>('GET', 'payments');
+    else if (tab === 'set' && S.sub === 'deals' && !S.deals) S.deals = await api<Deals>('GET', 'deals');
     else return;
     if (S.tab === tab) draw(true);
   };
@@ -176,7 +200,15 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
         ? { id: newId(), ask: '', kind: 'text', must: false, options: [] }
         : k === 'things'
           ? { id: newId(), name: '', count: 1 }
-          : { id: newId(), name: '', mins: 0, price: 0 },
+          : k === 'tables'
+            ? {
+                id: newId(),
+                name: '',
+                area: (l.at(-1) as { area?: string } | undefined)?.area || '',
+                seats: 2,
+                count: 1,
+              }
+            : { id: newId(), name: '', mins: 0, price: 0 },
     );
     draw(true);
     focus(`[data-r="${path}.${l.length - 1}.${k === 'asks' ? 'ask' : 'name'}"]`);
@@ -237,12 +269,29 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       draw(true);
       focus('[data-f="link"] input');
     },
+    way() {
+      S.R.route.l.push({ say: '', type: S.R.types[0]!.id, staff: '' });
+      draw(true);
+      find('[data-r="route.l.' + (S.R.route.l.length - 1) + '.say"]')?.focus();
+    },
     kind() {
       S.R.types.push(newVisit(S.R.types.at(-1)?.place || 'here'));
       const i = S.R.types.length - 1;
       if (S.R.on) go('visit:' + i);
       else draw(true);
       focus(`[data-r="types.${i}.name"]`);
+    },
+    async dining() {
+      S.R.types.push({ ...newVisit('here'), name: 'Table', mins: 90, table: true });
+      await push();
+      if (S.err) return void S.R.types.pop();
+      go('visit:' + (S.R.types.length - 1));
+    },
+    dealline() {
+      const l = find('.cd-dls');
+      if (!l || l.children.length >= 20) return;
+      l.insertAdjacentHTML('beforeend', dealLine());
+      l.lastElementChild?.querySelector('input')?.focus();
     },
     person() {
       S.R.staff.push({ id: newId(), name: '', hours: null, off: [] });
@@ -297,9 +346,42 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
 
   /* ---- what a tap can do, by the first data- name that fits ---- */
   const TAP: Record<string, (v: string, b: HTMLButtonElement) => unknown> = {
-    b(v) {
-      const b = booking(v);
+    async b(v) {
+      let b = booking(v);
+      if (!b) {
+        const o = await api<{ bookings: Visit[] }>('GET', 'person?id=' + v);
+        for (const x of o.bookings) known.set(x.id, x);
+        b = booking(v);
+      }
       if (b) sheet(card(K, b));
+    },
+    async refund(v) {
+      const b = booking(v);
+      if (!b) return;
+      const o = await api<{ left: number; lost: number }>('GET', 'payment?id=' + v);
+      sheet(refunding(K, b, o.left, o.lost));
+    },
+    async deal(v) {
+      const c = (await people()).find((x) => x.person === v);
+      await offer(c ? { name: c.name, reply: c.reply } : {});
+    },
+    async redeal(v) {
+      const d = S.deals?.deals.find((x) => x.id === v);
+      if (d) await offer({ name: d.name, reply: d.reply, title: d.title });
+    },
+    async undeal(v) {
+      if (!confirm('Remove this proposal from the list? It stays in Invoice Optic.')) return;
+      S.deals = await api<Deals>('POST', 'undeal', { id: v });
+      draw(true);
+    },
+    food(v) {
+      const [o, k] = place(v);
+      (o[k] as object[]).push({
+        ...{ id: newId(), ask: 'Any allergies or diet we should know about?', kind: 'text' },
+        ...{ must: false, options: [] },
+      });
+      save();
+      draw(true);
     },
     g(v) {
       const b = booking(v);
@@ -335,7 +417,11 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       S.pen = null;
       S.penned = false;
       S.linking = false;
+      /* a proposal can be signed while nobody looks, so it is read again each time */
+      S.deals = null;
+      S.dealFor = {};
       go(v);
+      return fill();
     },
     ed(v) {
       S.edit = S.edit === +v ? -1 : +v;
@@ -376,11 +462,14 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       if (
         confirm(
           booking(v)?.kind
-            ? `Cancel ${all ? 'these visits' : 'this visit'}? ${told(K, booking(v)!.reply) ? 'They get a message.' : 'Please let them know. They are not told automatically.'}${booking(v)!.card === 'paid' ? ' The card payment is not given back by itself. Do that in Invoice Optic.' : ''}`
+            ? `Cancel ${all ? 'these visits' : 'this visit'}? ${told(K, booking(v)!.reply) ? 'They get a message.' : 'Please let them know. They are not told automatically.'}${booking(v)!.card === 'paid' ? ' The card payment is not given back by itself. You can do that next.' : ''}`
             : 'Remove this block?',
         )
-      )
+      ) {
+        const paid = booking(v)?.card === 'paid' && !!S.D.pay;
         await act('answer', { id: v, yes: false, all });
+        if (paid) await TAP.refund!(v, b);
+      }
     },
     async mark(v) {
       const [id = '', m = ''] = v.split(','),
@@ -388,6 +477,19 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       await act('mark', { id, mark: b?.mark === m ? '' : m });
       const now = [...S.D.next, ...S.D.past].find((x) => x.id === id);
       if (now) sheet(card(K, now));
+    },
+    async review(v, b) {
+      const x = booking(v);
+      if (!x || !opt.review) return;
+      try {
+        const link = await opt.review(v);
+        const at = b.closest('[data-rv]');
+        const words = `Hi ${x.name.trim().split(/\s+/)[0]}, thank you for coming. Would you write a few words about it? It takes a minute: ${link}`;
+        if (at)
+          at.innerHTML = `<p class="cd-p">Send it to ${E(x.name.split(' ')[0])}. The link works once.</p>${tell(x.reply, words)}`;
+      } catch (e) {
+        note((e as Error).message, true);
+      }
     },
     shift(v) {
       const b = booking(v);
@@ -443,7 +545,7 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     step(v) {
       const [path = '', n = '0'] = v.split(','),
         [o, k] = place(path);
-      o[k] = Math.max(1, Math.min(99, Number(o[k]) + +n));
+      o[k] = Math.max(1, Math.min(k === 'seats' ? 40 : 99, Number(o[k]) + +n));
       save();
       draw(true);
       focus(`[data-step="${v}"]:not(:disabled),[data-step^="${path}"]:not(:disabled)`);
@@ -693,6 +795,7 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
         o = await api('POST', 'add', {
           ...{ type: v('type'), start: K.moment(v('d'), v('a')), name: v('name'), reply: v('reply') },
           ...{ staff: v('staff'), mins: +v('mins'), n: +v('n'), addr: v('addr'), note: v('note') },
+          tab: v('tab'),
           ...(weeks ? { weeks, times: +v('times') } : {}),
           ...(f.dataset.wait ? { wait: f.dataset.wait } : {}),
         });
@@ -706,7 +809,12 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
     },
     async shift(v, f) {
       if (!v('d') || !v('a')) throw new Error('Choose a day and a time.');
-      await act('shift', { id: f.dataset.id, start: K.moment(v('d'), v('a')), staff: v('staff') });
+      await act('shift', {
+        id: f.dataset.id,
+        start: K.moment(v('d'), v('a')),
+        staff: v('staff'),
+        tab: v('tab'),
+      });
       note('Moved');
     },
     async pass(v) {
@@ -739,7 +847,7 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
         b = BOXES[p.box]!,
         has = (n: string) => !!f.elements.namedItem(n),
         o: Any = { mail: p.mail, text: p.text };
-      for (const n of ['from', 'sid', 'num', 'cc', 'most', 'first', 'second', 'me', 'pass', 'token'])
+      for (const n of ['from', 'sid', 'num', 'cc', 'most', 'first', 'second', 'me', 'pass', 'token', 'sign'])
         if (has(n)) o[n] = v(n);
       if (has('news')) o.news = (f.elements.namedItem('news') as Field).checked;
       if (p.mail === 'own')
@@ -765,8 +873,39 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       note('Sent. Look in your inbox');
     },
     async card(v, f) {
-      await act('card', { key: v('key').trim(), must: (f.elements.namedItem('must') as Field).checked });
+      await act('card', {
+        ...{ key: v('key').trim(), part: +v('part') },
+        must: (f.elements.namedItem('must') as Field).checked,
+      });
       note('Saved');
+    },
+    async refund(v, f) {
+      const n = money(v('sum')),
+        b = booking(f.dataset.id!);
+      if (!confirm(`Give ${K.price(n)} back to ${b?.name || 'them'}? This cannot be undone.`)) return;
+      known.delete(f.dataset.id!);
+      await act('refund', { id: f.dataset.id, sum: n });
+      note(`${K.price(n)} is on its way back`);
+    },
+    async deal(v, f) {
+      const all = (n: string) =>
+          [...f.querySelectorAll<HTMLInputElement>(`[name="${n}"]`)].map((x) => x.value),
+        sums = all('each');
+      S.deals = await api<Deals>('POST', 'deal', {
+        ...{ name: v('name'), reply: v('reply'), title: v('title'), part: +v('part'), words: v('words') },
+        days: +v('days'),
+        credit: f.querySelector<HTMLInputElement>('[name=credit]:checked')?.value || '',
+        lines: all('what').map((what, i) => ({ what, sum: money(sums[i] || '') })),
+      });
+      S.dealFor = {};
+      if (S.deals.made) opt.dealt?.(S.deals.made);
+      draw(true);
+      find('.cd-feed')?.scrollIntoView({ block: 'center' });
+    },
+    async parts(v, f) {
+      S.deals = await api<Deals>('POST', 'parts', { id: f.dataset.id, n: +v('n') });
+      draw(true);
+      note('The bills are ready to send');
     },
     async newgift(v) {
       await act('newgift', {
@@ -782,6 +921,32 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
       find('.cd-feed')?.scrollIntoView({ block: 'center' });
     },
   };
+  root.addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement;
+    const f = t.closest<HTMLFormElement>('[data-f="deal"]');
+    if (!f) return;
+    if (t.hasAttribute('data-agree')) {
+      const w = f.querySelector<HTMLTextAreaElement>('[name=words]')!;
+      /* words somebody wrote themselves are never replaced */
+      if (!w.value.trim() || isAgreement(w.value)) w.value = agreement(t.value);
+      else if (t.value) w.value = `${w.value.trim()}\n\n${agreement(t.value)}`.slice(0, 1500);
+      w.rows = w.value ? 7 : 3;
+    }
+    if (t.name === 'reply') {
+      const at = f.querySelector<HTMLElement>('.cd-credit')!;
+      at.hidden = true;
+      at.innerHTML = '';
+      if (t.value.trim())
+        void api<Credit>('GET', 'credit?reply=' + encodeURIComponent(t.value.trim())).then(
+          ({ credit: c }) => {
+            if (!c) return;
+            at.innerHTML = `<label class="cd-tg"><span><b>Take off ${E(K.price(c.sum))}</b><small>They paid it by card for ${E(c.what)} on ${K.short(c.at)}.</small></span><input type="checkbox" role="switch" name="credit" value="${c.id}"></label>`;
+            at.hidden = false;
+          },
+          () => {},
+        );
+    }
+  });
   root.addEventListener('submit', (e) => {
     const f = e.target as HTMLFormElement;
     if (f.method === 'dialog') return;
@@ -838,7 +1003,8 @@ const CanopyDesk = (root: HTMLElement, opt: Options = {}): void => {
         });
       took(o);
       draw(!!had);
-      if (!had) find('h1')?.focus({ preventScroll: true });
+      if (opt.deal && S.R.on) await offer(opt.deal);
+      else if (!had) find('h1')?.focus({ preventScroll: true });
       if (!opt.only && ([...o.next, ...o.past].some((b) => !b.seen) || o.wait.length)) {
         await api('POST', 'seen', {});
         opt.changed?.(o);

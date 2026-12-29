@@ -61,7 +61,7 @@ app.addEventListener('click', (e) => {
       keep(false);
       S.copies = o.list;
       go('draft');
-      say(`“${x.name}” is in your editor`);
+      say(x.past ? 'The page as it was is in your editor' : `“${x.name}” is in your editor`);
     } catch (t) {
       say((t as Trouble).message);
     }

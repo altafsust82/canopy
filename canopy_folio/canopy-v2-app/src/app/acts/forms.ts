@@ -277,6 +277,10 @@ export const formActs = {
     }
     fetch1({ google: t });
   },
+  speak() {
+    S.word = '';
+    go('speak');
+  },
   bring() {
     S.word = '';
     S.bk = '';
@@ -354,8 +358,37 @@ export const formActs = {
     for (const x of (g!.feeds || []).filter((_, i) => k('f:' + i))) {
       let b = blockOf('feed');
       if (!b) S.extra.push((b = { k: 'feed', l: [] }));
-      if (b.l.length < 3 && !b.l.some((y) => y.u === x.u)) b.l.push({ u: x.u, t: x.t });
+      if (b.l.length < 6 && !b.l.some((y) => y.u === x.u)) b.l.push({ u: x.u, t: x.t });
       S.posts[x.u] = x.posts;
+    }
+    /* what customers said on Google, and the stars there */
+    const said = (g!.said || []).filter((_, i) => k('v:' + i));
+    if (said.length) {
+      let b = blockOf('say');
+      if (!b) S.extra.push((b = { k: 'say', l: [] }));
+      for (const x of said)
+        if (b.l.length < 8 && !b.l.some((y) => y.d === x.d))
+          b.l.push({ d: x.d, t: x.t, s: x.s, r: String(x.r) });
+    }
+    const nums = (g!.nums || []).filter((_, i) => k('q:' + i));
+    if (nums.length) {
+      let b = blockOf('num');
+      if (!b) S.extra.push((b = { k: 'num', l: [] }));
+      const same = (t: string) => t.split(',')[0];
+      b.l = [...nums, ...b.l.filter((y) => !nums.some((x) => same(x.t) === same(y.t!)))].slice(0, 4);
+    }
+    if (g!.mates && k('mates')) {
+      let b = blockOf('note');
+      if (!b) S.extra.push((b = { k: 'note', l: [] }));
+      b.l = [
+        ...b.l.filter((y) => y.t !== 'Often writes with'),
+        { t: 'Often writes with', d: g!.mates },
+      ].slice(-4);
+    }
+    if (g!.score && k('v:s')) {
+      let b = blockOf('rate');
+      if (!b) S.extra.push((b = { k: 'rate', l: [] }));
+      b.l = [g!.score, ...b.l.filter((y) => y.s !== 'Google')].slice(0, 4);
     }
     const own = (g!.own || []).filter((_, i) => k('s:' + i));
     const pics = (g!.pics || []).map((u, i) => ({ u, n: g!.names?.[i] || '' })).filter((_, i) => k('i:' + i));

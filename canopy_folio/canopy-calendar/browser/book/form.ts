@@ -1,6 +1,7 @@
 /* Step 3: who, on a sheet over the page. Also the waiting list. */
 import { E, ask, icon } from '../shared/html.ts';
 import { t as word, w } from '../shared/say.ts';
+import { heldLine } from './hold.ts';
 import {
   S,
   type Cut,
@@ -10,6 +11,7 @@ import {
   find,
   mins,
   moving,
+  partOf,
   picked,
   price,
   root,
@@ -72,9 +74,13 @@ const button = (): string => {
 const sum = (): string => {
   const { full, total } = costs(),
     card = total ? S.info!.card : '',
+    now = card ? partOf(total) : total,
+    part = now < total,
     what =
       card === 'must'
-        ? word('To pay now')
+        ? part
+          ? word('Deposit to pay now')
+          : word('To pay now')
         : card === 'can'
           ? word('Price')
           : S.dates.length
@@ -84,13 +90,24 @@ const sum = (): string => {
       card === 'must'
         ? word('You pay by card on the next page. Tax is added there if there is any.')
         : card === 'can'
-          ? S.info!.ask
-            ? word('You can pay by card once it is confirmed, or at the visit.')
-            : word('You can pay by card after booking, or at the visit.')
+          ? part
+            ? word('A deposit of {sum} by card makes it certain. You can also pay everything at the visit.', {
+                sum: E(price(now)),
+              })
+            : S.info!.ask
+              ? word('You can pay by card once it is confirmed, or at the visit.')
+              : word('You can pay by card after booking, or at the visit.')
           : '';
   return full && !moving()
-    ? `<p class="cc-sum"><span>${what}</span><b>${total < full ? `<del>${E(price(full))}</del>` : ''}${total ? E(price(total)) : S.cut?.kind === 'pass' ? word('With your pass') : S.cut?.kind === 'gift' ? word('With your gift card') : word('Nothing')}</b></p>${how ? `<p class="cc-note">${how}</p>` : ''}`
+    ? `<p class="cc-sum"><span>${what}</span><b>${total < full ? `<del>${E(price(full))}</del>` : ''}${total ? E(price(card === 'must' ? now : total)) : S.cut?.kind === 'pass' ? word('With your pass') : S.cut?.kind === 'gift' ? word('With your gift card') : word('Nothing')}</b></p>${card === 'must' && part ? `<p class="cc-sum cc-rest"><span>${word('At the visit')}</span><b>${E(price(total - now))}</b></p>` : ''}${how ? `<p class="cc-note">${how}</p>` : ''}`
     : '';
+};
+/** After another amount: only the sum and the button change. */
+export const redrawSum = (): void => {
+  const s = find('#cc-sum'),
+    b = find('[data-a=send]');
+  if (s) s.innerHTML = sum();
+  if (b) b.textContent = button();
 };
 /** What the typed code is good for, in words. */
 const worth = (): string =>
@@ -101,17 +118,25 @@ const worth = (): string =>
       : S.cut.kind === 'gift'
         ? word('Your gift card has {sum} on it.', { sum: price(S.cut.sum) })
         : word('{sum} off.', { sum: S.cut.kind === '%' ? S.cut.sum + '%' : price(S.cut.sum) });
+/** The visitor says what to pay. */
+const amount = (): string => {
+  const t = S.type!;
+  if (!t.pick) return '';
+  return `<label class="cc-payn"><span>${S.n > 1 ? word('What would you like to pay for each person?') : word('What would you like to pay?')}</span><input name="pay" inputmode="decimal" autocomplete="off" maxlength="9" value="${E(S.form.pay ?? (t.price ? String(t.price) : ''))}" placeholder="0"><small>${t.price ? word('{sum} or more', { sum: E(price(t.price)) }) : word('You choose. Nothing is fine too.')}</small></label>`;
+};
+/** One reminder, only for somebody who asks for it. */
+const nudge = (): string =>
+  S.info!.nudge && !S.info!.once && root.dataset.try === undefined
+    ? `<label class="cc-tk cc-nudge"${(S.form.reply || '').includes('@') ? '' : ' hidden'}><input type="checkbox" name="nudge"${S.nudge ? ' checked' : ''}><span>${word('If I don’t finish, send me one reminder by email')}</span></label>`
+    : '';
 let asked = 0;
 /** Asks what a typed code is worth, and shows it without touching the fields. */
 export const checkCode = async (): Promise<void> => {
   const code = (S.form.pass || '').trim(),
     me = ++asked,
     show = (words: string) => {
-      const s = find('#cc-sum'),
-        b = find('[data-a=send]'),
-        n = find('#cc-code');
-      if (s) s.innerHTML = sum();
-      if (b) b.textContent = button();
+      const n = find('#cc-code');
+      redrawSum();
       if (n) n.textContent = words;
     };
   S.cut = null;
@@ -137,11 +162,11 @@ export const drawForm = (): void => {
       [t.name, ...picked().map((x) => x.name)].join(', ') +
       (S.n > 1 ? `, ${word('{n} people', { n: S.n })}` : '');
   root.innerHTML = `<h1 tabindex="-1">${moving() ? word('Move it here?') : S.info!.ask ? word('Ask for this time') : word('Almost done')}</h1>${S.made ? `<p class="cc-note">${word('An assistant prepared this. Check it first: nothing is booked yet.')}</p>` : ''}
-  <div class="cc-pick"><button data-a="when">${word('Change')}</button><p>${icon.date}<b>${f({ weekday: 'short', day: 'numeric', month: 'long' }).format(S.time)}</b></p><p>${icon.clock}<span>${word('{a} to {b}', { a: clock(S.time), b: clock(S.time + mins() * 6e4) })}</span></p>${what ? `<p>${icon.ok}<span>${E(what)}</span></p>` : ''}${who ? `<p>${icon.person}<span>${E(who)}</span></p>` : ''}</div>
+  <div class="cc-pick"><button data-a="when">${word('Change')}</button><p>${icon.date}<b>${f({ weekday: 'short', day: 'numeric', month: 'long' }).format(S.time)}</b></p><p>${icon.clock}<span>${word('{a} to {b}', { a: clock(S.time), b: clock(S.time + mins() * 6e4) })}</span></p>${what ? `<p>${icon.ok}<span>${E(what)}</span></p>` : ''}${who ? `<p>${icon.person}<span>${E(who)}</span></p>` : ''}${S.area ? `<p>${icon.chair}<span>${E(S.area)}</span></p>` : ''}${heldLine()}</div>
   ${
     moving()
       ? ''
-      : `<form id="cc-f" novalidate>${again()}${contact(t.place === 'phone')}${t.place === 'yours' ? line('addr', word('Address to come to'), 'autocomplete="street-address" maxlength="160"') : ''}${questions()}<label><span>${word('Anything they should know? (optional)')}</span><textarea name="note" rows="2" maxlength="500">${E(S.form.note || '')}</textarea></label>${S.info!.pass || S.info!.code || S.info!.gift ? line('pass', word('A code, if you have one'), 'autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24"') + '<p class="cc-note" id="cc-code" role="status">' + E(worth()) + '</p>' : ''}${S.info!.policy ? `<div class="cc-rule"><p>${E(S.info!.policy)}</p><label class="cc-tk"><input type="checkbox" name="agree"${S.agree ? ' checked' : ''}><span>${word('I agree to this')}</span></label></div>` : ''}${trap()}</form>`
+      : `<form id="cc-f" novalidate>${again()}${amount()}${contact(t.place === 'phone')}${nudge()}${t.place === 'yours' ? line('addr', word('Address to come to'), 'autocomplete="street-address" maxlength="160"') : ''}${questions()}<label><span>${word('Anything they should know? (optional)')}</span><textarea name="note" rows="2" maxlength="500">${E(S.form.note || '')}</textarea></label>${S.info!.pass || S.info!.code || S.info!.gift ? line('pass', word('A code, if you have one'), 'autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24"') + '<p class="cc-note" id="cc-code" role="status">' + E(worth()) + '</p>' : ''}${S.info!.policy ? `<div class="cc-rule"><p>${E(S.info!.policy)}</p><label class="cc-tk"><input type="checkbox" name="agree"${S.agree ? ' checked' : ''}><span>${word('I agree to this')}</span></label></div>` : ''}${trap()}</form>`
   }
   <div id="cc-sum">${sum()}</div><p class="cc-err" role="alert"></p><button class="cc-btn" data-a="send">${button()}</button><p class="cc-note cc-mid">${moving() ? '' : word('Only {who} sees your details.', { who: E(S.info!.name) })}</p>`;
   /* a code that came with the address, or one typed before another time was chosen */

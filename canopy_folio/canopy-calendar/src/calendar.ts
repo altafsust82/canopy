@@ -28,6 +28,20 @@ import { fill, isLang, WORDS } from './words.ts';
 export { ver };
 export { keyIn } from './vault.ts';
 export { appFrom } from './app.ts';
+const PLACES: Record<string, string> = {
+  here: 'at your place',
+  yours: 'at their place',
+  phone: 'by phone',
+  online: 'online',
+};
+const DEALS: Record<string, string> = {
+  sent: 'sent',
+  signed: 'accepted',
+  deposit: 'accepted and paid',
+  changes: 'asks for changes',
+  no: 'not wanted',
+};
+
 export type { Booking, Ice, Owner, Reply, Request } from './types.ts';
 export type { Own, Sent } from './reach.ts';
 type Query = Record<string, string | undefined>;
@@ -272,6 +286,9 @@ export const calendar = (o: Options) => {
         'sent',
         'pay',
         'gift',
+        'refund',
+        'half',
+        'deal',
       ])
         run(`DELETE FROM cal_${t} WHERE cal=?`, c.id);
       run('DELETE FROM cal_calendars WHERE id=?', c.id);
@@ -331,6 +348,78 @@ export const calendar = (o: Options) => {
         !!c && !!who && count('SELECT count(*) n FROM cal_bookings WHERE cal=? AND person=?', c.id, who) > 0
       );
     },
+    /** Tells the programs that listen about something outside the calendar. */
+    tell(owner: string, event: 'message.new', ref: string): void {
+      const c = mine(owner);
+      if (c) C.tell(c.id, event, ref);
+    },
+    /** A visit that really took place: for a review that only this guest can write. */
+    visited(owner: string, id: string): { name: string; reply: string; kind: string } | null {
+      const c = mine(owner);
+      return (
+        (c &&
+          get<{ name: string; reply: string; kind: string }>(
+            "SELECT name,reply,kind FROM cal_bookings WHERE id=? AND cal=? AND status='ok' AND mark<>'missed' AND end<? AND name<>''",
+            ...[id, c.id, Date.now()],
+          )) ||
+        null
+      );
+    },
+    /** Visits and proposals of one person, for a list of everything with them. */
+    history(owner: string, reply: string): { at: number; k: 'visit' | 'quote'; t: string; s?: string }[] {
+      const c = mine(owner),
+        who = personOf(reply),
+        /* a phone number is the same with and without the country */
+        same = (v: string) =>
+          v === who ||
+          (!who.includes('@') && who.length > 8 && !v.includes('@') && v.slice(-9) === who.slice(-9));
+      if (!c || !who) return [];
+      const money = (n: number) => n.toLocaleString('en-GB', { maximumFractionDigits: 2 }),
+        now = Date.now();
+      return [
+        ...all<{
+          start: number;
+          type: string;
+          place: string;
+          status: string;
+          mark: string;
+          paid: number;
+          person: string;
+        }>(
+          "SELECT start,type,place,status,mark,paid,person FROM cal_bookings WHERE cal=? AND kind<>'' AND person<>'' ORDER BY start DESC LIMIT 2000",
+          c.id,
+        )
+          .filter((b) => same(b.person))
+          .map((b) => ({
+            at: b.start,
+            k: 'visit' as const,
+            t:
+              (b.status === 'off'
+                ? 'Cancelled: '
+                : b.status === 'ask'
+                  ? 'Asks for: '
+                  : b.start > now
+                    ? 'Booked: '
+                    : b.mark === 'missed'
+                      ? 'Did not come: '
+                      : 'Visit: ') + b.type,
+            s:
+              [PLACES[b.place] || '', b.paid ? 'paid ' + money(b.paid) : ''].filter(Boolean).join(', ') ||
+              undefined,
+          })),
+        ...all<{ at: number; title: string; sum: number; state: string; reply: string }>(
+          "SELECT at,title,sum,state,reply FROM cal_deal WHERE cal=? AND reply<>'' ORDER BY at DESC LIMIT 1000",
+          c.id,
+        )
+          .filter((d) => same(personOf(d.reply)))
+          .map((d) => ({
+            at: d.at,
+            k: 'quote' as const,
+            t: 'Proposal: ' + d.title,
+            s: money(d.sum) + (DEALS[d.state] ? ', ' + DEALS[d.state] : ''),
+          })),
+      ];
+    },
     /** Money written down since a moment, by the day of the visit. */
     paid(owner: string, since: number): { n: number; sum: number } {
       const c = mine(owner),
@@ -376,6 +465,38 @@ export const calendar = (o: Options) => {
             since,
           );
       return { n: x?.n || 0, paid: x?.paid || 0, sum: x?.sum || 0 };
+    },
+    /** Visits that took place and were paid, and that an assistant prepared or the directory sent. Refunds are taken off already. */
+    brought(
+      owner: string,
+      since: number,
+      directory: string,
+    ): { money: string; l: { at: number; kind: string; sum: number; by: 'assistant' | 'directory' }[] } {
+      const c = mine(owner);
+      const l = c
+        ? all<{ at: number; kind: string; sum: number; by: 'assistant' | 'directory' }>(
+            `SELECT start at,kind,paid sum,CASE WHEN more LIKE '%"by":"%' THEN 'assistant' ELSE 'directory' END by FROM cal_bookings
+             WHERE cal=? AND start>=? AND end<? AND status='ok' AND mark<>'missed' AND paid>0 AND (more LIKE '%"by":"%' OR camp=?) ORDER BY start DESC LIMIT 2000`,
+            c.id,
+            since,
+            Date.now(),
+            directory,
+          )
+        : [];
+      return { money: c ? rules(c).money : 'USD', l };
+    },
+    /** Whether the newest proposal of this person is accepted and every part of it is paid. */
+    allPaid(owner: string, reply: string): boolean {
+      const c = mine(owner),
+        who = personOf(reply);
+      if (!c || !who) return false;
+      const d = all<{ id: string; reply: string; state: string; part: number }>(
+        "SELECT id,reply,state,part FROM cal_deal WHERE cal=? AND reply<>'' ORDER BY at DESC LIMIT 1000",
+        c.id,
+      ).find((x) => personOf(x.reply) === who);
+      if (d?.state !== 'deposit') return false;
+      const parts = all<{ paid: number }>('SELECT paid FROM cal_part WHERE deal=?', d.id);
+      return parts.length ? parts.every((x) => x.paid > 0) : d.part >= 100;
     },
     /** The next free moment for the first kind of visit, in words, by the owner's own clock. Kept for a minute. */
     soon(owner: string): string {

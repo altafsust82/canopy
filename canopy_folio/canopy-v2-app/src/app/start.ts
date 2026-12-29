@@ -1,7 +1,8 @@
 /* Starting: who is here, and what to show first. */
 import type { Like, Who } from './types.ts';
 import { AUTH, FAILED } from './events/submit.ts';
-import { KEY, S, WEB, now, who } from './state.ts';
+import { look } from './pages.ts';
+import { FOR, KEY, S, WEB, now, who } from './state.ts';
 import { api, keep, quiet, took } from './api.ts';
 import { draw } from './draw.ts';
 import { fetch1 } from './bring.ts';
@@ -11,9 +12,14 @@ import { looks } from './page.ts';
 import { mark } from './road.ts';
 import { moveActs } from './acts/move.ts';
 import { say } from './say.ts';
+import { tieSaid } from './ties.ts';
 import { type Trouble } from './dom.ts';
 
 const auth = new URLSearchParams(location.search).get('auth');
+
+/* back from a network somebody wanted to connect */
+const tie = new URLSearchParams(location.search).get('tie');
+const tieAt = new URLSearchParams(location.search).get('at') || '';
 
 const wantCode = new URLSearchParams(location.search).has('code');
 
@@ -25,7 +31,10 @@ const wantBring = new URLSearchParams(location.search).has('bring');
 
 const bringUrl = (new URLSearchParams(location.search).get('bring') || '').trim().slice(0, 500);
 
-const wantIdeas = new URLSearchParams(location.search).get('in') === 'ideas';
+/* a page of Canopy itself that needs an account first */
+const wantIn = /^(ideas|programs|pages|join\/[\w-]{22})$/.exec(
+  new URLSearchParams(location.search).get('in') || '',
+)?.[1];
 
 const seat = new URLSearchParams(location.search).get('seat') || '';
 
@@ -46,7 +55,7 @@ try {
 
 history.replaceState({ step: 'ask' }, '', location.pathname);
 
-if (!who?.page || S.follow || auth) {
+if (!who?.page || S.follow || auth || tie) {
   draw();
 }
 
@@ -128,7 +137,9 @@ const sit = async (v: string): Promise<boolean> => {
   S.name = o.name;
   S.q = o.job;
   draw();
-  say(`Hello ${o.name.split(' ')[0]}. ${o.job ? 'Tap the arrow to see your page' : 'Say what you do, and your badge gets a page'}`);
+  say(
+    `Hello ${o.name.split(' ')[0]}. ${o.job ? 'Tap the arrow to see your page' : 'Say what you do, and your badge gets a page'}`,
+  );
   return true;
 };
 
@@ -161,8 +172,8 @@ const lists = (): Promise<unknown> =>
 /* who is here comes inside the page itself, or is asked for. The app is usable before the answer comes. */
 if (WEB) {
   Promise.all([
-    who || (api('GET', '/api/me') as Promise<Who>),
-    wantEdit || auth || wantIdeas || seat ? lists() : null,
+    (!FOR && who) || (api('GET', '/api/me') as Promise<Who>),
+    wantEdit || auth || tie || wantIn || seat ? lists() : null,
   ])
     .then(async ([o]) => {
       took(o);
@@ -171,6 +182,13 @@ if (WEB) {
         n = sessionStorage.getItem('canopy-after') || '';
         sessionStorage.removeItem('canopy-after');
       } catch {}
+      if (tie && o.user) {
+        if (o.page) load(o.page.draft);
+        S.tieOpen = tie === 'ok' ? tieAt : '';
+        go('me');
+        document.getElementById('tih')?.scrollIntoView({ block: 'start' });
+        return say(tieSaid(tie, tieAt));
+      }
       if (auth && auth !== 'ok') {
         if (!Object.hasOwn(AUTH, auth) && auth !== 'linked') {
           return location.replace('/');
@@ -226,11 +244,17 @@ if (WEB) {
         S.word = '';
         return go('account');
       }
-      if (wantIdeas && !auth) {
-        if (o.user) {
-          return location.replace('/ideas');
+      if (wantIn && !auth) {
+        if (o.user && wantIn === 'pages') {
+          if (o.page) load(o.page.draft);
+          S.step = o.page ? 'home' : 'ask';
+          mark('replace', S.step);
+          return go('pages');
         }
-        S.after = 'ideas';
+        if (o.user) {
+          return location.replace('/' + wantIn);
+        }
+        S.after = wantIn;
         S.acc = 'up';
         S.word = '';
         return go('account');
@@ -256,6 +280,12 @@ if (WEB) {
         return signed();
       }
       const p = o.page;
+      /* no page of their own, but pages of others */
+      if (!p && o.cares && S.step === 'ask' && !S.q && !now.kept?.job) {
+        S.job = '';
+        draw();
+        return go('pages');
+      }
       if (S.step !== 'ask' || S.q) {
         return;
       }
@@ -277,6 +307,16 @@ if (WEB) {
       }
       S.job = '';
       draw();
+      if (p && S.care) {
+        let see = false;
+        try {
+          see = !!sessionStorage.getItem('canopy-see');
+          sessionStorage.removeItem('canopy-see');
+        } catch {}
+        load(p.draft);
+        draw(null);
+        if (see) return look();
+      }
       again();
     })
     .catch(() => {});

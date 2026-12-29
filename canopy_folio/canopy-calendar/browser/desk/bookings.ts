@@ -30,7 +30,7 @@ const blocks = (K: Desk, l: Visit[], at: (t: number, end?: boolean) => number): 
   const by = new Map<string, Block>();
   for (const b of l) {
     const seats = K.S.R.types.find((t) => t.id === b.type)?.seats || 1,
-      k = seats > 1 && b.kind ? [b.type, b.start, b.staff].join() : b.id,
+      k = seats > 1 && b.kind && !b.tab ? [b.type, b.start, b.staff].join() : b.id,
       had = by.get(k);
     if (had) had.l.push(b);
     else by.set(k, { l: [b], a: at(b.start), e: at(b.end, true), col: 0, cols: 1 });
@@ -90,8 +90,8 @@ const timeline = (K: Desk, d: string, l: Visit[]): string => {
     const b = v[0]!,
       h = ((e - a) / 60) * P,
       seats = S.R.types.find((t) => t.id === b.type)?.seats || 1,
-      group = seats > 1 && !!b.kind,
-      who = staffName(K, b.staff),
+      group = seats > 1 && !!b.kind && !b.tab,
+      who = b.tab ? `${b.n} at ${b.table}` : staffName(K, b.staff),
       fresh = b.kind && v.some((x) => !x.seen),
       cls = [
         'k' + hue(K, b),

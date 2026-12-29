@@ -1,7 +1,8 @@
 // What a visitor can do: look, book, ask for a place on the waiting list, change, cancel, and enter the video room.
 import { personOf } from './db.ts';
 import { canGive, giftOf, giftVisitor, plainCode } from './gifts.ts';
-import { HOLD } from './pay.ts';
+import { askedOf, HOLD } from './pay.ts';
+import { halfVisitor } from './half.ts';
 import { id, isMail, isPhone, moreOf, sha, soonish, type Core, type Known } from './core.ts';
 import { crewVisitor } from './crew.ts';
 import { pollVisitor } from './polls.ts';
@@ -66,6 +67,7 @@ export const visitor = (C: Core) => {
   };
   const lateOf = (b: Known, r: Rules) => b.start - r.late * 36e5 < Date.now();
 
+  const cents = (n: number) => Math.round(n * 100) / 100;
   /** What the visitor sees of a booking. */
   const seenBy = (b: Known, w: Owner | null, base = '') => {
     const r = rules(b),
@@ -101,6 +103,10 @@ export const visitor = (C: Core) => {
       gift: b.gsum,
       ...{ total: b.total, card: b.settled ? 'paid' : b.pay && b.status === 'ok' ? 'open' : '' },
       ...{ pay: b.settled || b.status !== 'ok' ? '' : b.pay, due: b.due },
+      /* a part by card, the rest at the visit. And the receipt, once it is paid. */
+      ...{ dep: b.dep, rest: b.dep ? cents(b.price - b.dep) : 0, given: b.back },
+      receipt: b.settled && b.pay ? b.pay + '/pdf' : '',
+      table: C.tableIn(r, b.tab),
       extras: m.extras,
       code: m.code || '',
       late: r.late,
@@ -207,16 +213,18 @@ export const visitor = (C: Core) => {
     x.kind === '%'
       ? x.sum + '% off'
       : new Intl.NumberFormat('en', { style: 'currency', currency: money }).format(x.sum) + ' off';
-  const cents = (n: number) => Math.round(n * 100) / 100;
-
   const api: Api = {
     ...giftVisitor(C),
     ...pollVisitor(C),
     ...crewVisitor(C),
+    ...halfVisitor(C),
     'GET open'({ query, owner }) {
       const { w, c, r } = open(query.who, owner),
         one = ticketOf(c.id, query.o),
-        shown = r.types.filter((t) => (one ? t.id === one.type : !t.hidden || t.id === query.v));
+        ways = one || query.v ? [] : r.route.l.filter((x) => x.say),
+        plain = r.types.filter((t) => (one ? t.id === one.type : !t.hidden || t.id === query.v)),
+        /* a hidden visit that an answer leads to comes along, but is not in the list */
+        shown = [...plain, ...r.types.filter((t) => !plain.includes(t) && ways.some((x) => x.type === t.id))];
       return {
         name: w.name,
         about: w.about || '',
@@ -226,6 +234,7 @@ export const visitor = (C: Core) => {
         ahead: r.ahead,
         today: local(r.tz, Date.now()).date,
         types: shown.map((t) => ({
+          ...(plain.includes(t) ? {} : { hidden: true }),
           ...{ id: t.id, name: t.name, mins: t.mins, place: t.place, about: t.about, price: t.price },
           ...{
             seats: t.seats,
@@ -233,8 +242,11 @@ export const visitor = (C: Core) => {
             asks: t.asks,
             extras: t.extras,
             months: t.months || [],
+            pick: t.pick,
+            table: t.table,
+            areas: t.table ? [...new Set(r.tables.map((x) => x.area))].filter(Boolean) : [],
           },
-          staff: r.staff.length > 1 ? C.team(r, t) : [],
+          staff: r.staff.length > 1 && !t.table ? C.team(r, t) : [],
         })),
         money: r.money,
         late: r.late,
@@ -245,7 +257,10 @@ export const visitor = (C: Core) => {
         gift: C.count("SELECT count(*) n FROM cal_gift WHERE cal=? AND left>0 AND state='on'", c.id) > 0,
         gifts: canGive(C, c, r) && !one ? r.gifts.sums : [],
         card: ((p) => (p ? (p.must && !r.ask ? 'must' : 'can') : ''))(C.pay.row(c.id)),
+        part: C.pay.row(c.id)?.part ?? 100,
+        nudge: C.reach.on(c.id)?.mail !== undefined && C.reach.on(c.id)!.mail !== 'off',
         once: !!one,
+        ...(ways.length > 1 && r.route.ask ? { route: { ask: r.route.ask, l: ways } } : {}),
       };
     },
 
@@ -282,6 +297,8 @@ export const visitor = (C: Core) => {
           staff: b ? C.personIn(r, b.staff)?.id || '' : query.staff || '',
           n: b ? b.n : people(query.n, { seats: type.seats ?? 1 }),
           not: b?.id || '',
+          hold: text(query.hold, 40),
+          area: b ? '' : text(query.area, 30),
         },
         l = C.times(c, r, want, from, days);
       let first = l[0]?.t || null;
@@ -294,7 +311,9 @@ export const visitor = (C: Core) => {
       return {
         times: l.map((s) => s.t),
         first,
-        ...((type.seats ?? 1) > 1 ? { left: Object.fromEntries(l.map((s) => [s.t, s.left])) } : {}),
+        ...((type.seats ?? 1) > 1 && !type.table
+          ? { left: Object.fromEntries(l.map((s) => [s.t, s.left])) }
+          : {}),
       };
     },
 
@@ -321,6 +340,35 @@ export const visitor = (C: Core) => {
       };
     },
 
+    /* a time that somebody is looking at is kept for a few minutes, so nobody loses it while typing */
+    'POST hold'({ body, ip, owner }) {
+      slow('h' + ip, 90, 60);
+      const { c, r } = open(body.who, owner),
+        old = text(body.hold, 40);
+      if (!body.start) {
+        C.holds.drop(c.id, old);
+        return { key: '', until: 0 };
+      }
+      const one = ticketOf(c.id, body.once),
+        plain = typeOf(r, one ? one.type : body.type),
+        { type } = sized(plain, words(body.extras)),
+        n = people(body.n, plain),
+        start = Number(body.start),
+        spot = C.place(
+          c,
+          r,
+          { type, staff: text(body.staff, 12), n, hold: old, area: text(body.area, 30) },
+          start,
+        );
+      if (!spot) throw new No(409, 'That time was just taken. Please choose another.', 'start');
+      return C.holds.keep(
+        c.id,
+        { start, end: start + type.mins * 6e4, type: type.id, n, ...spot, gap: type.gap ?? 0 },
+        ip,
+        old,
+      );
+    },
+
     async 'POST book'({ body, ip, base, quiet, owner }) {
       if (body.site) return { key: '', start: 0 };
       const { w, c, r } = open(body.who, owner),
@@ -334,9 +382,15 @@ export const visitor = (C: Core) => {
           : [],
         starts = dates.length > 1 && !one ? dates.sort((a, b) => a - b) : [Number(body.start)],
         { name, reply } = contact(body, type.place === 'phone'),
+        hold = text(body.hold, 40),
+        area = text(body.area, 30),
+        /* they say what to pay, from the price up */
+        mine = plain.pick && body.pay !== undefined && body.pay !== '' ? cents(Number(body.pay)) : type.price,
         addr = text(body.addr, 160);
       if (type.place === 'yours' && !addr) throw new No(400, 'Add the address to come to.', 'addr');
       if (starts.length > 1 && !plain.repeat) throw new No(400, 'This visit cannot be repeated.');
+      if (!(mine >= 0 && mine <= 1e5)) throw new No(400, 'Write the amount as a number.', 'pay');
+      if (mine < type.price) throw new No(400, `The least is ${type.price}.`, 'pay');
       /* practice: everything happens as for a client, then all of it is taken back */
       if (trial && c.owner !== owner) throw new No(403, 'Only the owner of this calendar can practise.');
       if (!trial && !r.on) throw new No(404, 'This calendar is not open for bookings.');
@@ -389,13 +443,13 @@ export const visitor = (C: Core) => {
         let off = cut?.kind === '-' ? cut.sum : 0;
         let left = gift?.left ?? 0;
         for (const start of starts) {
-          const whole = cents((pass ? 0 : type.price * n) + cost),
+          const whole = cents((pass ? 0 : mine * n) + cost),
             less = cut?.kind === '%' ? cents((whole * cut.sum) / 100) : Math.min(off, whole);
           if (cut?.kind === '-') off = cents(off - less);
           const used = Math.min(left, cents(whole - less));
           left = cents(left - used);
           const price = cents(whole - less - used),
-            spot = C.place(c, r, { type, staff: text(body.staff, 12), n }, start);
+            spot = C.place(c, r, { type, staff: text(body.staff, 12), n, hold, area }, start);
           if (!spot)
             throw new No(
               409,
@@ -411,7 +465,7 @@ export const visitor = (C: Core) => {
             {
               ...{ start, end: start + type.mins * 6e4, type: type.id, kind: type.name, place: type.place },
               ...{ name, reply, addr, note: text(body.note, 500), status: r.ask ? 'ask' : 'ok' },
-              ...{ staff: spot.staff, n, series, pass: pass?.id || '' },
+              ...{ staff: spot.staff, tab: spot.tab, n, series, pass: pass?.id || '' },
               ...{ price, code: cut?.id || '', gift: used ? gift!.id : '', gsum: used },
               ...{ lang: isLang(body.lang) ? body.lang : '', due: first ? now + HOLD * 6e4 : 0 },
               ...{ camp, via },
@@ -437,10 +491,16 @@ export const visitor = (C: Core) => {
           }
         if (trial) {
           const l = made.map((k) => get<Booking>('SELECT * FROM cal_bookings WHERE id=?', k)!),
-            sum = card && !r.ask ? cents(l.reduce((a, b) => a + b.price, 0)) : 0;
+            sum =
+              card && !r.ask
+                ? cents(l.reduce((a, b) => a + askedOf(b.price, card.part) * +(b.price > 0), 0))
+                : 0;
           throw new Tried({
             ...{ key: '', ...seenBy(byKey(key), w, base), due: 0 },
-            tried: { open: r.on, sum, must: first && sum > 0, ...C.reach.would(c, l) },
+            tried: {
+              ...{ open: r.on, sum, must: first && sum > 0, part: card?.part ?? 100 },
+              ...C.reach.would(c, l),
+            },
           });
         }
       };
@@ -450,6 +510,7 @@ export const visitor = (C: Core) => {
         if (e instanceof Tried) return e.seen;
         throw e;
       }
+      C.holds.drop(c.id, hold);
       const rows = made.map((k) => get<Booking>('SELECT * FROM cal_bookings WHERE id=?', k)!);
       if (card && !r.ask && rows.some((b) => b.price > 0))
         try {
@@ -532,8 +593,8 @@ export const visitor = (C: Core) => {
           spot = C.place(c, r, { type, staff: C.personIn(r, b.staff)?.id || '', n: b.n, not: b.id }, start);
         if (!spot) throw new No(409, 'That time was just taken. Please choose another.', 'start');
         run(
-          'UPDATE cal_bookings SET start=?,end=?,status=?,staff=?,seen=0,told=0,hinted=0,nudged=0 WHERE id=?',
-          ...[start, start + mins * 6e4, r.ask ? 'ask' : 'ok', spot.staff, b.id],
+          'UPDATE cal_bookings SET start=?,end=?,status=?,staff=?,tab=?,seen=0,told=0,hinted=0,nudged=0 WHERE id=?',
+          ...[start, start + mins * 6e4, r.ask ? 'ask' : 'ok', spot.staff, spot.tab, b.id],
         );
         C.moved(b.id, true);
       });

@@ -1,4 +1,5 @@
 /* Showing that page inside the app, at the right size. */
+import { may } from './pages.ts';
 import { draw as drawPage, hue } from '../page/index.ts';
 import { job } from '../page/library.ts';
 import { patch } from '../page/patch.ts';
@@ -11,6 +12,7 @@ import { face } from './forms/photo.ts';
 import { linked } from './nets.ts';
 import { hueName, ownColours } from './colours.ts';
 import { rank } from './search.ts';
+import { heat } from './bits.ts';
 import { say } from './say.ts';
 import { see, ticks, words } from './sheet.ts';
 
@@ -75,6 +77,7 @@ export const fill = (only?: boolean) => {
   }
   if (S.step === 'draft') {
     ticks();
+    heat();
   }
   if ($('.s-draft')) {
     see();
@@ -226,12 +229,14 @@ const tried = (ev: Event, root: ShadowRoot) => {
 };
 
 export const vsw = () =>
-  `<div class="seg vsw" role="group" aria-label="View">${[
-    ['edit', 'Edit'],
-    ['pub', 'Public view'],
-  ]
-    .map(([k, t]) => `<button data-vw="${k}" aria-pressed="${(k === 'pub') === S.pub}">${t}</button>`)
-    .join('')}</div>`;
+  S.care && !may.edit()
+    ? ''
+    : `<div class="seg vsw" role="group" aria-label="View">${[
+        ['edit', 'Edit'],
+        ['pub', 'Public view'],
+      ]
+        .map(([k, t]) => `<button data-vw="${k}" aria-pressed="${(k === 'pub') === S.pub}">${t}</button>`)
+        .join('')}</div>`;
 
 const thumb = (n: string) => {
   const j = job(n);
@@ -308,7 +313,9 @@ export const letters = () =>
       ([k, t]) =>
         `<button data-fn2="${k}" aria-pressed="${S.font === k}"><b class="f-${k || 'plain'}">Aa</b><span>${t}</span></button>`,
     )
-    .join('')}</div>`;
+    .join(
+      '',
+    )}</div><div class="ofc">${Rules.faceOf(S.face) ? `<p><b>Your font</b> ${esc(Rules.faceOf(S.face)!.n)}</p><button class="txt" data-a="noface">Take it away</button>` : S.user ? `<label class="fil">${svg('M12 15V4M7.500 8.500L12 4l4.500 4.500M5 19.500h14', 22, 1.9)}<b>Use your own font</b><input type="file" accept=".woff2,font/woff2" data-f9 aria-label="Choose a font file, WOFF2"></label><p class="hint">A WOFF2 file, 600 KB at most. For your name and headings. Only a font you have a licence for.</p>` : ''}</div>`;
 
 export const sizer = () => `${svg(I.fit, 18, 2.2)}<span>${S.fit ? 'Full size' : 'Whole page'}</span>`;
 

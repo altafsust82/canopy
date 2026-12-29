@@ -5,8 +5,10 @@ import { QS, paint } from './share/poster.ts';
 import { S, now } from './state.ts';
 import { count } from './bring.ts';
 import { desk, mailbox, warm } from './desk.ts';
+import { folk } from './acts/move.ts';
 import { letters } from './acts/post.ts';
 import { copies } from './acts/copies.ts';
+import { rooms } from './acts/rooms.ts';
 import { event, events } from './acts/events.ts';
 import { fresh } from './api.ts';
 import { eb } from './sheet.ts';
@@ -17,7 +19,9 @@ import { load } from './flow.ts';
 import { lookLinks } from './next.ts';
 import { mark, small1 } from './say.ts';
 import { nav } from './nav.ts';
+import { pagesIn, teamIn } from './pages.ts';
 import { here, inBar, inMenu, leave, over, settle, type Way } from './road.ts';
+import { hush } from './speak.ts';
 import { views } from './views/index.ts';
 
 const slides = new WeakSet<Element>();
@@ -35,6 +39,7 @@ export const renew = async () => {
 
 /** The screen that belongs to where we are. The same screen is only brought up to date. Another one slides over it. */
 export const draw = (way: Way = 1) => {
+  if (S.step !== 'speak') hush();
   if (S.step === 'ask' && S.page && !S.chg) {
     S.step = 'home';
   }
@@ -81,6 +86,9 @@ export const draw = (way: Way = 1) => {
   }
   if (S.step === 'home' && !same) {
     setTimeout(warm, 1200);
+    setTimeout(() => {
+      if (S.user && !S.people) void folk().catch(() => {});
+    }, 900);
   }
   if (S.step === 'cal' && !same) {
     desk();
@@ -93,6 +101,15 @@ export const draw = (way: Way = 1) => {
   }
   if (S.step === 'copies' && !same) {
     copies();
+  }
+  if (S.step === 'pages' && !same) {
+    void pagesIn();
+  }
+  if (S.step === 'page1' && !same) {
+    void teamIn();
+  }
+  if (S.step === 'rooms' && !same) {
+    rooms();
   }
   if (S.step === 'events' && !same) {
     events();

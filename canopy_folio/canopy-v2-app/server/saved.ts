@@ -16,14 +16,50 @@ const own = (u: User): PageRow => {
 type Row = { id: string; name: string; json: string; at: number; auto: number };
 const rows = (page: string): Row[] =>
   s.all<Row>('SELECT id,name,json,at,auto FROM editions WHERE page=? ORDER BY at DESC', page);
-const list = (p: PageRow) =>
-  rows(p.id).map((x) => {
+/** Each published page is kept for a while, so an owner can go back to how it was. */
+const PAST = 20;
+export const keepLive = (page: string, draft: string): void => {
+  const last = s.get<{ json: string }>(
+    'SELECT json FROM editions WHERE page=? AND auto=2 ORDER BY at DESC LIMIT 1',
+    page,
+  );
+  if (last?.json === draft) return;
+  s.run('INSERT INTO editions VALUES(?,?,?,?,?,2)', id(), page, 'Published', draft, Date.now());
+  s.run(
+    'DELETE FROM editions WHERE auto=2 AND page=? AND id NOT IN (SELECT id FROM editions WHERE page=? AND auto=2 ORDER BY at DESC LIMIT ?)',
+    page,
+    page,
+    PAST,
+  );
+};
+/* what is different, in words: from one published page to the next */
+const WHAT: [string, (d: Kept) => unknown][] = [
+  ['look', (d) => [d.look, d.tone, d.shade, d.font, d.skin, d.top, d.pace, d.mood, d.stick, d.face, d.css]],
+  ['photo', (d) => [d.photo, d.work]],
+  ['name or line', (d) => [d.name, d.line, d.job, d.town]],
+  ['services', (d) => [d.services, d.info]],
+  ['accounts', (d) => [d.links, d.more]],
+  ['parts', (d) => [d.extra, d.order]],
+];
+const differs = (a: Kept, b: Kept): string[] =>
+  WHAT.filter(([, f]) => JSON.stringify(f(a)) !== JSON.stringify(f(b))).map(([t]) => t);
+const list = (p: PageRow) => {
+  const all = rows(p.id);
+  const past = all.filter((x) => x.auto === 2);
+  return all.map((x) => {
     const d: Kept = JSON.parse(x.json);
     return {
-      ...{ id: x.id, name: x.name, at: x.at, auto: !!x.auto, same: x.json === p.draft },
+      ...{ id: x.id, name: x.name, at: x.at, auto: x.auto === 1, same: x.json === p.draft },
       ...{ look: d.look, job: d.job, photo: d.photo || d.work[0] || '', line: d.line },
+      ...(x.auto === 2
+        ? {
+            past: true,
+            new: ((y) => (y ? differs(JSON.parse(y.json), d) : ['first']))(past[past.indexOf(x) + 1]),
+          }
+        : {}),
     };
   });
+};
 const day = (): string =>
   new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
@@ -38,7 +74,7 @@ export const SAVED: Record<string, Call> = {
     const p = own(u);
     const name = str(b.name, 40);
     if (!name) throw new No(400, 'Give this copy a name.', 'name');
-    const same = rows(p.id).find((x) => x.name.toLowerCase() === name.toLowerCase());
+    const same = rows(p.id).find((x) => x.auto !== 2 && x.name.toLowerCase() === name.toLowerCase());
     if (!same && rows(p.id).filter((x) => !x.auto).length >= MOST)
       throw new No(400, `You have ${MOST} copies. Remove one first.`);
     /* the same name again keeps the newest page under it */

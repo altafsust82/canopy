@@ -1,7 +1,8 @@
 /* Talking to the server, and saving the draft. */
+import { PHOTOS } from '../rules.ts';
 import type { Saved, Who } from './types.ts';
 import { $, type Trouble } from './dom.ts';
-import { KEY, S, now } from './state.ts';
+import { FOR, FORKEY, KEY, S, now } from './state.ts';
 import { draw } from './draw.ts';
 import { eb, redo, viewNote } from './sheet.ts';
 import { go, load } from './flow.ts';
@@ -20,6 +21,7 @@ export const api = async (m: 'GET' | 'POST' | 'PUT', u: string, b?: Blob | objec
       signal: AbortSignal.timeout?.(b instanceof Blob && b.size > 1.5e6 ? 115e3 : 6e4),
       headers: {
         ...(S.user && !/(sign(in|up)|step|passkey\/in)$/.test(u) ? { 'x-canopy-who': S.user.id } : {}),
+        ...(FOR ? { 'x-canopy-for': FOR } : {}),
         ...(b instanceof Blob
           ? { 'content-type': b.type || 'image/jpeg' }
           : b
@@ -38,6 +40,13 @@ export const api = async (m: 'GET' | 'POST' | 'PUT', u: string, b?: Blob | objec
   if (o.at === 'who') {
     location.reload();
   }
+  /* somebody took them off this page: back to their own */
+  if (o.at === 'gone' && FOR) {
+    try {
+      sessionStorage.removeItem(FORKEY);
+    } catch {}
+    location.assign('/?in=pages');
+  }
   if (!r.ok) {
     throw Object.assign(Error(o.error || 'Something went wrong. Try again.'), { code: r.status, at: o.at });
   }
@@ -51,6 +60,11 @@ export const took = <T extends Who>(o: T): T => {
   S.user = o.user;
   S.page = o.page;
   S.with = o.with || [];
+  S.ties = o.ties || [];
+  S.mind = !!o.mind;
+  S.cards = o.cards || [];
+  S.care = o.care || null;
+  S.cares = o.cares || 0;
   S.base = o.base || '';
   return o;
 };
@@ -86,6 +100,16 @@ export const pack = (): Saved => ({
   pics: S.pics,
   order: S.order,
   hand: S.hand,
+  clap: S.clap,
+  fx: S.fx,
+  map: S.map,
+  fast: S.fast,
+  pace: S.pace,
+  mood: S.mood,
+  stick: S.stick,
+  face: S.face,
+  css: S.css,
+  foot: S.foot,
   extra: S.extra,
   pin: S.pin,
   bye: S.bye,
@@ -95,6 +119,7 @@ export const pack = (): Saved => ({
   adult: S.adult,
   less: S.less,
   hint: S.hint,
+  terms: S.terms,
   mute: S.mute,
   mark: S.mark,
   marked: S.marked,
@@ -152,6 +177,7 @@ export const upload = async (d: string): Promise<string> =>
 /** A picture has its own address now. What is known about it goes along. */
 const moved = (was: string, now: string) => {
   renamed(was, now);
+  for (const x of S.story) if (x.w === was) x.w = now;
   const p = S.pics[was];
   if (p) {
     delete S.pics[was];
@@ -184,6 +210,17 @@ export const push = async () => {
         if (i >= 0) {
           S.work[i] = o;
           moved(was, o);
+        }
+      }
+      /* photos of single rows: a home, a thing in the shop, before and after */
+      for (const b of S.extra) {
+        for (const x of b.l) {
+          for (const f of PHOTOS[b.k] || []) {
+            const was = x[f];
+            if (!was?.startsWith('data:')) continue;
+            const o = await upload(was);
+            if (x[f] === was) x[f] = o;
+          }
         }
       }
       took(await api('PUT', '/api/draft', { draft: pack(), rev: S.page?.rev, force: S.force }));

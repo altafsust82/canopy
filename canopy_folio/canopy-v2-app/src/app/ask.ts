@@ -107,8 +107,8 @@ export const signed = () => {
       );
     }
   } catch {}
-  if (S.after === 'ideas') {
-    return location.replace('/ideas');
+  if (S.after && /^(ideas|programs|pages|join\/)/.test(S.after)) {
+    return location.replace(S.after === 'pages' ? '/?in=pages' : '/' + S.after);
   }
   const p = S.page;
   const local = S.job && (!now.kept?.who || now.kept.who !== S.user!.id);

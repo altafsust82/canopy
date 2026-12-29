@@ -4,6 +4,7 @@ import { amount, samePin, TABLES } from '../src/rules.ts';
 import { bossy, lead } from '../src/leads.ts';
 import * as agent from './agent.ts';
 import { check, hash, id, weak } from './auth.ts';
+import * as who from './person.ts';
 import { clean, forBots, pub, str, type Kept, type Public } from './clean.ts';
 import * as bring from './import.ts';
 import { saved } from './folio.ts';
@@ -13,10 +14,22 @@ import type { LiveRow, User } from './store.ts';
 import { LIM, log } from './settings.ts';
 import { enter, ENTRY } from './entry.ts';
 import { NEWS } from './news.ts';
-import { SAVED } from './saved.ts';
+import { keepLive, SAVED } from './saved.ts';
+import { ROOMS, touched } from './rooms.ts';
 import { claim, CLUB } from './club.ts';
+import * as prog from './programs.ts';
+import { rates } from './rates.ts';
+import { GOODS } from './goods.ts';
+import { LIVE } from './live.ts';
+import { fromTie, TIES } from './tied.ts';
+import { MIND } from './mind.ts';
 import { MORE } from './shorts.ts';
 import { PARTS } from './parts.ts';
+import { BITS, partOk, readOf } from './bits.ts';
+import { CARE } from './care.ts';
+import { PARCELS, parcels } from './parcels.ts';
+import { STOCK } from './stock.ts';
+import { notModel } from './model.ts';
 import { campOf, camefrom, from, keepMessage, lines, need, TALK, type Call } from './talk.ts';
 import { No, at, ip, lim, slow } from './web.ts';
 import {
@@ -67,13 +80,27 @@ const promise = (ref: string): string => {
 };
 
 export const API: Record<string, Call> = {
+  /* what one kind of money is worth in another today */
+  async 'GET /api/rates'(q) {
+    slow('rt' + ip(q), 60, 10);
+    return (await rates()) || { day: '', r: {} };
+  },
   ...TALK,
   ...ENTRY,
   ...MORE,
+  ...LIVE,
+  ...TIES,
+  ...MIND,
+  ...GOODS,
   ...NEWS,
   ...SAVED,
+  ...ROOMS,
   ...CLUB,
   ...PARTS,
+  ...BITS,
+  ...CARE,
+  ...STOCK,
+  ...PARCELS,
   'GET /api/me': (q, b, u) => state(u),
   async 'POST /api/signup'(q, b) {
     slow('up' + ip(q), 10, 60);
@@ -144,6 +171,14 @@ export const API: Record<string, Call> = {
     ) {
       throw new No(401, 'That password is not right.', 'password');
     }
+    /* pages made for clients would be left without anybody */
+    const left = s.count("SELECT count(*) n FROM care WHERE user=? AND role='owner'", u.id);
+    if (left)
+      throw new No(
+        409,
+        `You still own ${left === 1 ? 'a page' : left + ' pages'} for somebody else. Give ${left === 1 ? 'it' : 'them'} away or delete ${left === 1 ? 'it' : 'them'} first, under Your pages.`,
+        'care',
+      );
     cal?.remove(u.id);
     s.run('DELETE FROM users WHERE id=?', u.id);
     return [{ ok: 1 }, { 'set-cookie': ses.end(q) }];
@@ -163,6 +198,7 @@ export const API: Record<string, Call> = {
         throw new No(409, 'This page was changed on another device.', 'rev');
       }
       s.run('UPDATE pages SET draft=?,rev=rev+1 WHERE id=?', JSON.stringify(d), p.id);
+      touched(p.id);
     }
     sweep(u);
     return state(u);
@@ -192,9 +228,15 @@ export const API: Record<string, Call> = {
     const mp3 =
       b.length > 200 &&
       (b.subarray(0, 3).toString('latin1') === 'ID3' || (b[0] === 255 && (b[1]! & 0xe6) === 0xe2));
-    const kind = pdf ? 'pdf' : m4a ? 'm4a' : mp3 ? 'mp3' : '';
+    const face = b.length > 200 && b.length < 6e5 && b.subarray(0, 4).toString('latin1') === 'wOF2';
+    const glb = b.length > 60 && b.subarray(0, 4).toString('latin1') === 'glTF';
+    if (glb) {
+      const bad = notModel(b);
+      if (bad) throw new No(400, bad);
+    }
+    const kind = glb ? 'glb' : pdf ? 'pdf' : m4a ? 'm4a' : mp3 ? 'mp3' : face ? 'woff2' : '';
     if (!kind) {
-      throw new No(400, 'Choose a PDF, an MP3 or an M4A file.');
+      throw new No(400, 'Choose a PDF, an MP3 or an M4A file. For 3D, a GLB file.');
     }
     sweep(u);
     const had = s.get<{ n: number; size: number }>(
@@ -253,11 +295,16 @@ export const API: Record<string, Call> = {
     for (const z of l.extra) {
       if (z.lock) {
         const f = fit(z);
-        parts[z.k] = R.part(
+        const html = R.part(
           kind<Public>(l),
           o,
           /* with the code, a file needs no name as well; its address works for one hour */
           { ...f, lock: false, l: z.k === 'file' ? f.l.map((w) => ({ ...w, f: lend(w.f!), b: '' })) : f.l },
+        );
+        /* its photos and demos are for people with the code, for one hour */
+        parts[z.k] = html.replace(
+          /"(\/p\/[0-9a-f]{32}\.jpg|\/[\w-]{3,40}\/demo\/\d)"/g,
+          (_, a) => `"${lend(a)}"`,
         );
       }
     }
@@ -339,6 +386,7 @@ export const API: Record<string, Call> = {
         [live.name, live.job, live.town, live.line, ...live.services].join(' ').toLowerCase(),
         p.id,
       );
+      keepLive(p.id, p.draft);
       /* they moved here from Buffer: the promise now belongs to this account */
       if (typeof b.perk === 'string' && b.perk) {
         s.run(
@@ -348,6 +396,10 @@ export const API: Record<string, Call> = {
           b.perk.slice(0, 80),
         );
       }
+      /* somebody told them about Canopy. Kept in their own browser until now, and only while that programme is on. */
+      const by =
+        !p.live && prog.any() && /(?:^|;\s*)canopy-by=([a-z0-9]{6,12})/.exec(q.headers.cookie || '')?.[1];
+      if (by) prog.invited(u, by);
       /* they came with the private link of a badge: the badge leads here from now on */
       if (b.seat) claim(p.id, b.seat);
     });
@@ -400,11 +452,13 @@ export const API: Record<string, Call> = {
         .all('SELECT message,at FROM reviews WHERE page=?', p.id)
         .map((x) => [x.message as string, x.at ? 2 : 1]),
     );
+    const sent = parcels(p.id);
     const days = l.some((m) => m.day) ? busy(u.id) : null;
     for (const m of l) {
       m.answers = m.answers ? JSON.parse(m.answers) : [];
       m.files = files.get(m.id);
       m.asked = asked.get(m.id) || 0;
+      m.parcel = sent.get(m.id);
       m.warn = bossy(m.name + '\n' + m.about + '\n' + m.body) || undefined;
       m.busy = (m.day && days?.(m.day)) || undefined;
     }
@@ -514,6 +568,32 @@ export const API: Record<string, Call> = {
     }
     return state(u);
   },
+  /* one person, however they wrote */
+  'GET /api/person'(q, b, u) {
+    need(u);
+    const p = mine(u);
+    const id = new URL('http://x' + q.url).searchParams.get('m') || '';
+    const o = p && who.person(u.id, p, id);
+    if (!o) throw new No(404, 'This message is not here any more.');
+    return o;
+  },
+  'POST /api/person'(q, b, u) {
+    need(u);
+    const p = mine(u);
+    const m =
+      p && s.get<{ reply: string }>('SELECT reply FROM messages WHERE id=? AND page=?', str(b.m, 40), p.id);
+    if (!p || !m) throw new No(404, 'This message is not here any more.');
+    who.pair(p.id, m.reply, str(b.with, 140), b.yes === null ? null : b.yes === true);
+    return who.person(u.id, p, str(b.m, 40))!;
+  },
+  'GET /api/year'(q, b, u) {
+    need(u);
+    const p = mine(u);
+    const now = new Date().getUTCFullYear();
+    const y = parseInt(new URL('http://x' + q.url).searchParams.get('y') || '') || now;
+    if (!p) throw new No(400, 'There is no page yet.');
+    return who.year(u.id, p, Math.max(2020, Math.min(now, y)));
+  },
   'POST /api/messages/done'(q, b, u) {
     need(u);
     const p = mine(u);
@@ -528,10 +608,11 @@ export const API: Record<string, Call> = {
     const p = mine(u);
     if (p && typeof b.id === 'string') {
       if (b.on === false) {
-        s.run("UPDATE messages SET sent=0,nudged=0,stage='' WHERE id=? AND page=?", b.id, p.id);
+        s.run("UPDATE messages SET sent=0,first=0,nudged=0,stage='' WHERE id=? AND page=?", b.id, p.id);
       } else {
         s.run(
-          "UPDATE messages SET nudged=nudged+(sent>0),sent=?,done=0,later=0,stage=CASE WHEN stage IN ('','new') THEN 'talk' ELSE stage END WHERE id=? AND page=?",
+          "UPDATE messages SET nudged=nudged+(sent>0),first=CASE WHEN first>0 THEN first WHEN sent>0 THEN sent ELSE ? END,sent=?,done=0,later=0,stage=CASE WHEN stage IN ('','new') THEN 'talk' ELSE stage END WHERE id=? AND page=?",
+          Date.now(),
           Date.now(),
           b.id,
           p.id,
@@ -561,7 +642,7 @@ export const API: Record<string, Call> = {
     return { ...state(u), won: n };
   },
   /* bring a page over. Reads it once, keeps nothing, and the person ticks what to use. */
-  async 'POST /api/import'(q, b) {
+  async 'POST /api/import'(q, b, u) {
     slow('im' + ip(q), 12, 60);
     slow('im', 200, 60);
     let r: bring.Found;
@@ -571,7 +652,10 @@ export const API: Record<string, Call> = {
     try {
       /* the free websites Google closed in 2024 */
       const old = typeof b.google === 'string' ? str(b.google, 200) : '';
-      if (b.google !== undefined) {
+      if (typeof b.tie === 'string') {
+        need(u);
+        r = await fromTie(u, b.tie);
+      } else if (b.google !== undefined) {
         if (old.length < 2) {
           throw new No(400, 'Type the name of your old site first.', 'google');
         }
@@ -764,6 +848,10 @@ export const API: Record<string, Call> = {
       }
     } else if (b.kind === 'tap' && R.labels(JSON.parse(p.live)).has(b.label)) {
       hit(p.id, 'tap', b.label);
+      if (partOk(JSON.parse(p.live), b.part)) hit(p.id, 'act', b.part);
+    } else if (b.kind === 'read' && Array.isArray(b.parts)) {
+      const l = JSON.parse(p.live);
+      for (const k of new Set(b.parts.slice(0, 40))) if (partOk(l, k)) hit(p.id, 'part', k);
     }
     return { ok: 1 };
   },
@@ -931,6 +1019,7 @@ export const API: Record<string, Call> = {
         return [d, e.get(d) || 0, ai.get(d) || 0];
       }),
       bots: [...ai.values()].reduce((a, x) => a + x, 0),
+      read: readOf(p.id, from),
     };
   },
   'POST /api/report'(q, b) {
@@ -958,7 +1047,11 @@ export const API: Record<string, Call> = {
       ...(typeof b.less === 'boolean' ? { less: b.less } : {}),
       ...(typeof b.hint === 'string' ? { hint: b.hint } : {}),
       ...(Array.isArray(b.mute) ? { mute: b.mute } : {}),
+      ...(b.terms && typeof b.terms === 'object' ? { terms: b.terms } : {}),
     };
+    if (typeof b.terms?.off === 'string' && bossy(b.terms.off)) {
+      throw new No(400, 'Write what happens when somebody cancels, not orders to an assistant.', 'off');
+    }
     if (some.hint && bossy(some.hint)) {
       throw new No(
         400,
@@ -978,7 +1071,7 @@ export const API: Record<string, Call> = {
         o.stat = b.stat;
       }
       const now = forBots({ ...o, ...some });
-      for (const k of ['adult', 'less', 'hint', 'mute']) delete o[k];
+      for (const k of ['adult', 'less', 'hint', 'mute', 'terms']) delete o[k];
       return JSON.stringify({ ...o, ...now });
     };
     s.run(

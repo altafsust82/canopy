@@ -35,7 +35,7 @@ const weekStart = (): number => {
 
 export const load = async (m: string): Promise<Month> => {
   const t = S.type!,
-    k = [t.id, m, S.staff, S.n, S.extras.join(), S.one].join('|'),
+    k = [t.id, m, S.staff, S.n, S.extras.join(), S.one, S.area].join('|'),
     had = S.months.get(k);
   if (had) return had;
   const o = await ask<{ times: number[]; first: number | null; left?: Record<string, number> }>(
@@ -49,6 +49,8 @@ export const load = async (m: string): Promise<Month> => {
           ...(S.staff ? { staff: S.staff } : {}),
           ...(S.n > 1 ? { n: String(S.n) } : {}),
           ...(S.extras.length ? { extras: S.extras.join(',') } : {}),
+          ...(S.area ? { area: S.area } : {}),
+          ...(S.hold.key ? { hold: S.hold.key } : {}),
           ...(S.key ? { t: S.key, id: S.one } : {}),
         }),
     ),
@@ -87,6 +89,18 @@ const choices = (): string => {
       t.seats > 1
         ? `<div class="cc-count"><span id="cc-n">${word('How many people?')}</span><button data-n="-1" aria-label="${word('One fewer')}"${S.n > 1 ? '' : ' disabled'}>${icon.minus}</button><b aria-live="polite" aria-labelledby="cc-n">${S.n}</b><button data-n="1" aria-label="${word('One more')}"${S.n < Math.min(20, t.seats) ? '' : ' disabled'}>${icon.plus}</button></div>`
         : '',
+    seat =
+      (t.areas?.length || 0) > 1
+        ? `<div class="cc-chips" role="group" aria-label="${word('Where would you like to sit?')}">${[
+            '',
+            ...t.areas!,
+          ]
+            .map(
+              (a) =>
+                `<button data-area="${E(a)}" aria-pressed="${a === S.area}"><span>${a ? E(a) : word('Anywhere')}</span></button>`,
+            )
+            .join('')}</div>`
+        : '',
     more = t.extras.length
       ? `<div class="cc-add" role="group" aria-label="${word('Add something')}">${t.extras
           .map((x) => {
@@ -99,7 +113,7 @@ const choices = (): string => {
           })
           .join('')}</div>`
       : '';
-  return who || n || more ? `<div class="cc-opts">${who}${n}${more}</div>` : '';
+  return who || n || seat || more ? `<div class="cc-opts">${who}${n}${seat}${more}</div>` : '';
 };
 
 export const drawWhen = async (jump = false, focus = ''): Promise<void> => {
@@ -164,7 +178,12 @@ export const drawWhen = async (jump = false, focus = ''): Promise<void> => {
         ? `<p class="cc-note">${word('Nothing that suits you?')} <button class="cc-text" data-a="queue">${word('Join the waiting list')}</button></p>`
         : '',
     total = t.price + picked().reduce((a, x) => a + x.price, 0),
-    cost = !moving() && total ? ', ' + price(total) + (t.seats > 1 ? ' ' + word('each') : '') : '';
+    cost =
+      !moving() && total
+        ? ', ' +
+          (t.pick ? word('from {sum}', { sum: price(total) }) : price(total)) +
+          (t.seats > 1 ? ' ' + word('each') : '')
+        : '';
 
   root.innerHTML = `<h1 tabindex="-1">${moving() ? word('Choose a new time') : word('When suits you?')}</h1>
   ${t.name ? `<p class="cc-sub">${E(t.name)}, ${lasts(mins())}${cost}${!moving() && S.info!.types.length > 1 ? ' <button data-a="types">' + word('Change') + '</button>' : ''}</p>` : ''}

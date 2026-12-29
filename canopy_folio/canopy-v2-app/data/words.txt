@@ -1,0 +1,439 @@
+# The fixed words of people's pages. English | Spanish | Portuguese | Hindi | Indonesian | French | German
+# A star stands for something that changes: a name, a number, a date. What the owner wrote is never translated.
+Save contact|Guardar contacto|Guardar contato|संपर्क सेव करें|Simpan kontak|Enregistrer le contact|Kontakt speichern
+Message|Mensaje|Mensagem|संदेश|Pesan|Message|Nachricht
+Message *|Escribe a *|Escreva para *|* को संदेश भेजें|Kirim pesan ke *|Écrire à *|Nachricht an *
+Send a message|Enviar un mensaje|Enviar uma mensagem|संदेश भेजें|Kirim pesan|Envoyer un message|Nachricht senden
+Send|Enviar|Enviar|भेजें|Kirim|Envoyer|Senden
+Your name|Tu nombre|Seu nome|आपका नाम|Nama Anda|Votre nom|Dein Name
+Your email or phone|Tu correo o teléfono|Seu e-mail ou telefone|आपका ईमेल या फ़ोन|Email atau telepon Anda|Votre e-mail ou téléphone|Deine E-Mail oder Telefonnummer
+Your email or phone, for the reply|Tu correo o teléfono, para la respuesta|Seu e-mail ou telefone, para a resposta|जवाब के लिए आपका ईमेल या फ़ोन|Email atau telepon Anda, untuk balasan|Votre e-mail ou téléphone, pour la réponse|Deine E-Mail oder Telefonnummer, für die Antwort
+When do you need it? (optional)|¿Para cuándo lo necesitas? (opcional)|Para quando você precisa? (opcional)|यह आपको कब चाहिए? (वैकल्पिक)|Kapan Anda membutuhkannya? (opsional)|Pour quand ? (facultatif)|Wann brauchst du es? (freiwillig)
+This week|Esta semana|Esta semana|इस हफ़्ते|Minggu ini|Cette semaine|Diese Woche
+This month|Este mes|Este mês|इस महीने|Bulan ini|Ce mois-ci|Diesen Monat
+Just asking|Solo pregunto|Só perguntando|सिर्फ़ पूछ रहे हैं|Hanya bertanya|Juste une question|Nur eine Frage
+Only * sees this.|Solo * ve esto.|Só * vê isto.|यह सिर्फ़ * को दिखेगा।|Hanya * yang melihat ini.|Visible uniquement par *.|Das sieht nur *.
+Also send me your news|Envíame también tus novedades|Quero receber as novidades também|मुझे अपनी ख़बरें भी भेजें|Kirimi saya kabar terbaru juga|Envoyez-moi aussi vos nouvelles|Schick mir auch deine Neuigkeiten
+If I don’t finish, send me one reminder by email|Si no termino, envíame un recordatorio por correo|Se eu não terminar, me envie um lembrete por e-mail|अगर मैं पूरा न करूँ, तो ईमेल से एक बार याद दिलाएँ|Jika saya tidak selesai, kirimi saya satu pengingat lewat email|Si je ne termine pas, envoyez-moi un rappel par e-mail|Wenn ich nicht fertig werde, erinnere mich einmal per E-Mail
+Message sent|Mensaje enviado|Mensagem enviada|संदेश भेज दिया गया|Pesan terkirim|Message envoyé|Nachricht gesendet
+Done|Listo|Pronto|हो गया|Selesai|Terminé|Fertig
+Sent|Enviado|Enviado|भेज दिया|Terkirim|Envoyé|Gesendet
+Close|Cerrar|Fechar|बंद करें|Tutup|Fermer|Schließen
+Next|Siguiente|Avançar|आगे|Berikutnya|Suivant|Weiter
+Skip|Omitir|Pular|छोड़ें|Lewati|Passer|Überspringen
+Back|Atrás|Voltar|वापस|Kembali|Retour|Zurück
+Yes|Sí|Sim|हाँ|Ya|Oui|Ja
+No|No|Não|नहीं|Tidak|Non|Nein
+Open|Abrir|Abrir|खोलें|Buka|Ouvrir|Öffnen
+Copy|Copiar|Copiar|कॉपी करें|Salin|Copier|Kopieren
+Copied|Copiado|Copiado|कॉपी हो गया|Tersalin|Copié|Kopiert
+Call|Llamar|Ligar|कॉल करें|Telepon|Appeler|Anrufen
+Email|Correo|E-mail|ईमेल|Email|E-mail|E-Mail
+Phone|Teléfono|Telefone|फ़ोन|Telepon|Téléphone|Telefon
+Website|Sitio web|Site|वेबसाइट|Situs web|Site web|Webseite
+My website|Mi sitio web|Meu site|मेरी वेबसाइट|Situs web saya|Mon site web|Meine Webseite
+Share|Compartir|Compartilhar|शेयर करें|Bagikan|Partager|Teilen
+Share this page|Compartir esta página|Compartilhar esta página|यह पेज शेयर करें|Bagikan halaman ini|Partager cette page|Diese Seite teilen
+Link copied|Enlace copiado|Link copiado|लिंक कॉपी हो गया|Tautan tersalin|Lien copié|Link kopiert
+Copy the address from the top of your browser.|Copia la dirección de la parte superior del navegador.|Copie o endereço no topo do navegador.|ब्राउज़र के ऊपर से पता कॉपी करें।|Salin alamat dari bagian atas browser Anda.|Copiez l’adresse en haut du navigateur.|Kopiere die Adresse oben im Browser.
+Follow|Seguir|Seguir|फ़ॉलो करें|Ikuti|Suivre|Folgen
+Following|Siguiendo|Seguindo|फ़ॉलो कर रहे हैं|Mengikuti|Suivi|Folge ich
+You follow @*|Sigues a @*|Você segue @*|आप @* को फ़ॉलो करते हैं|Anda mengikuti @*|Vous suivez @*|Du folgst @*
+You no longer follow @*|Ya no sigues a @*|Você não segue mais @*|अब आप @* को फ़ॉलो नहीं करते|Anda berhenti mengikuti @*|Vous ne suivez plus @*|Du folgst @* nicht mehr
+Book a time|Reservar una hora|Marcar um horário|समय बुक करें|Pesan waktu|Réserver un créneau|Termin buchen
+Book this|Reservar esto|Reservar|यह बुक करें|Pesan ini|Réserver|Das buchen
+Ask about this|Preguntar por esto|Perguntar sobre isto|इसके बारे में पूछें|Tanyakan ini|Poser une question|Danach fragen
+Next free time|Próxima hora libre|Próximo horário livre|अगला ख़ाली समय|Waktu kosong berikutnya|Prochain créneau libre|Nächster freier Termin
+On the menu|En la carta|No cardápio|मेनू में|Di menu|À la carte|Auf der Karte
+What we offer|Lo que ofrecemos|O que oferecemos|हम क्या करते हैं|Yang kami tawarkan|Ce que nous proposons|Was wir anbieten
+What I offer|Lo que ofrezco|O que ofereço|मैं क्या करता/करती हूँ|Yang saya tawarkan|Ce que je propose|Was ich anbiete
+Based in|Con base en|Local|स्थान|Berbasis di|Basé à|Standort
+Hours|Horario|Horário|समय|Jam buka|Horaires|Öffnungszeiten
+Reply time|Tiempo de respuesta|Tempo de resposta|जवाब का समय|Waktu balas|Délai de réponse|Antwortzeit
+Open now|Abierto ahora|Aberto agora|अभी खुला है|Buka sekarang|Ouvert|Jetzt geöffnet
+Closed now|Cerrado ahora|Fechado agora|अभी बंद है|Tutup sekarang|Fermé|Jetzt geschlossen
+Taking new work|Acepto trabajo nuevo|Aceitando novos trabalhos|नया काम ले रहे हैं|Menerima pekerjaan baru|Accepte de nouveaux projets|Nehme neue Aufträge an
+Fully booked|Todo reservado|Agenda cheia|पूरी तरह बुक|Penuh dipesan|Complet|Ausgebucht
+Away for now|Fuera por ahora|Ausente por enquanto|फ़िलहाल बाहर|Sedang pergi|Absent pour le moment|Zurzeit nicht da
+Tables free now|Mesas libres ahora|Mesas livres agora|अभी टेबल ख़ाली हैं|Meja tersedia sekarang|Tables libres maintenant|Jetzt Tische frei
+A few tables left|Quedan pocas mesas|Restam poucas mesas|कुछ ही टेबल बची हैं|Tinggal beberapa meja|Il reste quelques tables|Noch wenige Tische
+Full tonight|Completo esta noche|Lotado hoje à noite|आज रात पूरा भरा है|Penuh malam ini|Complet ce soir|Heute Abend voll
+Live now|En directo|Ao vivo|अभी लाइव|Sedang siaran langsung|En direct|Jetzt live
+on *|en *|no *|* पर|di *|sur *|auf *
+Prices|Precios|Preços|क़ीमतें|Harga|Tarifs|Preise
+Packages|Paquetes|Pacotes|पैकेज|Paket|Formules|Pakete
+Most chosen|El más elegido|Mais escolhido|सबसे ज़्यादा चुना गया|Paling dipilih|Le plus choisi|Am beliebtesten
+Full for now|Completo por ahora|Esgotado por enquanto|फ़िलहाल भरा है|Penuh untuk saat ini|Complet pour le moment|Zurzeit voll
+Questions|Preguntas|Perguntas|सवाल|Pertanyaan|Questions|Fragen
+Watch|Vídeos|Vídeos|देखें|Tonton|Vidéos|Ansehen
+Files|Archivos|Arquivos|फ़ाइलें|Berkas|Fichiers|Dateien
+What people say|Lo que dicen|O que dizem|लोग क्या कहते हैं|Kata mereka|Ce qu’on en dit|Was andere sagen
+As seen in|Visto en|Visto em|यहाँ देखा गया|Pernah diliput di|Vu dans|Bekannt aus
+Coming up|Próximamente|Em breve|आने वाला|Segera hadir|À venir|Demnächst
+Where to find me|Dónde encontrarme|Onde me encontrar|मुझे कहाँ पाएँ|Tempat menemui saya|Où me trouver|Wo du mich findest
+Where to find us|Dónde encontrarnos|Onde nos encontrar|हमें कहाँ पाएँ|Tempat menemui kami|Où nous trouver|Wo du uns findest
+Tell me what you need|Cuéntame qué necesitas|Diga do que você precisa|बताइए आपको क्या चाहिए|Ceritakan kebutuhan Anda|Dites-moi ce qu’il vous faut|Sag mir, was du brauchst
+Latest|Lo último|Novidades|नया|Terbaru|Nouveautés|Neuestes
+Latest posts|Últimas publicaciones|Últimas publicações|नई पोस्ट|Postingan terbaru|Dernières publications|Neueste Beiträge
+The latest one|El más reciente|O mais recente|सबसे नया|Yang terbaru|Le plus récent|Das Neueste
+Guest book|Libro de visitas|Livro de visitas|अतिथि पुस्तिका|Buku tamu|Livre d’or|Gästebuch
+In numbers|En cifras|Em números|आँकड़ों में|Dalam angka|En chiffres|In Zahlen
+Highlights|Destacados|Destaques|ख़ास बातें|Sorotan|À la une|Highlights
+Good to know|Es bueno saberlo|Bom saber|जानने लायक|Perlu diketahui|Bon à savoir|Gut zu wissen
+Say thanks|Dar las gracias|Agradecer|धन्यवाद कहें|Ucapkan terima kasih|Dire merci|Danke sagen
+Stay in touch|Sigamos en contacto|Vamos manter contato|संपर्क में रहें|Tetap terhubung|Restons en contact|In Kontakt bleiben
+Support this|Apoyar|Apoiar|सहयोग करें|Dukung ini|Soutenir|Unterstützen
+Rated elsewhere|Valoraciones en otros sitios|Avaliações em outros sites|दूसरी जगह की रेटिंग|Penilaian di tempat lain|Notes ailleurs|Bewertungen anderswo
+Working with brands|Trabajo con marcas|Trabalho com marcas|ब्रांड के साथ काम|Kerja sama dengan merek|Collaborations|Arbeit mit Marken
+Homes|Viviendas|Imóveis|घर|Properti|Logements|Immobilien
+Licences|Licencias|Licenças|लाइसेंस|Lisensi|Licences|Zulassungen
+The course|El curso|O curso|कोर्स|Kursus|Le cours|Der Kurs
+What would it cost?|¿Cuánto costaría?|Quanto custaria?|इसकी क़ीमत क्या होगी?|Berapa biayanya?|Combien ça coûterait ?|Was würde es kosten?
+Do I come to you?|¿Voy hasta ti?|Eu vou até você?|क्या मैं आपके यहाँ आता/आती हूँ?|Apakah saya datang ke tempat Anda?|Est-ce que je me déplace ?|Komme ich zu dir?
+Do we come to you?|¿Vamos hasta ti?|Vamos até você?|क्या हम आपके यहाँ आते हैं?|Apakah kami datang ke tempat Anda?|Est-ce que nous nous déplaçons ?|Kommen wir zu dir?
+Before and after|Antes y después|Antes e depois|पहले और बाद में|Sebelum dan sesudah|Avant et après|Vorher und nachher
+Before|Antes|Antes|पहले|Sebelum|Avant|Vorher
+After|Después|Depois|बाद में|Sesudah|Après|Nachher
+Try it|Pruébalo|Experimente|आज़माएँ|Coba|Essayez|Ausprobieren
+Try it here|Pruébalo aquí|Experimente aqui|यहाँ आज़माएँ|Coba di sini|Essayez ici|Hier ausprobieren
+Join in|Únete|Participe|शामिल हों|Bergabunglah|Rejoignez-nous|Mach mit
+Join on *|Únete en *|Entre no *|* पर शामिल हों|Gabung di *|Rejoindre sur *|Beitreten auf *
+People I recommend|Gente que recomiendo|Pessoas que recomendo|जिनकी मैं सिफ़ारिश करता/करती हूँ|Orang yang saya rekomendasikan|Je recommande|Leute, die ich empfehle
+People we recommend|Gente que recomendamos|Pessoas que recomendamos|जिनकी हम सिफ़ारिश करते हैं|Orang yang kami rekomendasikan|Nous recommandons|Leute, die wir empfehlen
+Dates|Fechas|Datas|तारीख़ें|Tanggal|Dates|Termine
+Shop|Tienda|Loja|दुकान|Toko|Boutique|Shop
+Pay directly|Pagar directamente|Pagar direto|सीधे भुगतान करें|Bayar langsung|Payer directement|Direkt bezahlen
+Projects|Proyectos|Projetos|प्रोजेक्ट|Proyek|Projets|Projekte
+A project|Un proyecto|Um projeto|एक प्रोजेक्ट|Sebuah proyek|Un projet|Ein Projekt
+Timeline|Trayectoria|Trajetória|समयरेखा|Linimasa|Parcours|Werdegang
+How it went|Cómo fue|Como foi|यह कैसा रहा|Prosesnya|Comment ça s’est passé|Wie es lief
+What was needed|Qué se necesitaba|O que era preciso|क्या चाहिए था|Yang dibutuhkan|Le besoin|Was gebraucht wurde
+What was done|Qué se hizo|O que foi feito|क्या किया गया|Yang dilakukan|Ce qui a été fait|Was gemacht wurde
+Made by people, not AI|Hecho por personas, no por IA|Feito por pessoas, não por IA|लोगों ने बनाया, AI ने नहीं|Dibuat manusia, bukan AI|Fait par des humains, pas par l’IA|Von Menschen gemacht, nicht von KI
+*, verified|*, verificado|*, verificado|*, सत्यापित|*, terverifikasi|*, vérifié|*, bestätigt
+* followers|* seguidores|* seguidores|* फ़ॉलोअर|* pengikut|* abonnés|* Follower
+* subscribers|* suscriptores|* inscritos|* सब्सक्राइबर|* pelanggan|* abonnés|* Abonnenten
+Followers|Seguidores|Seguidores|फ़ॉलोअर|Pengikut|Abonnés|Follower
+Usual views|Visualizaciones habituales|Visualizações médias|आम तौर पर व्यू|Tayangan biasanya|Vues habituelles|Übliche Aufrufe
+Engagement|Interacción|Engajamento|सहभागिता|Interaksi|Engagement|Interaktion
+Ask about working together|Preguntar por colaboraciones|Perguntar sobre parceria|साथ काम करने के बारे में पूछें|Tanyakan kerja sama|Proposer une collaboration|Zusammenarbeit anfragen
+Join the waiting list|Apuntarme a la lista de espera|Entrar na lista de espera|प्रतीक्षा सूची में जुड़ें|Masuk daftar tunggu|Rejoindre la liste d’attente|Auf die Warteliste
+Put me on the list|Apúntame en la lista|Me coloque na lista|मुझे सूची में डालें|Masukkan saya ke daftar|Inscrivez-moi|Setz mich auf die Liste
+You are on the list|Estás en la lista|Você está na lista|आप सूची में हैं|Anda ada di daftar|Vous êtes sur la liste|Du stehst auf der Liste
+Used only to tell you about this.|Solo se usa para avisarte de esto.|Usado só para avisar você sobre isto.|सिर्फ़ इसकी सूचना देने के लिए।|Hanya dipakai untuk mengabari Anda tentang ini.|Sert uniquement à vous prévenir.|Nur, um dir hierzu Bescheid zu geben.
+Ask for this|Pedir esto|Pedir isto|यह माँगें|Minta ini|Demander ceci|Das anfragen
+Tell me when it is here|Avísame cuando llegue|Me avise quando chegar|आने पर मुझे बताएँ|Kabari saya bila sudah ada|Prévenez-moi|Sag mir Bescheid, wenn es da ist
+Tell me more|Cuéntame más|Quero saber mais|और बताएँ|Ceritakan lebih lanjut|En savoir plus|Mehr erfahren
+Directions|Cómo llegar|Como chegar|रास्ता|Petunjuk arah|Itinéraire|Route
+Map|Mapa|Mapa|नक़्शा|Peta|Carte|Karte
+Show map|Ver el mapa|Mostrar mapa|नक़्शा दिखाएँ|Tampilkan peta|Afficher la carte|Karte zeigen
+Start|Empezar|Começar|शुरू करें|Mulai|Commencer|Los geht’s
+One question|Una pregunta|Uma pergunta|एक सवाल|Satu pertanyaan|Une question|Eine Frage
+* questions, one at a time|* preguntas, de una en una|* perguntas, uma de cada vez|* सवाल, एक-एक करके|* pertanyaan, satu per satu|* questions, une par une|* Fragen, eine nach der anderen
+* questions, one at a time. You can add photos|* preguntas, de una en una. Puedes añadir fotos|* perguntas, uma de cada vez. Você pode enviar fotos|* सवाल, एक-एक करके। आप फ़ोटो जोड़ सकते हैं|* pertanyaan, satu per satu. Anda bisa menambah foto|* questions, une par une. Vous pouvez ajouter des photos|* Fragen, eine nach der anderen. Du kannst Fotos anhängen
+Leave a note|Dejar una nota|Deixar um recado|एक नोट छोड़ें|Tinggalkan catatan|Laisser un mot|Eine Notiz hinterlassen
+Your note|Tu nota|Seu recado|आपका नोट|Catatan Anda|Votre mot|Deine Notiz
+Send my note|Enviar mi nota|Enviar meu recado|मेरा नोट भेजें|Kirim catatan saya|Envoyer mon mot|Notiz senden
+Older notes|Notas anteriores|Recados antigos|पुराने नोट|Catatan lama|Mots plus anciens|Ältere Notizen
+Be the first to write something.|Sé la primera persona en escribir algo.|Seja a primeira pessoa a escrever algo.|सबसे पहले कुछ लिखें।|Jadilah yang pertama menulis sesuatu.|Soyez la première personne à écrire.|Schreib als Erstes etwas.
+A visitor|Un visitante|Um visitante|एक आगंतुक|Seorang pengunjung|Un visiteur|Ein Gast
+A customer, checked|Cliente comprobado|Cliente confirmado|सत्यापित ग्राहक|Pelanggan terverifikasi|Client vérifié|Geprüfte Kundschaft
+From *|De *|De *|* से|Dari *|De *|Von *
+Your email|Tu correo|Seu e-mail|आपका ईमेल|Email Anda|Votre e-mail|Deine E-Mail
+Sign up|Suscribirme|Inscrever-se|साइन अप करें|Daftar|S’inscrire|Anmelden
+You confirm by email first. Stop at any time.|Primero confirmas por correo. Puedes darte de baja cuando quieras.|Primeiro você confirma por e-mail. Pare quando quiser.|पहले ईमेल से पुष्टि करें। कभी भी बंद कर सकते हैं।|Konfirmasi dulu lewat email. Berhenti kapan saja.|Vous confirmez d’abord par e-mail. Arrêtez quand vous voulez.|Du bestätigst zuerst per E-Mail. Jederzeit abbestellbar.
+Look in your inbox: *|Mira tu correo: *|Veja sua caixa de entrada: *|अपना इनबॉक्स देखें: *|Periksa kotak masuk Anda: *|Regardez votre boîte de réception : *|Schau in dein Postfach: *
+Goes straight to * on *.|Va directamente a * en *.|Vai direto para * no *.|सीधे * को * पर जाता है।|Langsung ke * di *.|Va directement à * sur *.|Geht direkt an * auf *.
+Goes straight to * on *. Canopy takes nothing.|Va directamente a * en *. Canopy no se queda nada.|Vai direto para * no *. A Canopy não fica com nada.|सीधे * को * पर जाता है। Canopy कुछ नहीं लेता।|Langsung ke * di *. Canopy tidak mengambil apa pun.|Va directement à * sur *. Canopy ne prend rien.|Geht direkt an * auf *. Canopy nimmt nichts.
+Give every month|Donar cada mes|Doar todo mês|हर महीने दें|Beri setiap bulan|Donner chaque mois|Monatlich geben
+of *|de *|de *|* में से|dari *|sur *|von *
+Written down by *. Open one to see it there.|Anotado por *. Abre una para verla allí.|Anotado por *. Abra uma para ver lá.|* ने लिखा है। वहाँ देखने के लिए खोलें।|Ditulis oleh *. Buka untuk melihatnya di sana.|Noté par *. Ouvrez-en une pour la voir sur place.|Notiert von *. Öffne eine, um sie dort zu sehen.
+Read from *, *|Leído de *, *|Lido do *, *|* से पढ़ा गया, *|Dibaca dari *, *|Lu sur *, *|Gelesen von *, *
+Read all of it|Leer completo|Ler tudo|पूरा पढ़ें|Baca selengkapnya|Tout lire|Alles lesen
+All|Todo|Tudo|सब|Semua|Tout|Alle
+Kinds|Tipos|Tipos|प्रकार|Jenis|Types|Arten
+Play the video|Reproducir el vídeo|Reproduzir o vídeo|वीडियो चलाएँ|Putar video|Lire la vidéo|Video abspielen
+See it on *|Verlo en *|Ver no *|* पर देखें|Lihat di *|Voir sur *|Auf * ansehen
+* shows its posts only on *|* solo muestra sus publicaciones en *|O * só mostra as publicações no *|* अपनी पोस्ट सिर्फ़ * पर दिखाता है|* hanya menampilkan postingan di *|* n’affiche ses publications que sur *|* zeigt Beiträge nur auf *
+Name and email first|Primero nombre y correo|Primeiro nome e e-mail|पहले नाम और ईमेल|Nama dan email dulu|Nom et e-mail d’abord|Erst Name und E-Mail
+Type the code to open|Escribe el código para abrir|Digite o código para abrir|खोलने के लिए कोड लिखें|Ketik kode untuk membuka|Saisissez le code pour ouvrir|Code eingeben, um zu öffnen
+* asks for your name and email first.|* te pide primero tu nombre y correo.|* pede primeiro seu nome e e-mail.|* पहले आपका नाम और ईमेल माँगते हैं।|* meminta nama dan email Anda dulu.|* demande d’abord votre nom et votre e-mail.|* fragt zuerst nach Name und E-Mail.
+Open the file|Abrir el archivo|Abrir o arquivo|फ़ाइल खोलें|Buka berkas|Ouvrir le fichier|Datei öffnen
+* sees your name and email, and may write to you.|* ve tu nombre y correo, y puede escribirte.|* vê seu nome e e-mail e pode escrever para você.|* को आपका नाम और ईमेल दिखेगा और वे आपको लिख सकते हैं।|* melihat nama dan email Anda, dan dapat menulis kepada Anda.|* voit votre nom et votre e-mail, et peut vous écrire.|* sieht deinen Namen und deine E-Mail und kann dir schreiben.
+Roughly|Aproximadamente|Aproximadamente|लगभग|Kira-kira|Environ|Ungefähr
+Choose above|Elige arriba|Escolha acima|ऊपर चुनें|Pilih di atas|Choisissez ci-dessus|Oben wählen
+A first idea, not a quote. The final price depends on the details.|Una primera idea, no un presupuesto. El precio final depende de los detalles.|Uma primeira ideia, não um orçamento. O preço final depende dos detalhes.|यह सिर्फ़ अंदाज़ा है, कोटेशन नहीं। अंतिम क़ीमत ब्योरे पर निर्भर है।|Gambaran awal, bukan penawaran. Harga akhir tergantung detailnya.|Une première idée, pas un devis. Le prix final dépend des détails.|Eine erste Idee, kein Angebot. Der Endpreis hängt von den Details ab.
+Send this and ask for a quote|Enviar esto y pedir presupuesto|Enviar isto e pedir orçamento|यह भेजें और कोटेशन माँगें|Kirim ini dan minta penawaran|Envoyer et demander un devis|Senden und Angebot anfragen
+Your postcode or town|Tu código postal o ciudad|Seu CEP ou cidade|आपका पिन कोड या शहर|Kode pos atau kota Anda|Votre code postal ou ville|Deine Postleitzahl oder Stadt
+Check|Comprobar|Verificar|जाँचें|Periksa|Vérifier|Prüfen
+Ask about a day|Preguntar por un día|Perguntar sobre um dia|किसी दिन के बारे में पूछें|Tanyakan hari|Demander une date|Nach einem Tag fragen
+Runs on its own, inside this page|Funciona solo, dentro de esta página|Funciona sozinho, dentro desta página|इसी पेज के अंदर अपने आप चलता है|Berjalan sendiri di dalam halaman ini|Fonctionne seul, dans cette page|Läuft für sich, in dieser Seite
+Full now|Completo|Esgotado|अब भरा है|Penuh|Complet|Jetzt voll
+I am coming|Voy a ir|Eu vou|मैं आ रहा/रही हूँ|Saya datang|Je viens|Ich komme
+I am in|Me apunto|Estou dentro|मैं शामिल हूँ|Saya ikut|Je participe|Ich bin dabei
+Tickets|Entradas|Ingressos|टिकट|Tiket|Billets|Tickets
+New dates come soon.|Pronto habrá nuevas fechas.|Novas datas em breve.|नई तारीख़ें जल्द आएँगी।|Tanggal baru segera hadir.|De nouvelles dates bientôt.|Neue Termine folgen bald.
+Earlier dates|Fechas anteriores|Datas anteriores|पिछली तारीख़ें|Tanggal sebelumnya|Dates passées|Frühere Termine
+Sold out|Agotado|Esgotado|बिक चुका|Habis terjual|Épuisé|Ausverkauft
+Sold|Vendido|Vendido|बिक गया|Terjual|Vendu|Verkauft
+Taken|Alquilado|Alugado|ले लिया गया|Sudah diambil|Loué|Vergeben
+Under offer|Reservado|Em negociação|बातचीत जारी|Dalam penawaran|Sous offre|Reserviert
+paid link|enlace pagado|link pago|सशुल्क लिंक|tautan berbayar|lien rémunéré|bezahlter Link
+Ask about others like it|Preguntar por otros parecidos|Perguntar por outros parecidos|इसी तरह के दूसरे के बारे में पूछें|Tanyakan yang serupa|Demander des biens similaires|Nach Ähnlichem fragen
+Ask for a visit|Pedir una visita|Pedir uma visita|मुलाक़ात का अनुरोध करें|Minta kunjungan|Demander une visite|Besichtigung anfragen
+Details|Detalles|Detalhes|ब्योरा|Detail|Détails|Details
+Check it there|Comprobarlo allí|Verificar lá|वहाँ जाँचें|Periksa di sana|Vérifier là-bas|Dort prüfen
+See this lesson|Ver esta lección|Ver esta aula|यह पाठ देखें|Lihat pelajaran ini|Voir cette leçon|Diese Lektion ansehen
+Ask for a place|Pedir una plaza|Pedir uma vaga|जगह माँगें|Minta tempat|Demander une place|Platz anfragen
+Bank transfer|Transferencia bancaria|Transferência bancária|बैंक ट्रांसफ़र|Transfer bank|Virement bancaire|Überweisung
+Another way|Otra forma|Outra forma|दूसरा तरीक़ा|Cara lain|Autre moyen|Anderer Weg
+Scan it with your banking app|Escanéalo con la app de tu banco|Leia com o app do seu banco|अपने बैंक ऐप से स्कैन करें|Pindai dengan aplikasi bank Anda|Scannez-le avec l’appli de votre banque|Mit deiner Banking-App scannen
+Goes straight to *. Check the name in your banking app before you send. Canopy never sees the money.|Va directamente a *. Comprueba el nombre en la app de tu banco antes de enviar. Canopy nunca ve el dinero.|Vai direto para *. Confira o nome no app do banco antes de enviar. A Canopy nunca vê o dinheiro.|सीधे * को जाता है। भेजने से पहले बैंक ऐप में नाम देख लें। Canopy को पैसा कभी नहीं दिखता।|Langsung ke *. Periksa nama di aplikasi bank sebelum mengirim. Canopy tidak pernah melihat uangnya.|Va directement à *. Vérifiez le nom dans l’appli de votre banque avant d’envoyer. Canopy ne voit jamais l’argent.|Geht direkt an *. Prüfe den Namen in deiner Banking-App, bevor du sendest. Canopy sieht das Geld nie.
+Open a UPI app|Abrir una app de UPI|Abrir um app UPI|UPI ऐप खोलें|Buka aplikasi UPI|Ouvrir une appli UPI|UPI-App öffnen
+Add a photo or PDF (optional)|Añadir una foto o PDF (opcional)|Adicionar uma foto ou PDF (opcional)|फ़ोटो या PDF जोड़ें (वैकल्पिक)|Tambah foto atau PDF (opsional)|Ajouter une photo ou un PDF (facultatif)|Foto oder PDF anhängen (freiwillig)
+Add another|Añadir otro|Adicionar outro|एक और जोड़ें|Tambah lagi|En ajouter un autre|Noch eins
+Adding it…|Añadiendo…|Adicionando…|जोड़ रहे हैं…|Menambahkan…|Ajout en cours…|Wird angehängt…
+That file is over 5 MB. Choose a smaller one.|Ese archivo pasa de 5 MB. Elige uno más pequeño.|Esse arquivo passa de 5 MB. Escolha um menor.|यह फ़ाइल 5 MB से बड़ी है। छोटी फ़ाइल चुनें।|Berkas itu lebih dari 5 MB. Pilih yang lebih kecil.|Ce fichier dépasse 5 Mo. Choisissez-en un plus petit.|Die Datei ist größer als 5 MB. Wähle eine kleinere.
+That file could not be read. Choose a photo or a PDF.|No se pudo leer ese archivo. Elige una foto o un PDF.|Não foi possível ler esse arquivo. Escolha uma foto ou um PDF.|यह फ़ाइल पढ़ी नहीं जा सकी। फ़ोटो या PDF चुनें।|Berkas itu tidak dapat dibaca. Pilih foto atau PDF.|Ce fichier est illisible. Choisissez une photo ou un PDF.|Die Datei ist nicht lesbar. Wähle ein Foto oder PDF.
+Thank you|Gracias|Obrigado|धन्यवाद|Terima kasih|Merci|Danke
+Thank you.|Gracias.|Obrigado.|धन्यवाद।|Terima kasih.|Merci.|Danke.
+* has your answers, and can reply to *.|* tiene tus respuestas y puede contestarte a *.|* recebeu suas respostas e pode responder para *.|* को आपके जवाब मिल गए हैं और वे * पर जवाब दे सकते हैं।|* menerima jawaban Anda dan dapat membalas ke *.|* a vos réponses et peut répondre à *.|* hat deine Antworten und kann an * antworten.
+* will write to *.|* escribirá a *.|* vai escrever para *.|* * को लिखेंगे।|* akan menulis ke *.|* écrira à *.|* schreibt an *.
+Canopy cannot be reached. Check your connection.|No se puede conectar con Canopy. Comprueba tu conexión.|Não foi possível acessar a Canopy. Verifique sua conexão.|Canopy से संपर्क नहीं हो पा रहा। अपना कनेक्शन जाँचें।|Canopy tidak dapat dijangkau. Periksa koneksi Anda.|Canopy est injoignable. Vérifiez votre connexion.|Canopy ist nicht erreichbar. Prüfe deine Verbindung.
+Something went wrong. Try again.|Algo salió mal. Inténtalo de nuevo.|Algo deu errado. Tente de novo.|कुछ गड़बड़ हुई। फिर कोशिश करें।|Ada yang salah. Coba lagi.|Un problème est survenu. Réessayez.|Etwas ging schief. Versuch es noch einmal.
+Too many tries. Wait a few minutes, then try again.|Demasiados intentos. Espera unos minutos e inténtalo de nuevo.|Muitas tentativas. Espere alguns minutos e tente de novo.|बहुत ज़्यादा कोशिशें। कुछ मिनट रुककर फिर कोशिश करें।|Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.|Trop d’essais. Attendez quelques minutes, puis réessayez.|Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.
+Go on where you stopped|Sigue donde lo dejaste|Continue de onde parou|जहाँ रुके थे वहीं से जारी रखें|Lanjutkan dari tempat Anda berhenti|Reprendre où vous en étiez|Dort weitermachen, wo du warst
+You were writing this. Only you can see it.|Estabas escribiendo esto. Solo tú puedes verlo.|Você estava escrevendo isto. Só você pode ver.|आप यह लिख रहे थे। यह सिर्फ़ आपको दिखता है।|Anda sedang menulis ini. Hanya Anda yang bisa melihatnya.|Vous étiez en train d’écrire ceci. Personne d’autre ne le voit.|Du hast das gerade geschrieben. Nur du siehst es.
+Your message to *|Tu mensaje para *|Sua mensagem para *|* के लिए आपका संदेश|Pesan Anda untuk *|Votre message à *|Deine Nachricht an *
+Go on|Seguir|Continuar|जारी रखें|Lanjutkan|Continuer|Weiter
+Delete it|Borrarlo|Apagar|हटाएँ|Hapus|Supprimer|Löschen
+About: *|Sobre: *|Sobre: *|विषय: *|Tentang: *|Sujet : *|Thema: *
+Get a page like this|Quiero una página así|Quero uma página assim|ऐसा पेज पाएँ|Dapatkan halaman seperti ini|Créer une page comme celle-ci|So eine Seite bekommen
+Nice to meet you|Encantado de conocerte|Prazer em conhecer você|आपसे मिलकर ख़ुशी हुई|Senang bertemu Anda|Ravi de vous rencontrer|Schön, dich kennenzulernen
+Send to *|Enviar a *|Enviar para *|* को भेजें|Kirim ke *|Envoyer à *|An * senden
+Save * to my contacts|Guardar a * en mis contactos|Salvar * nos meus contatos|* को मेरे संपर्कों में सेव करें|Simpan * ke kontak saya|Ajouter * à mes contacts|* in meinen Kontakten speichern
+Send the order|Enviar el pedido|Enviar o pedido|ऑर्डर भेजें|Kirim pesanan|Envoyer la commande|Bestellung senden
+Nothing is ordered until * answers.|No hay pedido hasta que * conteste.|Nada é pedido até * responder.|* के जवाब तक कुछ भी ऑर्डर नहीं होता।|Belum ada yang dipesan sampai * menjawab.|Rien n’est commandé avant la réponse de *.|Bestellt ist erst etwas, wenn * antwortet.
+Your order|Tu pedido|Seu pedido|आपका ऑर्डर|Pesanan Anda|Votre commande|Deine Bestellung
+Table *|Mesa *|Mesa *|टेबल *|Meja *|Table *|Tisch *
+Prices in *|Precios en *|Preços em *|* में क़ीमतें|Harga dalam *|Prix en *|Preise in *
+Show prices in|Mostrar precios en|Mostrar preços em|क़ीमतें इसमें दिखाएँ|Tampilkan harga dalam|Afficher les prix en|Preise anzeigen in
+* of *|* de *|* de *|* में से *|* dari *|* sur *|* von *
+* out of 5|* de 5|* de 5|5 में से *|* dari 5|* sur 5|* von 5
+* reviews|* reseñas|* avaliações|* समीक्षाएँ|* ulasan|* avis|* Bewertungen
+Photo before|Foto anterior|Foto anterior|पिछली फ़ोटो|Foto sebelumnya|Photo précédente|Voriges Foto
+Next photo|Foto siguiente|Próxima foto|अगली फ़ोटो|Foto berikutnya|Photo suivante|Nächstes Foto
+Listening now: *|Escuchando ahora: *|Ouvindo agora: *|अभी सुन रहे हैं: *|Sedang mendengarkan: *|À l’écoute : *|Hört gerade: *
+Applause|Aplauso|Aplauso|तालियाँ|Tepuk tangan|Applaudir|Applaus
+Reactions|Reacciones|Reações|प्रतिक्रियाएँ|Reaksi|Réactions|Reaktionen
+I love this|Me encanta|Adorei|मुझे यह बहुत पसंद है|Saya suka ini|J’adore|Ich liebe das
+This gives me an idea|Me da una idea|Isso me dá uma ideia|इससे मुझे एक विचार आया|Ini memberi saya ide|Ça me donne une idée|Das bringt mich auf eine Idee
+Make a page like this with Canopy|Haz una página así con Canopy|Faça uma página assim com a Canopy|Canopy से ऐसा पेज बनाएँ|Buat halaman seperti ini dengan Canopy|Créer une page comme celle-ci avec Canopy|Mach so eine Seite mit Canopy
+Easier to read|Más fácil de leer|Mais fácil de ler|पढ़ने में आसान|Lebih mudah dibaca|Plus facile à lire|Leichter zu lesen
+Report this page|Denunciar esta página|Denunciar esta página|इस पेज की शिकायत करें|Laporkan halaman ini|Signaler cette page|Diese Seite melden
+What is wrong with this page?|¿Qué tiene de malo esta página?|O que há de errado com esta página?|इस पेज में क्या ग़लत है?|Apa yang salah dengan halaman ini?|Quel est le problème avec cette page ?|Was stimmt mit dieser Seite nicht?
+It pretends to be someone else|Se hace pasar por otra persona|Finge ser outra pessoa|यह कोई और होने का दिखावा करता है|Berpura-pura menjadi orang lain|Elle se fait passer pour quelqu’un d’autre|Sie gibt sich als jemand anderes aus
+It is harmful or against the law|Es dañina o ilegal|É prejudicial ou contra a lei|यह हानिकारक या ग़ैरक़ानूनी है|Berbahaya atau melanggar hukum|Elle est nuisible ou illégale|Sie ist schädlich oder verboten
+It tries to trick people|Intenta engañar a la gente|Tenta enganar as pessoas|यह लोगों को ठगने की कोशिश करता है|Mencoba menipu orang|Elle cherche à tromper les gens|Sie will Leute täuschen
+Something else|Otra cosa|Outra coisa|कुछ और|Hal lain|Autre chose|Etwas anderes
+Tell us more (optional)|Cuéntanos más (opcional)|Conte mais (opcional)|और बताएँ (वैकल्पिक)|Ceritakan lebih lanjut (opsional)|Dites-nous en plus (facultatif)|Erzähl uns mehr (freiwillig)
+Send report|Enviar denuncia|Enviar denúncia|शिकायत भेजें|Kirim laporan|Envoyer le signalement|Meldung senden
+The page owner is not told who reported it.|El dueño de la página no sabe quién la denunció.|O dono da página não fica sabendo quem denunciou.|पेज के मालिक को नहीं बताया जाता कि शिकायत किसने की।|Pemilik halaman tidak diberi tahu siapa yang melaporkan.|Le propriétaire de la page ne sait pas qui l’a signalée.|Wer die Seite meldet, bleibt geheim.
+Thank you. Your report was sent.|Gracias. Tu denuncia se ha enviado.|Obrigado. Sua denúncia foi enviada.|धन्यवाद। आपकी शिकायत भेज दी गई।|Terima kasih. Laporan Anda terkirim.|Merci. Votre signalement est envoyé.|Danke. Deine Meldung wurde gesendet.
+# The big button of a page, by what it does
+!book|Reservar|Reservar|बुक करें|Pesan|Réserver|Buchen
+!order|Hacer un pedido|Fazer um pedido|ऑर्डर करें|Pesan sekarang|Commander|Bestellen
+!quote|Pedir presupuesto|Pedir orçamento|कोटेशन माँगें|Minta penawaran|Demander un devis|Angebot anfragen
+!see|Ver más|Ver mais|और देखें|Lihat|Voir|Ansehen
+!join|Apuntarme|Participar|शामिल हों|Ikut|Participer|Mitmachen
+!ask|Ponerme en contacto|Entrar em contato|संपर्क करें|Hubungi|Me contacter|Kontakt aufnehmen
+!lang|Idioma|Idioma|भाषा|Bahasa|Langue|Sprache
+# Added for the parts of a page
+Play: *|Reproducir: *|Reproduzir: *|चलाएँ: *|Putar: *|Lire : *|Abspielen: *
+Play *|Reproducir *|Reproduzir *|* चलाएँ|Putar *|Lire *|* abspielen
+Pause *|Pausar *|Pausar *|* रोकें|Jeda *|Mettre * en pause|* anhalten
+Try: *|Probar: *|Experimentar: *|आज़माएँ: *|Coba: *|Essayer : *|Ausprobieren: *
+days|días|dias|दिन|hari|jours|Tage
+day|día|dia|दिन|hari|jour|Tag
+hours|horas|horas|घंटे|jam|heures|Stunden
+minutes|minutos|minutos|मिनट|menit|minutes|Minuten
+seconds|segundos|segundos|सेकंड|detik|secondes|Sekunden
+* of the goal|* de la meta|* da meta|लक्ष्य का *|* dari target|* de l’objectif|* des Ziels
+Give on *|Donar en *|Doar no *|* पर दें|Beri di *|Donner sur *|Spenden auf *
+Open *|Abrir *|Abrir *|* खोलें|Buka *|Ouvrir *|* öffnen
+* reviews on *|* reseñas en *|* avaliações no *|* समीक्षाएँ, *|* ulasan di *|* avis sur *|* Bewertungen auf *
+* review on *|* reseña en *|* avaliação no *|* समीक्षा, *|* ulasan di *|* avis sur *|* Bewertung auf *
+On *|En *|No *|* पर|Di *|Sur *|Auf *
+Numbers, written down by *.|Cifras anotadas por *.|Números anotados por *.|आँकड़े, * ने लिखे हैं।|Angka, ditulis oleh *.|Chiffres notés par *.|Zahlen, notiert von *.
+Numbers from *, *.|Cifras de *, *.|Números do *, *.|* के आँकड़े, *।|Angka dari *, *.|Chiffres de *, *.|Zahlen von *, *.
+valid until *|válido hasta *|válido até *|* तक मान्य|berlaku hingga *|valable jusqu’en *|gültig bis *
+*, valid until *|*, válido hasta *|*, válido até *|*, * तक मान्य|*, berlaku hingga *|*, valable jusqu’en *|*, gültig bis *
+Links marked “paid link” may earn * a part of the price. You pay the same.|Con los “enlaces pagados”, * puede recibir una parte del precio. Tú pagas lo mismo.|Com os “links pagos”, * pode receber parte do preço. Você paga o mesmo.|“सशुल्क लिंक” से * को क़ीमत का एक हिस्सा मिल सकता है। आपके लिए क़ीमत वही रहती है।|Dari “tautan berbayar”, * bisa mendapat sebagian harga. Anda membayar sama.|Avec un « lien rémunéré », * peut toucher une part du prix. Vous payez le même prix.|Bei „bezahlten Links“ kann * einen Teil des Preises bekommen. Du zahlst dasselbe.
+Links marked “paid link” may earn us a part of the price. You pay the same.|Con los “enlaces pagados” podemos recibir una parte del precio. Tú pagas lo mismo.|Com os “links pagos” podemos receber parte do preço. Você paga o mesmo.|“सशुल्क लिंक” से हमें क़ीमत का एक हिस्सा मिल सकता है। आपके लिए क़ीमत वही रहती है।|Dari “tautan berbayar” kami bisa mendapat sebagian harga. Anda membayar sama.|Avec un « lien rémunéré », nous pouvons toucher une part du prix. Vous payez le même prix.|Bei „bezahlten Links“ können wir einen Teil des Preises bekommen. Du zahlst dasselbe.
+Code to scan|Código para escanear|Código para ler|स्कैन करने का कोड|Kode untuk dipindai|Code à scanner|Code zum Scannen
+Copy the *|Copiar: *|Copiar: *|* कॉपी करें|Salin *|Copier : *|* kopieren
+1 is coming|1 persona va|1 pessoa vai|1 व्यक्ति आ रहा है|1 orang datang|1 personne vient|1 Person kommt
+* are coming|* personas van|* pessoas vão|* लोग आ रहे हैं|* orang datang|* personnes viennent|* Leute kommen
+1 is coming, 1 place left|1 persona va, queda 1 plaza|1 pessoa vai, resta 1 vaga|1 व्यक्ति आ रहा है, 1 जगह बची है|1 orang datang, tersisa 1 tempat|1 personne vient, il reste 1 place|1 Person kommt, noch 1 Platz
+1 is coming, * places left|1 persona va, quedan * plazas|1 pessoa vai, restam * vagas|1 व्यक्ति आ रहा है, * जगहें बची हैं|1 orang datang, tersisa * tempat|1 personne vient, il reste * places|1 Person kommt, noch * Plätze
+* are coming, 1 place left|* personas van, queda 1 plaza|* pessoas vão, resta 1 vaga|* लोग आ रहे हैं, 1 जगह बची है|* orang datang, tersisa 1 tempat|* personnes viennent, il reste 1 place|* Leute kommen, noch 1 Platz
+* are coming, * places left|* personas van, quedan * plazas|* pessoas vão, restam * vagas|* लोग आ रहे हैं, * जगहें बची हैं|* orang datang, tersisa * tempat|* personnes viennent, il reste * places|* Leute kommen, noch * Plätze
+* members|* miembros|* membros|* सदस्य|* anggota|* membres|* Mitglieder
+* online|* en línea|* online|* ऑनलाइन|* online|* en ligne|* online
+1 follower|1 seguidor|1 seguidor|1 फ़ॉलोअर|1 pengikut|1 abonné|1 Follower
+* can reply to *.|* puede contestarte a *.|* pode responder para *.|* * पर जवाब दे सकते हैं।|* dapat membalas ke *.|* peut répondre à *.|* kann an * antworten.
+Listening now: *. Opens Spotify|Escuchando ahora: *. Abre Spotify|Ouvindo agora: *. Abre o Spotify|अभी सुन रहे हैं: *. Spotify खुलता है|Sedang mendengarkan: *. Membuka Spotify|À l’écoute : *. Ouvre Spotify|Hört gerade: *. Öffnet Spotify
+Add *|Añadir *|Adicionar *|* जोड़ें|Tambah *|Ajouter *|* hinzufügen
+One less: *|Uno menos: *|Um a menos: *|एक कम: *|Kurangi satu: *|Un de moins : *|Eins weniger: *
+# The easier page
+Get in touch|Contacto|Contato|संपर्क करें|Hubungi|Contact|Kontakt
+Write a message|Escribir un mensaje|Escrever uma mensagem|संदेश लिखें|Tulis pesan|Écrire un message|Nachricht schreiben
+Call *|Llamar al *|Ligar para *|* पर कॉल करें|Telepon *|Appeler le *|* anrufen
+Email *|Escribir a *|E-mail para *|* को ईमेल करें|Email ke *|E-mail à *|E-Mail an *
+Waiting list: *|Lista de espera: *|Lista de espera: *|प्रतीक्षा सूची: *|Daftar tunggu: *|Liste d’attente : *|Warteliste: *
+Services|Servicios|Serviços|सेवाएँ|Layanan|Services|Leistungen
+Certificates and awards|Certificados y premios|Certificados e prêmios|प्रमाणपत्र और पुरस्कार|Sertifikat dan penghargaan|Certificats et prix|Zertifikate und Preise
+Ratings elsewhere|Valoraciones en otros sitios|Avaliações em outros sites|दूसरी जगह की रेटिंग|Penilaian di tempat lain|Notes ailleurs|Bewertungen anderswo
+Seen in|Visto en|Visto em|यहाँ देखा गया|Diliput di|Vu dans|Bekannt aus
+Places|Lugares|Lugares|जगहें|Tempat|Lieux|Orte
+Open the map|Abrir el mapa|Abrir o mapa|नक़्शा खोलें|Buka peta|Ouvrir la carte|Karte öffnen
+Notes|Notas|Notas|नोट|Catatan|Notes|Notizen
+Videos and files|Vídeos y archivos|Vídeos e arquivos|वीडियो और फ़ाइलें|Video dan berkas|Vidéos et fichiers|Videos und Dateien
+Pictures|Imágenes|Imagens|तस्वीरें|Gambar|Images|Bilder
+Newsletter|Boletín|Newsletter|न्यूज़लेटर|Buletin|Lettre d’information|Newsletter
+Sign up on the full page|Suscribirse en la página completa|Inscreva-se na página completa|पूरे पेज पर साइन अप करें|Daftar di halaman lengkap|S’inscrire sur la page complète|Auf der vollen Seite anmelden
+Buy|Comprar|Comprar|ख़रीदें|Beli|Acheter|Kaufen
+Buy (paid link)|Comprar (enlace pagado)|Comprar (link pago)|ख़रीदें (सशुल्क लिंक)|Beli (tautan berbayar)|Acheter (lien rémunéré)|Kaufen (bezahlter Link)
+Course|Curso|Curso|कोर्स|Kursus|Cours|Kurs
+Where I work|Dónde trabajo|Onde trabalho|मैं कहाँ काम करता/करती हूँ|Tempat saya bekerja|Où je travaille|Wo ich arbeite
+What it costs, roughly|Lo que cuesta, más o menos|Quanto custa, mais ou menos|लगभग कितना ख़र्च|Perkiraan biaya|Ce que ça coûte, environ|Was es ungefähr kostet
+Back to the full page|Volver a la página completa|Voltar à página completa|पूरे पेज पर वापस|Kembali ke halaman lengkap|Retour à la page complète|Zurück zur vollen Seite
+full page|página completa|página completa|पूरा पेज|halaman lengkap|page complète|volle Seite
+*, sold|*, vendido|*, vendido|*, बिक गया|*, terjual|*, vendu|*, verkauft
+*, taken|*, alquilado|*, alugado|*, ले लिया गया|*, sudah diambil|*, loué|*, vergeben
+*, under offer|*, reservado|*, em negociação|*, बातचीत जारी|*, dalam penawaran|*, sous offre|*, reserviert
+Things to try and ways to pay|Cosas para probar y formas de pagar|Coisas para experimentar e formas de pagar|आज़माने की चीज़ें और भुगतान के तरीक़े|Hal untuk dicoba dan cara membayar|À essayer et moyens de paiement|Zum Ausprobieren und Bezahlen
+Links|Enlaces|Links|लिंक|Tautan|Liens|Links
+Donate|Donar|Doar|दान करें|Donasi|Faire un don|Spenden
+Media kit|Kit de prensa|Mídia kit|मीडिया किट|Media kit|Kit média|Mediakit
+* usual views|* visualizaciones habituales|* visualizações médias|आम तौर पर * व्यू|* tayangan biasanya|* vues habituelles|* übliche Aufrufe
+* engagement|* de interacción|* de engajamento|* सहभागिता|* interaksi|* d’engagement|* Interaktion
+# What scripts and the server say to a visitor
+Your note shows here when * has read it.|Tu nota aparecerá aquí cuando * la haya leído.|Seu recado aparece aqui quando * tiver lido.|* के पढ़ने के बाद आपका नोट यहाँ दिखेगा।|Catatan Anda muncul di sini setelah * membacanya.|Votre mot apparaîtra ici quand * l’aura lu.|Deine Notiz erscheint hier, sobald * sie gelesen hat.
+This form has changed|Este formulario ha cambiado|Este formulário mudou|यह फ़ॉर्म बदल गया है|Formulir ini telah berubah|Ce formulaire a changé|Dieses Formular hat sich geändert
+You can fill it in yourself on this page.|Puedes rellenarlo tú en esta página.|Você pode preencher nesta página.|आप इसे इसी पेज पर ख़ुद भर सकते हैं।|Anda dapat mengisinya sendiri di halaman ini.|Vous pouvez le remplir vous-même sur cette page.|Du kannst es auf dieser Seite selbst ausfüllen.
+We met at *.|Nos conocimos en *.|Nos conhecemos em *.|हम * में मिले थे।|Kita bertemu di *.|Nous nous sommes rencontrés à *.|Wir haben uns bei * getroffen.
+Nothing yet|Todavía nada|Nada ainda|अभी कुछ नहीं|Belum ada|Rien pour l’instant|Noch nichts
+Hold the words to copy them.|Mantén pulsado el texto para copiarlo.|Segure o texto para copiar.|कॉपी करने के लिए शब्दों को दबाए रखें।|Tekan lama teksnya untuk menyalin.|Appuyez longuement sur le texte pour le copier.|Halte den Text gedrückt, um ihn zu kopieren.
+Your address is noted.|Tu dirección está anotada.|Seu endereço foi anotado.|आपका पता दर्ज हो गया।|Alamat Anda sudah dicatat.|Votre adresse est notée.|Deine Adresse ist notiert.
+Tap the button in that email, and you are in. No email after a few minutes? Look in your spam folder.|Toca el botón de ese correo y listo. ¿No llega en unos minutos? Mira en la carpeta de spam.|Toque no botão desse e-mail e pronto. Não chegou em alguns minutos? Veja a pasta de spam.|उस ईमेल में बटन दबाएँ और आप जुड़ जाएँगे। कुछ मिनट में ईमेल न आए तो स्पैम फ़ोल्डर देखें।|Ketuk tombol di email itu, dan Anda terdaftar. Tidak ada email setelah beberapa menit? Periksa folder spam.|Touchez le bouton dans cet e-mail et c’est fait. Rien après quelques minutes ? Regardez dans les indésirables.|Tippe auf den Knopf in der E-Mail, dann bist du dabei. Nach ein paar Minuten nichts da? Schau im Spam-Ordner nach.
+You get one email to confirm it.|Recibirás un correo para confirmarla.|Você receberá um e-mail para confirmar.|पुष्टि के लिए आपको एक ईमेल मिलेगा।|Anda akan menerima satu email untuk konfirmasi.|Vous recevrez un e-mail pour confirmer.|Du bekommst eine E-Mail zur Bestätigung.
+An order for table *|Un pedido para la mesa *|Um pedido para a mesa *|टेबल * के लिए ऑर्डर|Pesanan untuk meja *|Une commande pour la table *|Eine Bestellung für Tisch *
+An order|Un pedido|Um pedido|एक ऑर्डर|Pesanan|Une commande|Eine Bestellung
+Ready. Tap to open|Listo. Toca para abrir|Pronto. Toque para abrir|तैयार। खोलने के लिए दबाएँ|Siap. Ketuk untuk membuka|Prêt. Touchez pour ouvrir|Fertig. Zum Öffnen tippen
+It is here.|Aquí está.|Está aqui.|यह रहा।|Sudah ada di sini.|C’est ici.|Es ist da.
+That did not work. Try again.|No funcionó. Inténtalo de nuevo.|Não funcionou. Tente de novo.|यह नहीं हुआ। फिर कोशिश करें।|Tidak berhasil. Coba lagi.|Ça n’a pas marché. Réessayez.|Das hat nicht geklappt. Versuch es noch einmal.
+Back to the page|Volver a la página|Voltar à página|पेज पर वापस|Kembali ke halaman|Retour à la page|Zurück zur Seite
+You are offline. Your words are still here.|No tienes conexión. Tus palabras siguen aquí.|Você está sem conexão. Suas palavras continuam aqui.|आप ऑफ़लाइन हैं। आपके शब्द यहीं सुरक्षित हैं।|Anda sedang offline. Tulisan Anda masih ada di sini.|Vous êtes hors ligne. Votre texte est toujours là.|Du bist offline. Deine Worte sind noch da.
+Prepared by an assistant for you to check|Preparado por un asistente para que lo revises|Preparado por um assistente para você conferir|एक सहायक ने आपके जाँचने के लिए तैयार किया|Disiapkan asisten untuk Anda periksa|Préparé par un assistant, à vérifier|Von einem Assistenten vorbereitet, bitte prüfen
+Prepared with * for you to check|Preparado con * para que lo revises|Preparado com * para você conferir|आपके जाँचने के लिए * से तैयार|Disiapkan dengan * untuk Anda periksa|Préparé avec *, à vérifier|Mit * vorbereitet, bitte prüfen
+Nothing is sent yet.|Todavía no se ha enviado nada.|Nada foi enviado ainda.|अभी कुछ नहीं भेजा गया।|Belum ada yang dikirim.|Rien n’est encore envoyé.|Es ist noch nichts gesendet.
+This link does not work any more|Este enlace ya no funciona|Este link não funciona mais|यह लिंक अब काम नहीं करता|Tautan ini tidak berfungsi lagi|Ce lien ne fonctionne plus|Dieser Link geht nicht mehr
+It is too old, or it was changed. Ask your assistant for a new one, or write here yourself.|Es demasiado antiguo o fue modificado. Pide otro a tu asistente o escribe aquí directamente.|É antigo demais ou foi alterado. Peça outro ao seu assistente ou escreva aqui.|यह बहुत पुराना है या बदल दिया गया। अपने सहायक से नया माँगें, या यहाँ ख़ुद लिखें।|Terlalu lama atau telah diubah. Minta yang baru ke asisten Anda, atau tulis sendiri di sini.|Il est trop ancien ou a été modifié. Demandez-en un autre à votre assistant, ou écrivez ici.|Er ist zu alt oder wurde geändert. Bitte deinen Assistenten um einen neuen oder schreib hier selbst.
+You go on to * in a moment.|Enseguida pasas a *.|Você segue para * em instantes.|कुछ ही पल में आप * पर जाएँगे।|Sebentar lagi Anda diteruskan ke *.|Vous allez continuer vers * dans un instant.|Gleich geht es weiter zu *.
+Map: *|Mapa: *|Mapa: *|नक़्शा: *|Peta: *|Carte : *|Karte: *
+Selected. Now copy it|Seleccionado. Ahora cópialo|Selecionado. Agora copie|चुन लिया गया। अब कॉपी करें|Terpilih. Sekarang salin|Sélectionné. Copiez-le maintenant|Markiert. Jetzt kopieren
+This sound cannot play now|Este audio no se puede reproducir ahora|Este áudio não pode tocar agora|यह आवाज़ अभी नहीं चल सकती|Suara ini tidak bisa diputar sekarang|Ce son ne peut pas être lu pour le moment|Dieser Ton lässt sich gerade nicht abspielen
+You pay in *.|Pagas en *.|Você paga em *.|आप * में भुगतान करते हैं।|Anda membayar dalam *.|Vous payez en *.|Du zahlst in *.
+You pay in *. Rates of *, from the European Central Bank.|Pagas en *. Cambio del *, del Banco Central Europeo.|Você paga em *. Câmbio de *, do Banco Central Europeu.|आप * में भुगतान करते हैं। * की दरें, यूरोपीय केंद्रीय बैंक से।|Anda membayar dalam *. Kurs *, dari Bank Sentral Eropa.|Vous payez en *. Taux du *, Banque centrale européenne.|Du zahlst in *. Kurse vom *, Europäische Zentralbank.
+for thinking of *.|por pensar en *.|por pensar em *.|* को याद करने के लिए।|sudah memikirkan *.|d’avoir pensé à *.|dass du an * gedacht hast.
+for the thought.|por el gesto.|pela lembrança.|आपके ख़याल के लिए।|atas perhatiannya.|pour l’attention.|für den Gedanken.
+Photos of *|Fotos de *|Fotos de *|* की फ़ोटो|Foto *|Photos de *|Fotos von *
+Photo * of *, *|Foto * de *, *|Foto * de *, *|फ़ोटो * / *, *|Foto * dari *, *|Photo * sur *, *|Foto * von *, *
+Add your name.|Escribe tu nombre.|Escreva seu nome.|अपना नाम लिखें।|Tulis nama Anda.|Indiquez votre nom.|Gib deinen Namen an.
+Add your name. A first name is enough.|Escribe tu nombre. Basta con el nombre de pila.|Escreva seu nome. O primeiro nome basta.|अपना नाम लिखें। पहला नाम काफ़ी है।|Tulis nama Anda. Nama depan saja cukup.|Indiquez votre nom. Le prénom suffit.|Gib deinen Namen an. Der Vorname reicht.
+Add an email or phone number, so they can reply.|Escribe un correo o teléfono para que puedan contestarte.|Escreva um e-mail ou telefone para receber a resposta.|जवाब के लिए ईमेल या फ़ोन नंबर लिखें।|Tulis email atau nomor telepon agar mereka bisa membalas.|Indiquez un e-mail ou un téléphone pour la réponse.|Gib eine E-Mail oder Telefonnummer an, damit man dir antworten kann.
+Add your email first.|Escribe primero tu correo.|Escreva primeiro seu e-mail.|पहले अपना ईमेल लिखें।|Tulis email Anda dulu.|Indiquez d’abord votre e-mail.|Gib zuerst deine E-Mail an.
+Write your email address.|Escribe tu correo electrónico.|Escreva seu endereço de e-mail.|अपना ईमेल पता लिखें।|Tulis alamat email Anda.|Écrivez votre adresse e-mail.|Gib deine E-Mail-Adresse an.
+Write your message.|Escribe tu mensaje.|Escreva sua mensagem.|अपना संदेश लिखें।|Tulis pesan Anda.|Écrivez votre message.|Schreib deine Nachricht.
+Write your note.|Escribe tu nota.|Escreva seu recado.|अपना नोट लिखें।|Tulis catatan Anda.|Écrivez votre mot.|Schreib deine Notiz.
+Write a few words.|Escribe unas palabras.|Escreva algumas palavras.|कुछ शब्द लिखें।|Tulis beberapa kata.|Écrivez quelques mots.|Schreib ein paar Worte.
+Choose the stars.|Elige las estrellas.|Escolha as estrelas.|सितारे चुनें।|Pilih bintangnya.|Choisissez les étoiles.|Wähle die Sterne.
+Choose what is wrong.|Elige qué está mal.|Escolha o que está errado.|चुनें कि क्या ग़लत है।|Pilih apa yang salah.|Choisissez le problème.|Wähle, was nicht stimmt.
+Choose a photo or a PDF.|Elige una foto o un PDF.|Escolha uma foto ou um PDF.|फ़ोटो या PDF चुनें।|Pilih foto atau PDF.|Choisissez une photo ou un PDF.|Wähle ein Foto oder PDF.
+Links cannot be in a note.|Una nota no puede llevar enlaces.|Um recado não pode ter links.|नोट में लिंक नहीं हो सकते।|Catatan tidak boleh berisi tautan.|Un mot ne peut pas contenir de liens.|Eine Notiz darf keine Links enthalten.
+The owner does not allow one of these words.|El dueño no permite una de estas palabras.|O dono não permite uma destas palavras.|मालिक इनमें से एक शब्द की अनुमति नहीं देते।|Pemilik tidak mengizinkan salah satu kata ini.|Le propriétaire n’autorise pas l’un de ces mots.|Eines dieser Wörter ist hier nicht erlaubt.
+Many notes are waiting already. Try again another day.|Ya hay muchas notas esperando. Inténtalo otro día.|Já há muitos recados esperando. Tente outro dia.|पहले से कई नोट इंतज़ार में हैं। किसी और दिन कोशिश करें।|Sudah banyak catatan menunggu. Coba lain hari.|Beaucoup de mots attendent déjà. Réessayez un autre jour.|Es warten schon viele Notizen. Versuch es an einem anderen Tag.
+This inbox is full.|Este buzón está lleno.|Esta caixa de entrada está cheia.|यह इनबॉक्स भरा हुआ है।|Kotak masuk ini penuh.|Cette boîte de réception est pleine.|Dieses Postfach ist voll.
+This form has changed. Load the page again.|Este formulario ha cambiado. Vuelve a cargar la página.|Este formulário mudou. Recarregue a página.|यह फ़ॉर्म बदल गया है। पेज फिर से लोड करें।|Formulir ini telah berubah. Muat ulang halaman.|Ce formulaire a changé. Rechargez la page.|Dieses Formular hat sich geändert. Lade die Seite neu.
+This list is closed now.|Esta lista está cerrada.|Esta lista está fechada.|यह सूची अब बंद है।|Daftar ini sudah ditutup.|Cette liste est fermée.|Diese Liste ist geschlossen.
+This list is full.|Esta lista está completa.|Esta lista está cheia.|यह सूची भर गई है।|Daftar ini penuh.|Cette liste est complète.|Diese Liste ist voll.
+It is full now. Write a message, in case a place opens.|Ya está completo. Escribe un mensaje por si queda una plaza.|Já está cheio. Escreva uma mensagem, caso abra uma vaga.|अब यह भर गया है। संदेश लिखें, शायद जगह बन जाए।|Sekarang penuh. Tulis pesan, siapa tahu ada tempat.|C’est complet. Écrivez un message, au cas où une place se libère.|Jetzt ist alles voll. Schreib eine Nachricht, falls ein Platz frei wird.
+This page does not take files now.|Esta página no acepta archivos ahora.|Esta página não aceita arquivos agora.|यह पेज अभी फ़ाइलें नहीं लेता।|Halaman ini sekarang tidak menerima berkas.|Cette page n’accepte pas de fichiers pour le moment.|Diese Seite nimmt gerade keine Dateien an.
+There is no room for files on this page now. Send your request without them.|No hay espacio para archivos ahora. Envía tu solicitud sin ellos.|Não há espaço para arquivos agora. Envie seu pedido sem eles.|अभी फ़ाइलों के लिए जगह नहीं है। उनके बिना अनुरोध भेजें।|Tidak ada ruang untuk berkas sekarang. Kirim permintaan tanpa berkas.|Il n’y a plus de place pour des fichiers. Envoyez votre demande sans eux.|Gerade ist kein Platz für Dateien. Sende deine Anfrage ohne sie.
+That code is not right. Ask the owner for it.|Ese código no es correcto. Pídeselo al dueño.|Esse código não está certo. Peça ao dono.|यह कोड सही नहीं है। मालिक से पूछें।|Kode itu tidak benar. Tanyakan kepada pemiliknya.|Ce code n’est pas bon. Demandez-le au propriétaire.|Der Code stimmt nicht. Frag danach, wem die Seite gehört.
+There is nothing locked here now.|Ahora no hay nada bloqueado aquí.|Não há nada bloqueado aqui agora.|यहाँ अब कुछ बंद नहीं है।|Tidak ada yang terkunci di sini sekarang.|Rien n’est verrouillé ici pour le moment.|Hier ist gerade nichts gesperrt.
+This page does not take messages now.|Esta página no recibe mensajes ahora.|Esta página não recebe mensagens agora.|यह पेज अभी संदेश नहीं लेता।|Halaman ini sekarang tidak menerima pesan.|Cette page ne reçoit pas de messages pour le moment.|Diese Seite nimmt gerade keine Nachrichten an.
+The guest book is closed now.|El libro de visitas está cerrado.|O livro de visitas está fechado.|अतिथि पुस्तिका अभी बंद है।|Buku tamu sedang ditutup.|Le livre d’or est fermé.|Das Gästebuch ist gerade geschlossen.
+Choose one to go on.|Elige una opción para seguir.|Escolha uma opção para continuar.|आगे बढ़ने के लिए एक चुनें।|Pilih satu untuk melanjutkan.|Choisissez une réponse pour continuer.|Wähle eine Antwort, um weiterzugehen.
+Choose a day.|Elige un día.|Escolha um dia.|एक दिन चुनें।|Pilih hari.|Choisissez un jour.|Wähle einen Tag.
+This one needs an answer.|Esta pregunta necesita respuesta.|Esta precisa de resposta.|इसका जवाब ज़रूरी है।|Yang ini perlu dijawab.|Celle-ci demande une réponse.|Hier fehlt noch eine Antwort.
+# Forms, one question at a time
+Is this right?|¿Es correcto?|Está certo?|क्या यह सही है?|Apakah ini benar?|Est-ce correct ?|Stimmt das so?
+Where can * answer you?|¿Dónde puede contestarte *?|Onde * pode responder?|* आपको कहाँ जवाब दें?|Ke mana * bisa membalas Anda?|Où * peut vous répondre ?|Wo kann * dir antworten?
+Also tell me about news and offers|Infórmame también de novedades y ofertas|Quero saber também de novidades e ofertas|मुझे ख़बरें और ऑफ़र भी बताएँ|Beri tahu saya juga tentang kabar dan penawaran|Tenez-moi aussi au courant des nouveautés et offres|Sag mir auch bei Neuigkeiten und Angeboten Bescheid
+Only * sees this, and may answer you about it.|Solo * ve esto y puede contestarte.|Só * vê isto e pode responder.|यह सिर्फ़ * को दिखेगा और वे जवाब दे सकते हैं।|Hanya * yang melihat ini dan dapat membalas Anda.|Visible uniquement par *, qui peut vous répondre.|Das sieht nur *, um dir darauf zu antworten.
+Step * of *|Paso * de *|Etapa * de *|चरण * / *|Langkah * dari *|Étape * sur *|Schritt * von *
+No answer|Sin respuesta|Sem resposta|कोई जवाब नहीं|Tidak dijawab|Sans réponse|Keine Antwort
+Change|Cambiar|Alterar|बदलें|Ubah|Modifier|Ändern
+Change: *|Cambiar: *|Alterar: *|बदलें: *|Ubah: *|Modifier : *|Ändern: *
+Add|Añadir|Adicionar|जोड़ें|Tambah|Ajouter|Hinzufügen
+Remove *|Quitar *|Remover *|* हटाएँ|Hapus *|Retirer *|* entfernen
+* tells you when it is your turn or when it is here.|* te avisará cuando sea tu turno o cuando llegue.|* avisa quando for sua vez ou quando chegar.|आपकी बारी आने पर या यह आने पर * आपको बताएँगे।|* akan memberi tahu saat giliran Anda atau saat sudah ada.|* vous préviendra quand ce sera votre tour ou quand ce sera là.|* sagt dir Bescheid, wenn du dran bist oder wenn es da ist.
+* will write to you.|* te escribirá.|* vai escrever para você.|* आपको लिखेंगे।|* akan menulis kepada Anda.|* vous écrira.|* schreibt dir.
+* reads it first. Then everybody can see it, with your name.|* la lee primero. Después todos pueden verla, con tu nombre.|* lê primeiro. Depois todos podem ver, com seu nome.|पहले * पढ़ते हैं। फिर यह आपके नाम के साथ सबको दिखता है।|* membacanya dulu. Lalu semua orang dapat melihatnya, dengan nama Anda.|* le lit d’abord. Ensuite tout le monde peut le voir, avec votre nom.|* liest sie zuerst. Dann können alle sie sehen, mit deinem Namen.
+* is at * too. Leave your name, so you find each other again.|* también está en *. Deja tu nombre para volver a encontraros.|* também está em *. Deixe seu nome para vocês se reencontrarem.|* भी * में हैं। अपना नाम छोड़ें, ताकि आप फिर मिल सकें।|* juga ada di *. Tinggalkan nama Anda agar bisa bertemu lagi.|* est aussi à *. Laissez votre nom pour vous retrouver.|* ist auch bei *. Lass deinen Namen da, damit ihr euch wiederfindet.
+* to *|* a *|* a *|* से *|* sampai *|* à *|* bis *
+Open photo|Abrir foto|Abrir foto|फ़ोटो खोलें|Buka foto|Ouvrir la photo|Foto öffnen
+For assistants|Para asistentes|Para assistentes|सहायकों के लिए|Untuk asisten|Pour les assistants|Für Assistenten
+Yes, we work there.|Sí, trabajamos allí.|Sim, trabalhamos lá.|हाँ, हम वहाँ काम करते हैं।|Ya, kami bekerja di sana.|Oui, nous y travaillons.|Ja, dort arbeiten wir.
+That is outside our usual area. Ask anyway, and we tell you.|Está fuera de nuestra zona habitual. Pregunta igualmente y te decimos.|Fica fora da nossa área habitual. Pergunte mesmo assim e respondemos.|यह हमारे सामान्य इलाक़े से बाहर है। फिर भी पूछें, हम बता देंगे।|Itu di luar area biasa kami. Tanyakan saja, nanti kami kabari.|C’est hors de notre zone habituelle. Demandez quand même, nous vous dirons.|Das liegt außerhalb unseres üblichen Gebiets. Frag trotzdem, wir sagen dir Bescheid.
+* short questions, one at a time|* preguntas cortas, de una en una|* perguntas curtas, uma de cada vez|* छोटे सवाल, एक-एक करके|* pertanyaan singkat, satu per satu|* questions courtes, une par une|* kurze Fragen, eine nach der anderen
+* short questions, one at a time. You can add photos|* preguntas cortas, de una en una. Puedes añadir fotos|* perguntas curtas, uma de cada vez. Você pode enviar fotos|* छोटे सवाल, एक-एक करके। आप फ़ोटो जोड़ सकते हैं|* pertanyaan singkat, satu per satu. Anda bisa menambah foto|* questions courtes, une par une. Vous pouvez ajouter des photos|* kurze Fragen, eine nach der anderen. Du kannst Fotos anhängen
+One question. You can add photos|Una pregunta. Puedes añadir fotos|Uma pergunta. Você pode enviar fotos|एक सवाल। आप फ़ोटो जोड़ सकते हैं|Satu pertanyaan. Anda bisa menambah foto|Une question. Vous pouvez ajouter des photos|Eine Frage. Du kannst Fotos anhängen
+See it all as a map|Verlo todo como un mapa|Ver tudo como um mapa|सब कुछ एक नक्शे में देखें|Lihat semuanya sebagai peta|Tout voir sur une carte|Alles als Karte sehen
+Stop the movement|Detener el movimiento|Parar o movimento|हलचल रोकें|Hentikan gerakan|Arrêter le mouvement|Bewegung anhalten
+Let it move|Dejar que se mueva|Deixar mover|हलचल चलने दें|Biarkan bergerak|Laisser bouger|Bewegen lassen
+# Added with the pages for clients and the speed of answers
+Usually answers within an hour|Suele responder en una hora|Costuma responder em uma hora|आम तौर पर एक घंटे में जवाब मिलता है|Biasanya menjawab dalam satu jam|Répond en général en une heure|Antwortet meist innerhalb einer Stunde
+Usually answers within 2 hours|Suele responder en 2 horas|Costuma responder em 2 horas|आम तौर पर 2 घंटे में जवाब मिलता है|Biasanya menjawab dalam 2 jam|Répond en général en 2 heures|Antwortet meist innerhalb von 2 Stunden
+Usually answers within 5 hours|Suele responder en 5 horas|Costuma responder em 5 horas|आम तौर पर 5 घंटे में जवाब मिलता है|Biasanya menjawab dalam 5 jam|Répond en général en 5 heures|Antwortet meist innerhalb von 5 Stunden
+Usually answers within a day|Suele responder en un día|Costuma responder em um dia|आम तौर पर एक दिन में जवाब मिलता है|Biasanya menjawab dalam sehari|Répond en général en un jour|Antwortet meist innerhalb eines Tages
+Terms and privacy|Condiciones y privacidad|Termos e privacidade|शर्तें और गोपनीयता|Ketentuan dan privasi|Conditions et confidentialité|Bedingungen und Datenschutz
+After a booking, checked|Después de una reserva, comprobado|Depois de uma reserva, verificado|बुकिंग के बाद, जाँचा हुआ|Setelah pemesanan, terverifikasi|Après une réservation, vérifié|Nach einer Buchung, geprüft
+More posts|Más publicaciones|Mais publicações|और पोस्ट|Postingan lainnya|Plus de publications|Weitere Beiträge
+Most watched|Lo más visto|Mais visto|सबसे ज़्यादा देखा गया|Paling banyak ditonton|La plus regardée|Am meisten gesehen
+Show only|Mostrar solo|Mostrar apenas|सिर्फ़ यह दिखाएँ|Tampilkan hanya|Afficher seulement|Nur anzeigen
+* views|* visualizaciones|* visualizações|* व्यू|* tayangan|* vues|* Aufrufe
+Copy a link to this post|Copiar un enlace a esta publicación|Copiar um link para esta publicação|इस पोस्ट का लिंक कॉपी करें|Salin tautan ke postingan ini|Copier un lien vers cette publication|Link zu diesem Beitrag kopieren
+What to expect|Qué puedes esperar|O que esperar|क्या उम्मीद करें|Yang bisa diharapkan|À quoi s’attendre|Was dich erwartet
+See it in 3D|Míralo en 3D|Veja em 3D|3D में देखें|Lihat dalam 3D|À voir en 3D|In 3D ansehen
+Turn it around in 3D|Gíralo en 3D|Gire em 3D|3D में घुमाकर देखें|Putar dalam 3D|Faites-le tourner en 3D|In 3D drehen
+Out of 10, as * sees it.|Sobre 10, según *.|De 0 a 10, na visão de *.|10 में से, * की अपनी राय में.|Dari 10, menurut *.|Sur 10, selon *.|Von 10, aus Sicht von *.
+The line shows what is usual elsewhere.|La línea muestra lo habitual en otros sitios.|A linha mostra o que é comum em outros lugares.|रेखा बताती है कि और जगह आम तौर पर कितना होता है।|Garis menunjukkan yang biasa di tempat lain.|Le trait montre ce qui est habituel ailleurs.|Der Strich zeigt, was anderswo üblich ist.
+Closer|Más cerca|Mais perto|पास लाएँ|Lebih dekat|Plus près|Näher
+Further away|Más lejos|Mais longe|दूर करें|Lebih jauh|Plus loin|Weiter weg
+It did not open here. Try another browser.|Aquí no se abrió. Prueba con otro navegador.|Não abriu aqui. Tente outro navegador.|यह यहाँ नहीं खुला। दूसरा ब्राउज़र आज़माएँ।|Tidak bisa dibuka di sini. Coba peramban lain.|Cela ne s’est pas ouvert ici. Essayez un autre navigateur.|Es ließ sich hier nicht öffnen. Versuche einen anderen Browser.
+Press kit: photos and facts|Kit de prensa: fotos y datos|Kit de imprensa: fotos e dados|प्रेस किट: तस्वीरें और जानकारी|Kit pers: foto dan fakta|Dossier de presse : photos et infos|Pressemappe: Fotos und Fakten
+# Added with order updates and the picture boards
+The whole board|Todo el tablero|O painel inteiro|पूरा बोर्ड|Seluruh papan|Tout le tableau|Die ganze Pinnwand
+Your order from *|Tu pedido de *|Seu pedido de *|* से आपका ऑर्डर|Pesanan Anda dari *|Votre commande chez *|Deine Bestellung bei *
+Being made|En preparación|Em preparação|बन रहा है|Sedang dibuat|En préparation|In Arbeit
+On its way|En camino|A caminho|रास्ते में है|Dalam perjalanan|En route|Unterwegs
+Ready to collect|Listo para recoger|Pronto para retirar|लेने के लिए तैयार|Siap diambil|Prêt à retirer|Bereit zum Abholen
+With you|Ya lo tienes|Já com você|आपके पास पहुँच गया|Sudah di tangan Anda|Entre vos mains|Bei dir
+Follow the parcel|Seguir el paquete|Acompanhar o pacote|पार्सल को ट्रैक करें|Lacak paket|Suivre le colis|Paket verfolgen
+Open your files|Abrir tus archivos|Abrir seus arquivos|अपनी फ़ाइलें खोलें|Buka berkas Anda|Ouvrir vos fichiers|Deine Dateien öffnen
+Your files are ready. They open here once everything is paid.|Tus archivos están listos. Se abren aquí cuando todo esté pagado.|Seus arquivos estão prontos. Eles abrem aqui quando tudo estiver pago.|आपकी फ़ाइलें तैयार हैं। पूरा भुगतान होते ही वे यहाँ खुलेंगी।|Berkas Anda sudah siap. Bisa dibuka di sini setelah semuanya lunas.|Vos fichiers sont prêts. Ils s’ouvrent ici une fois que tout est payé.|Deine Dateien sind fertig. Sie öffnen sich hier, sobald alles bezahlt ist.
+Updated *. This page always shows the newest word.|Actualizado: *. Esta página muestra siempre lo último.|Atualizado em *. Esta página sempre mostra a última novidade.|* को अपडेट हुआ। यह पेज हमेशा सबसे नई जानकारी दिखाता है।|Diperbarui *. Halaman ini selalu menampilkan kabar terbaru.|Mis à jour : *. Cette page affiche toujours les dernières nouvelles.|Stand: *. Diese Seite zeigt immer das Neueste.
+Write to *|Escribir a *|Escrever para *|* को लिखें|Tulis ke *|Écrire à *|An * schreiben

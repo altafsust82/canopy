@@ -125,7 +125,7 @@ ${
         .map(([k, t]) => `<button data-m="${k}">${svg(I.plus, 17, 2.6)}${t}</button>`)
         .join('')}</div>`
     : ''
-}<label class="tg ms"><span><b>Messages on your page</b><small>Visitors write to you here. Your own details stay private.</small></span><input type="checkbox" role="switch" data-c="msg"${S.msg ? ' checked' : ''}></label>`;
+}<label class="tg ms"><span><b>Messages on your page</b><small>Visitors write to you here. Your own details stay private.</small></span><input type="checkbox" role="switch" data-c="msg"${S.msg ? ' checked' : ''}></label>${S.msg && S.page ? `<label class="tg"><span><b>Say how fast I answer</b><small>${S.page.quick ? `Visitors see “Usually answers within ${S.page.quick}”` : 'It shows once you answered five messages. It is measured, so it is always true'}</small></span><input type="checkbox" role="switch" data-c="fast"${S.fast ? ' checked' : ''}></label>` : ''}`;
 };
 
 const tidy = (n: string) => {

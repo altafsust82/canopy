@@ -1,10 +1,12 @@
 /* Typing, pasting and choosing. */
-import { CC } from '../../rules.ts';
+import { CC, cssWrong } from '../../rules.ts';
 
 import { $, $$, app, el, norm, type Trouble } from '../dom.ts';
 import { S } from '../state.ts';
+import { tieHint } from '../ties.ts';
 import { acts } from '../acts/index.ts';
 import { api, save, took } from '../api.ts';
+import { face1 } from '../acts/extra.ts';
 import { assist } from '../acts/assist.ts';
 import { close, pick, take } from '../flow.ts';
 import { eb, endForm, redo } from '../sheet.ts';
@@ -41,10 +43,21 @@ addEventListener('paste', (e) => {
   }
 });
 
+let cssT: ReturnType<typeof setTimeout> | undefined;
 let tT: ReturnType<typeof setTimeout> | undefined;
 
 app.addEventListener('input', (e) => {
   const t = el(e);
+  if (t.id === 'ocs') {
+    clearTimeout(cssT);
+    cssT = setTimeout(() => {
+      S.css = t.value;
+      $('#ocx')!.textContent = cssWrong(S.css);
+      save();
+      fill();
+    }, 350);
+    return;
+  }
   if (t.dataset.nt) {
     S.msgs!.find((x) => x.id === t.dataset.nt)!.txt = t.value;
     return;
@@ -52,6 +65,8 @@ app.addEventListener('input', (e) => {
   if (t.dataset.fm) {
     S.form!.v[t.dataset.fm] = t.value;
     $('#fx1')!.textContent = '';
+    const tin = t.dataset.fm === 'u' && $('#tin');
+    if (tin) tin.innerHTML = tieHint(t.value);
     return;
   }
   if (t.id === 'w') {
@@ -227,6 +242,9 @@ app.addEventListener('change', (e) => {
   if ('anyc' in el(e).dataset) {
     tint(el(e).value);
   }
+  if ('f9' in el(e).dataset) {
+    void face1(el(e).files![0]);
+  }
   if ('f8' in el(e).dataset) {
     const l = [...el(e).files!];
     if (l.length) {
@@ -261,6 +279,8 @@ app.addEventListener('change', (e) => {
       }
     }
   }
+  const si = el(e).dataset.si;
+  if (si && S.sites?.[+si]) S.sites[+si]!.on = el(e).checked;
   const kp = el(e).dataset.kp;
   if (kp) {
     if (el(e).checked) {
@@ -282,7 +302,9 @@ app.addEventListener('change', (e) => {
 app.addEventListener(
   'toggle',
   (e) => {
-    if (el(e).classList.contains('see')) S.seeing = (e.target as HTMLDetailsElement).open;
+    const box = e.target as HTMLDetailsElement;
+    if (box.classList.contains('tms')) S.tmo = box.open;
+    else if (box.classList.contains('see')) S.seeing = box.open;
   },
   true,
 );

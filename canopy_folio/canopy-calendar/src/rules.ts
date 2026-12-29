@@ -1,7 +1,7 @@
 // Opening hours, kinds of visit and limits: the defaults, and the only shapes that are ever stored.
 import { randomBytes } from 'node:crypto';
 import { addDays, isDate, mins, zone } from './time.ts';
-import type { Extra, Off, Person, Place, Question, Rules, Span, Thing, Visit, Week } from './types.ts';
+import type { Extra, Off, Person, Place, Question, Rules, Span, Table, Thing, Visit, Week } from './types.ts';
 
 export const PLACES: Place[] = ['here', 'yours', 'phone', 'online'];
 const key = () => randomBytes(6).toString('hex');
@@ -30,6 +30,8 @@ const PLAIN: Omit<Visit, 'id' | 'name' | 'mins' | 'place'> = {
   about: '',
   price: 0,
   seats: 1,
+  table: false,
+  pick: false,
   gap: null,
   hidden: false,
   repeat: false,
@@ -56,7 +58,20 @@ const MORE: Omit<
   money: 'USD',
   staff: [],
   things: [],
+  tables: [],
   gifts: { on: false, sums: [25, 50, 100] },
+  route: { ask: '', l: [] },
+};
+/** Only answers that lead somewhere. Hidden visits can be reached this way too: that is what they are for. */
+const routeOf = (v: unknown, types: { id: string }[], team: { id: string }[]): Rules['route'] => {
+  const d = (v && typeof v === 'object' ? v : {}) as Loose;
+  return {
+    ask: text(d.ask, 120),
+    l: list(d.l, 8)
+      .map((x) => ({ say: text(x.say, 60), type: text(x.type, 40), staff: text(x.staff, 40) }))
+      .filter((x) => types.some((t) => t.id === x.type))
+      .map((x) => ({ ...x, staff: team.some((p) => p.id === x.staff) ? x.staff : '' })),
+  };
 };
 const isMoney = (v: unknown): v is string => typeof v === 'string' && /^[A-Z]{3}$/.test(v);
 
@@ -226,6 +241,19 @@ export const clean = (
         .filter((x) => x.name),
     ),
     have = new Set(things.map((x) => x.id)),
+    tables: Table[] = once(
+      list(d.tables, 40)
+        .map((x) => ({
+          id: isKey(x.id) ? x.id : key(),
+          name: text(x.name, 40),
+          area: text(x.area, 30),
+          seats: whole(x.seats, 1, 40, 2),
+          count: whole(x.count, 1, 99, 1),
+        }))
+        .filter((x) => x.name),
+    ),
+    /* a party can be as big as the biggest table */
+    most = Math.max(0, ...tables.map((x) => x.seats)),
     only = (v: unknown, l: Set<string>) =>
       Array.isArray(v)
         ? [...new Set(v as unknown[])].filter((x): x is string => typeof x === 'string' && l.has(x))
@@ -240,7 +268,9 @@ export const clean = (
       place: PLACES.includes(t.place as Place) ? (t.place as Place) : 'here',
       about: text(t.about, 240),
       price: sum(t.price),
-      seats: whole(t.seats, 1, 200, 1),
+      seats: t.table === true && most ? most : whole(t.seats, 1, 200, 1),
+      table: t.table === true && most > 0,
+      pick: t.pick === true,
       gap: t.gap === null ? null : whole(t.gap, 0, 240, 0),
       hidden: t.hidden === true,
       repeat: t.repeat === true,
@@ -302,10 +332,12 @@ export const clean = (
       money: isMoney(d.money) ? d.money : old.money,
       staff: team,
       things,
+      tables,
       gifts: {
         on: (d.gifts as Loose | undefined)?.on === true,
         sums: money((d.gifts as Loose | undefined)?.sums, old.gifts.sums),
       },
+      route: routeOf(d.route, once(types), team),
     },
   };
 };

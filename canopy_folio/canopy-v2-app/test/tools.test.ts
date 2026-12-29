@@ -158,7 +158,8 @@ test('copies of a page: kept, brought back as a draft, private, and only so many
   };
   await line('Summer');
   let r = await me('POST', '/api/editions', { name: 'Summer' });
-  assert.equal(r.o.list.length, 1);
+  /* the copy, and what was put online */
+  assert.equal(r.o.list.length, 2);
   assert.equal(r.o.list[0].same, true);
   const id = r.o.list[0].id;
   await line('Winter');

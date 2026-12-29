@@ -48,7 +48,7 @@ test('what is locked never leaves without the code', async (t) => {
     await gone;
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 400; i++) {
     if (
       await fetch(at + '/api/me').then(
         (r) => r.ok,

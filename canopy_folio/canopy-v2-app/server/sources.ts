@@ -304,6 +304,70 @@ const recordOf = async (id: string): Promise<Record1> => {
   }
 };
 
+type Cited = { nums: { v: string; t: string }[]; mates: string; by: Map<string, number> };
+const plainDoi = (u: string): string => u.toLowerCase().replace(/^https?:\/\/(dx\.)?doi\.org\//, '');
+/** How often the work of somebody is cited. OpenAlex counts it, openly and for everybody. null: it does not know them. */
+export const cited = async (id: string): Promise<Cited | null> => {
+  const ask = async (p: string): Promise<any> =>
+    JSON.parse(
+      (
+        await get(host('api.openalex.org') + p, { accept: 'application/json', max: 4e6, ms: 7000 })
+      ).body.toString('utf8'),
+    );
+  try {
+    const a = await ask(`/authors/orcid:${id}?select=id,orcid,works_count,cited_by_count,summary_stats`);
+    const no = /\/(A\d{3,15})$/.exec(String(a?.id))?.[1];
+    if (!no || !String(a.orcid || '').endsWith(id)) return null;
+    const l = await ask(
+      `/works?filter=author.id:${no}&sort=publication_date:desc&per-page=100&select=doi,cited_by_count,authorships`,
+    ).catch(() => null);
+    const by = new Map<string, number>();
+    const with_ = new Map<string, number>();
+    for (const w of (Array.isArray(l?.results) ? l.results : []) as any[]) {
+      if (w?.doi && Number.isInteger(w.cited_by_count)) by.set(plainDoi(String(w.doi)), w.cited_by_count);
+      /* a paper by a hundred people says little about who works together */
+      const who = Array.isArray(w?.authorships) ? w.authorships : [];
+      if (who.length > 25) continue;
+      for (const x of who) {
+        const n = tidy(String(x?.author?.display_name || '')).slice(0, 60);
+        if (n && !String(x?.author?.id).endsWith('/' + no)) with_.set(n, (with_.get(n) || 0) + 1);
+      }
+    }
+    const day = new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const n = (x: unknown): string =>
+      Number.isInteger(x) && (x as number) > 0 ? (x as number).toLocaleString('en') : '';
+    return {
+      nums: [
+        { v: n(a.works_count), t: 'Published works, ' + day },
+        { v: n(a.cited_by_count), t: 'Citations, ' + day },
+        { v: n(a.summary_stats?.h_index), t: 'h-index, ' + day },
+      ].filter((x) => x.v && x.v.length < 11),
+      mates: [...with_]
+        .filter((x) => x[1] > 1)
+        .sort((x, y) => y[1] - x[1])
+        .slice(0, 8)
+        .map(([x, y]) => `${x} (${y})`)
+        .join(', '),
+      by,
+    };
+  } catch {
+    return null;
+  }
+};
+/** The same list, and how often each work is cited. */
+const counted = (l: Raw[], c: Cited | null): Raw[] =>
+  l.map((x) => {
+    const n = c?.by.get(plainDoi(x.u));
+    return n
+      ? {
+          ...x,
+          s: [x.s, `cited ${n === 1 ? 'once' : n.toLocaleString('en') + ' times'}`]
+            .filter(Boolean)
+            .join(', '),
+        }
+      : x;
+  });
+
 /** A page at GitHub, ORCID, Apple Music, Dribbble or Bandcamp: who it is, and a list that keeps itself up to date. null: it is some other page. */
 export const known = async (u: string, h: Help): Promise<Found | null> => {
   const who = coder(u);
@@ -346,14 +410,16 @@ export const known = async (u: string, h: Help): Promise<Found | null> => {
   }
   const id = scholar(u);
   if (id) {
-    const rec = await recordOf(id);
+    const [rec, c] = await Promise.all([recordOf(id), cited(id)]);
     const r = fromRecord(rec, h);
-    const posts = works(rec, id).map(({ pic: _, ...p }) => p);
+    const posts = counted(works(rec, id), c).map(({ pic: _, ...p }) => p);
     const at = 'https://orcid.org/' + id;
     return {
       ...r,
       more: [{ t: 'ORCID', u: at }, ...r.more],
       ...(posts.length ? { feeds: [{ u: at, t: 'Published work', posts }] } : {}),
+      ...(c?.nums.length ? { nums: c.nums } : {}),
+      ...(c?.mates ? { mates: c.mates } : {}),
     };
   }
   return studio(u, h);
@@ -363,7 +429,9 @@ export const later = async (u: string): Promise<Raw[] | null> => {
   const who = coder(u);
   if (who) return (await told(pins(await pageOf(who)))).map(repoPost);
   const id = scholar(u);
-  return id ? works(await recordOf(id), id) : newest(u);
+  if (!id) return newest(u);
+  const [rec, c] = await Promise.all([recordOf(id), cited(id)]);
+  return counted(works(rec, id), c);
 };
 
 /** Several pages of one person as one. The first that says something wins, and every item knows where it came from. */
@@ -376,16 +444,39 @@ export const together = (
   const bare = (u: string) =>
     u
       .toLowerCase()
-      .replace(/^https?:\/\/(www\.)?/, '')
+      .replace(/^https?:\/\/(www\.|m\.)?/, '')
+      .replace(/([?&])(?:utm_\w+|igshid|igsh|fbclid|gclid|si|ref)=[^&#]*/g, '$1')
+      .replace(/[?&]+(?=$|#)/, '')
+      .replace(/\?&+/, '?')
+      .replace(/\/+(?=\?)/, '')
       .replace(/\/+$/, '');
+  /* what two pages say differently is kept, so the owner can choose */
+  const alts: NonNullable<Found['alts']> = {};
+  const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}@]+/gu, '');
   const lists = { own: 's', path: 'p', badge: 'b', feeds: 'f' } as const;
   l.forEach(({ r }, i) => {
-    for (const k of ['name', 'line', 'job', 'mail', 'tel', 'town', 'hours', 'pic', 'feel'] as const) {
+    for (const k of [
+      'name',
+      'line',
+      'job',
+      'mail',
+      'tel',
+      'town',
+      'hours',
+      'pic',
+      'feel',
+      'mates',
+    ] as const) {
       if (r[k] && !o[k]) {
         o[k] = r[k];
         from[k === 'pic' ? 'photo' : k] = i;
+      } else if ((k === 'name' || k === 'line' || k === 'town' || k === 'mail' || k === 'tel') && r[k]) {
+        const v = r[k]!;
+        const had = (alts[k] ||= []);
+        if (flat(v) !== flat(o[k]!) && !had.some((x) => flat(x.v) === flat(v))) had.push({ v, i });
       }
     }
+    for (const k of ['said', 'score', 'nums'] as const) if (r[k] && !o[k]) Object.assign(o, { [k]: r[k] });
     for (const [n, u] of Object.entries(r.nets)) {
       if (!o.nets[n]) {
         o.nets[n] = u;
@@ -405,7 +496,7 @@ export const together = (
     for (const [k, key] of Object.entries(lists) as [keyof typeof lists, string][]) {
       const to = ((o[k] as unknown[] | undefined) ||= []) as { t: string }[] | string[];
       for (const x of (r[k] || []) as ({ t: string } | string)[]) {
-        const t = (y: { t: string } | string) => (typeof y === 'string' ? y : y.t).toLowerCase();
+        const t = (y: { t: string } | string) => flat(typeof y === 'string' ? y : y.t);
         if (to.length >= 12 || to.some((y) => t(y) === t(x))) continue;
         from[`${key}:${to.length}`] = i;
         (to as unknown[]).push(x);
@@ -422,5 +513,6 @@ export const together = (
   });
   /* a link that the next page also names as its own is not shown twice */
   for (const k of Object.keys(lists) as (keyof typeof lists)[]) if (!o[k]?.length) delete o[k];
-  return { ...o, src, from };
+  for (const k of Object.keys(alts) as (keyof typeof alts)[]) if (!alts[k]!.length) delete alts[k];
+  return { ...o, src, from, ...(Object.keys(alts).length ? { alts } : {}) };
 };

@@ -3,7 +3,7 @@ import http from 'node:http';
 import { daily } from './backup.ts';
 import { HOME, LOCAL, base, env, host, log, phone, port, secure, store } from './settings.ts';
 import { No, here, json, near, seen } from './web.ts';
-import { oidc, posts, s } from './kept.ts';
+import { counts, oidc, posts, s, ties } from './kept.ts';
 import { route } from './route.ts';
 import { tick } from './letters.ts';
 import { tidyEvents } from './club.ts';
@@ -61,8 +61,11 @@ setInterval(() => {
   try {
     s.run('DELETE FROM attach WHERE message IS NULL AND at<?', Date.now() - 36e5);
     s.run('DELETE FROM trusted WHERE expires<?', Date.now());
+    s.run('DELETE FROM halves WHERE at<?', Date.now() - 7 * 864e5);
     posts.sweep();
     tidyEvents();
+    void ties.sweep();
+    void counts.next();
   } catch (e) {
     log('cleaning up failed:', (e as Error).message);
   }

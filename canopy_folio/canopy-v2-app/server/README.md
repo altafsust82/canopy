@@ -26,10 +26,18 @@ While the Google app is in "testing", only people you add as test users can sign
 - `src/app/`: the app. It starts in `main.ts`. `views/` holds the screens, `acts/` what buttons do, `events/` taps and typing, `forms/` the editing forms, `share/` the poster and picture. `road.ts` holds the places in the menu, what Back does and how one screen makes room for the next. `nav.ts` draws the menu: a bar on phones, a column on computers. Nothing sets a whole screen again: `src/page/patch.ts` compares the new HTML with what is there and changes only what differs. Mark an element with `data-hold` when something else fills it in.
 - `src/page/`: draws a page. The app and the server both use it, so they always agree. `photo.ts` is the photo page, `styles.ts` the seven styles Trade, Wall, Cinema, Linen, Menu, Cubist and Clinic, and `choose.ts` decides which three looks a job sees first.
 - `letters.ts`: first answers, news and the weekly summary, sent from the owner's own mailbox. `week.ts`: when a week begins where somebody lives. `news.ts`: who asked for news. `saved.ts`: copies of a page, and what a service costs. `folio.ts` and `where.ts`: Apple Music, Bandcamp, Dribbble and Behance. `club.ts`: ideas and votes, pages picked by us, badges for an event and a page as a CV.
-- `src/drawn/`: 29 more full styles, such as Leafy gate, Coffee counter and White room, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 39 looks in all.
+- `seen.ts`: when a part shows, and to whom. `rates.ts`: what money is worth, once a day from the European Central Bank. `goods.ts`: products from a Shopify shop or a spreadsheet. `live.ts`: applause and “live now”. `groups.ts`: groups, people somebody recommends and dates. `programs.ts`: programmes about money, all off until you switch them on.
+- `src/drawn/`: 32 more full styles, such as Leafy gate, Coffee counter and First edition, and the two swipe styles, `cards` (Full bleed) and `deck`. That makes 42 looks in all.
+- `care.ts` and `roles.ts`: looking after pages of other people, and what each role may do. Every new address in `/api/` needs a line in `roles.ts`. `rooms.ts`: comments on a draft. `stock.ts`: shared pictures and what each page used in a month. `bits.ts` and `library.ts`: parts and looks somebody keeps for the next page.
+- `parcels.ts`: where an order is, at `/order/…`, and files that open once they are paid. `cases.ts`: projects from somebody's own website; it follows robots.txt and reads at most twelve pages. `press.ts`: the press kit. `weekly.ts`: published numbers, looked up again once a week. `lettering.ts`: a font of their own. `model.ts`: 3D objects (GLB files).
+- `directory.ts`, `finder.ts`, `meaning.ts` and `concierge.ts`: the list of people, how searching it works, and what assistants may ask it. `map.ts`, `print.ts`, `person.ts`, `schema.ts` and `terms.ts`: the map of a page, the printed page, who is behind it, the shape of the data, and prices as data. `invite.ts` and `gone.ts`: invitations, and addresses that no longer exist.
 - `data/ideas.json`: the ideas people can vote for. Change it freely; keep the `id` of an idea, because votes hang on it. `node tools/club.mjs` picks pages for `/picks`, and shows or removes wishes.
 - `src/public/`: the little that a published page needs in the browser, such as share, message and follow.
 - `src/rules.ts`: what a page may show. `src/qr.ts`: QR codes. The app and the server share both.
+
+- `ties.ts` and `tied.ts`: accounts people connect elsewhere (Instagram, TikTok, YouTube, Spotify, ORCID, Google Business). `mind.ts`: help from Claude. `wallet.ts`: cards for the wallet of a phone. Each stays hidden until its lines in `settings.env` are filled in; `settings.example.env` says where to get them.
+- `lang.ts` and `src/words.ts`: the words of a published page in the visitor's language. The words are in `data/words.txt`, one line for each phrase, and need only a text editor. Hindi and Indonesian have not been read by a native speaker yet.
+- `node tools/watch.mjs`: what is new in the standards Canopy follows, and whether bringing pages over still works. The list is `data/watch.txt`; add the pages and news lists you want to follow.
 
 ## Addresses
 
@@ -40,7 +48,11 @@ While the Google app is in "testing", only people you add as test users can sign
 - `/switch`: how to bring a page over. `/privacy`: what is kept. `/new`: what changed. `/names`: who gets a name. `/status`: is it working.
 - `/ideas`: vote for what comes next. `/picks`: pages picked by us. `/e/code`: the badge of a guest. `/name/cv`: a page as a CV to print.
 - `/name/book?try=1`: the owner practises a booking. Nothing is saved or sent.
+- `/name/prices`, `/name/shop` and so on: a part the owner gave its own address. `/name?to=word`: also shows parts kept for people with that link. `/name?lens=work`: the right parts first. `/name/tables`: codes for tables, to print.
+- `/programs`, `/looks`, `/partners`: only when a programme is on.
 - `/name?for=word`: opens at one service or part, with its own picture from `/c/…jpg`.
+- `/name/press`: the press kit. `/order/…`: where an order is.
+- `/name/.well-known/ucp`: the prices of a page for shopping assistants (Universal Commerce Protocol). An assistant can put an order together, but only the buyer can send it. Real assistants find it once Canopy has an https address of its own.
 - `/name/word`: a short link the owner made. `/name?easy=1`: the easier page.
 
 ## Safety
@@ -76,9 +88,11 @@ People paste the address of their Linktree, Carrd, Bento, Buffer or own page. Ca
 
 **An old Google site.** Google closed its free business websites in March 2024. Canopy asks web.archive.org for the last saved copy of `name.business.site` and reads name, kind of business, town, hours, words and up to six photos. If no copy was kept, the owner can use the file from Google Takeout (Google Business Profile), which also holds services and prices.
 
-**GitHub and ORCID.** `sources.ts` reads what both show to everybody, without a key: who it is, pinned projects with their stars, posts, studies, grants and published work. The list goes to the "Latest" part of the page and is read again at most once an hour. An ORCID number is checked for typing mistakes, but Canopy cannot prove yet that it belongs to the person: that needs ORCID's own sign-in.
+**GitHub and ORCID.** `sources.ts` reads what both show to everybody, without a key: who it is, pinned projects with their stars, posts, studies, grants and published work. The list goes to the "Latest" part of the page and is read again at most once an hour. An ORCID number is checked for typing mistakes. It gets a tick only when the person signs in at ORCID. How often work is cited comes from OpenAlex.
 
 **Several pages at once.** Up to four addresses of one person. The first page that says something wins, and every item keeps the page it came from. A page that cannot be read becomes a link when it is on a known network.
+
+**LinkedIn.** The ZIP that LinkedIn gives its members is opened in the browser. Only the files about the person's own career are read (`src/linkedin.ts` holds the list).
 
 **A CV.** PDF and Word files are read in the browser and never sent to the server. `build/cv.js` (550 KB) loads only when somebody chooses a CV. It contains [PDF.js](https://github.com/mozilla/pdf.js), Apache License 2.0. A scanned CV has no text to read, and Canopy says so. Headings are understood in English.
 
@@ -120,6 +134,10 @@ Add `--no-code` when they also lost their phone and their spare codes.
 - An email sender, to check addresses, reset passwords, announce new messages and remind people of unpublished drafts.
 - Terms, a legal check of the privacy page, and someone who reads the reports.
 - Regular backups of `storage/`.
+
+## Programmes about money
+
+Friends who bring friends, designers who sell a look, agencies, free Pro for students and charities, and prices by country are built and off. The fee on work that came through the directory only counts and never charges; it has to be named, `all` does not switch it on. Nobody sees them until `CANOPY_PROGRAMS` in `storage/settings.env` names them. `node tools/programs.mjs` shows who asks, says yes or no, and lists what you owe. It never moves money by itself: Pro is not on sale yet, and paying people out stays a decision you make by hand. Have your terms checked before you switch one on.
 
 ## Pictures
 

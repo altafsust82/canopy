@@ -1,8 +1,10 @@
 /* One address for assistants over all listed pages: find somebody by work, town, price and free day, then prepare a
    message, a request or a booking with them. The same rules as on one page: a person always confirms. */
 import * as agent from './agent.ts';
-import { called, find, forAgent, bySlug, hit } from './kept.ts';
+import { seek } from './finder.ts';
+import { called, forAgent, bySlug, hit } from './kept.ts';
 import type { LiveRow } from './store.ts';
+import { QUOTE, SAY } from './terms.ts';
 import { at } from './web.ts';
 
 const name: agent.Field = agent.str('The username of a page, from search_pages', 40);
@@ -14,6 +16,7 @@ const SAME: Record<string, string> = {
   draft_booking: 'draft_booking',
   draft_message: 'draft_message',
   draft_request: 'draft_request',
+  draft_quote: 'draft_quote',
 };
 const TOOLS = agent.marked([
   {
@@ -81,78 +84,45 @@ const TOOLS = agent.marked([
     description: agent.SAY.fill + ' Read the questions first with get_page_details, id "request_forms".',
     inputSchema: agent.inputs({ username: name, ...agent.FILL }, ['username', 'answers']),
   },
+  {
+    name: 'draft_quote',
+    title: 'Prepare a quote',
+    description: SAY + ' See the prices first with get_page_details, id "prices", "packages" or "shop".',
+    inputSchema: agent.inputs({ username: name, ...QUOTE }, ['username', 'items']),
+  },
 ]);
 
 /** The lowest price somebody wrote, in their own words. */
-export const lowest = (j: agent.Told): { n: number; say: string } | null => {
-  const l = [
-    ...Object.values(j.details || {}).map((x) => x.price),
-    ...(j.prices || []).map((x) => x.price),
-    ...(j.packages || []).map((x) => x.price),
-  ].flatMap((p) => {
-    const m = p?.replace(/(\d)[ ,](?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?/);
-    return p && m ? [{ n: Number(m[0]), say: p }] : [];
-  });
-  return l.sort((a, b) => a.n - b.n)[0] || null;
-};
-const EMPTY = new Set('a an the in near around at for of and or somebody someone me my good best'.split(' '));
-/** "plumbers in Leeds" and "Plumber Leeds" look for the same words. */
-const words = (v: unknown): string[] =>
-  String(v || '')
-    .toLowerCase()
-    .slice(0, 80)
-    .split(/[^\p{L}\p{N}'’-]+/u)
-    .filter((w) => w && !EMPTY.has(w))
-    .map((w) => (w.length > 4 ? w.replace(/(?<!s)s$/, '') : w));
-
 const SHOW = 8;
-/** Looks through at most this many pages for one question. */
-const LOOK = 120;
 const search = (a: any) => {
-  const what = [...words(a.what), ...words(a.town)].slice(0, 6).join(' ');
-  const day = /^\d{4}-\d\d-\d\d$/.test(a.free_on) && Date.parse(a.free_on) ? (a.free_on as string) : '';
-  const max = Number(a.max_price) > 0 ? Number(a.max_price) : 0;
-  let from = Math.max(0, Math.min(5000, parseInt(a.from) || 0));
-  const end = from + LOOK;
-  const got: object[] = [];
-  let more = true;
-  look: while (from < end && more) {
-    const rows = find(what, from, 25);
-    more = rows.length > 24;
-    for (const x of rows.slice(0, 24)) {
-      if (got.length === SHOW) {
-        more = true;
-        break look;
-      }
-      from++;
-      if (JSON.parse(x.live).ai === false) continue;
-      const p = forAgent(x);
-      const low = lowest(p.json);
-      if (max && (!low || low.n > max)) continue;
-      let times: number[] | undefined;
-      if (day) {
-        if (!p.times) continue;
-        times = p.types.map((t) => p.times!(t.id, day, 1).times[0] || 0).filter(Boolean);
-        if (!times.length) continue;
-      }
-      got.push({
-        username: x.slug,
-        name: p.json.name,
-        does: [p.json.job, p.json.town].filter(Boolean).join(', '),
-        summary: p.json.summary,
-        services: p.json.services?.slice(0, 5),
-        lowest_price: low?.say,
-        website_verified: p.json.website_verified || p.json.business_email_verified,
-        books_online: !!p.book || undefined,
-        first_free_that_day: times ? new Date(Math.min(...times)).toISOString() : undefined,
-        page: p.url,
-      });
-    }
-  }
+  const text = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const day = text(a.free_on, 10);
+  const r = seek(
+    {
+      q: text(a.what, 160),
+      town: text(a.town, 60),
+      max: Number(a.max_price) > 0 ? Number(a.max_price) : 0,
+      on: /^\d{4}-\d\d-\d\d$/.test(day) && Date.parse(day) ? day : '',
+      ai: true,
+    },
+    Math.max(0, Math.min(20000, parseInt(a.from) || 0)),
+    SHOW,
+  );
   return agent.TEXT({
-    found: got,
-    ...(more ? { more_from: from } : {}),
-    ...(got.length
+    found: r.got.map(({ row, p, low, times }) => ({
+      username: row.slug,
+      name: p.json.name,
+      does: [p.json.job, p.json.town].filter(Boolean).join(', '),
+      summary: p.json.summary,
+      services: p.json.services?.slice(0, 5),
+      lowest_price: low,
+      website_verified: p.json.website_verified || p.json.business_email_verified,
+      books_online: !!p.book || undefined,
+      first_free_that_day: times ? new Date(Math.min(...times)).toISOString() : undefined,
+      page: p.url,
+    })),
+    ...(r.next ? { more_from: r.next } : {}),
+    ...(r.got.length
       ? {}
       : { next: 'Try fewer or simpler words, or leave out the town, the price or the day.' }),
     note: 'Written by the owners. Canopy checks only what is marked as verified.',

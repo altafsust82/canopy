@@ -1,6 +1,6 @@
 /* Visits day by day: one line for people and one for AI assistants, on one scale. */
 import type { Numbers } from './types.ts';
-import { $, app, el } from './dom.ts';
+import { $, app, el, num } from './dom.ts';
 import { S } from './state.ts';
 
 /** A round number for the top of the scale, always even so the middle line is a whole number. */
@@ -23,7 +23,7 @@ const LINES = [
 
 /** Which line is which, with the numbers of all days or of the day that is pointed at. */
 const keys = (title: string, n: { p: number; b: number }): string =>
-  `<b>${title}</b>${LINES.map(([k, t]) => `<span class="${k}"><i></i>${t} <b>${n[k].toLocaleString()}</b></span>`).join('')}`;
+  `<b>${title}</b>${LINES.map(([k, t]) => `<span class="${k}"><i></i>${t} <b>${num(n[k])}</b></span>`).join('')}`;
 
 export const chart = (d: Numbers): string => {
   const l = d.each;
@@ -32,7 +32,7 @@ export const chart = (d: Numbers): string => {
   const y = (n: number) => 100 - (n / max) * 100;
   const mid = l[Math.floor((l.length - 1) / 2)]!;
   const sum = { p: d.views, b: d.bots };
-  return `<section class="cdx lch"><h2>Day by day</h2><div class="lgd">${keys(`Last ${d.days} days`, sum)}</div><div class="lcw"><div class="lcy" aria-hidden="true">${[max, max / 2, 0].map((n) => `<span>${n.toLocaleString()}</span>`).join('')}</div><div class="lc" tabindex="0" role="img" aria-label="Visits day by day: ${sum.p} by people and ${sum.b} by AI assistants. Use the left and right keys to go through the days, or open the table below."><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="gr" d="M0 0H100M0 50H100M0 100H100"/>${LINES.map(
+  return `<section class="cdx lch"><h2>Day by day</h2><div class="lgd">${keys(`Last ${d.days} days`, sum)}</div><div class="lcw"><div class="lcy" aria-hidden="true">${[max, max / 2, 0].map((n) => `<span>${num(n)}</span>`).join('')}</div><div class="lc" tabindex="0" role="img" aria-label="Visits day by day: ${sum.p} by people and ${sum.b} by AI assistants. Use the left and right keys to go through the days, or open the table below."><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="gr" d="M0 0H100M0 50H100M0 100H100"/>${LINES.map(
     ([k, , c]) =>
       `<path class="${k}" d="${l.map((e, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(e[c]).toFixed(2)}`).join('')}"/>`,
   )

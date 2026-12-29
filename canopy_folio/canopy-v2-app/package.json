@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server/server.mjs",
     "dev": "node tools/dev.mjs",
-    "build": "vite build --mode app && vite build --mode public && vite build --mode cv",
+    "build": "vite build --mode app && vite build --mode public && vite build --mode cv && vite build --mode map && vite build --mode glb",
     "types": "tsc",
     "format": "prettier --write src server test",
     "test": "node --test test/*.test.ts",

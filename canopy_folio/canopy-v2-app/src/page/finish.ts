@@ -33,6 +33,8 @@ const LINES: Record<string, string> = {
     '.fnt .ls1 .sl.sl.sl{color:#f4f6f7!important;outline-color:#f4f6f7b3}.fnt .ls1 .sl.sl.sl :is(span,b):not(.sxa,.sxa *){background:none}',
   'tube-amp':
     '.fnt .ls1{background:#14100c}.fnt .ls1 .sl.sl.sl:not(.star){color:#f3e3bd!important;outline-color:#c79a45}',
+  pegboard:
+    '.fnt .sl.sl.sl:not(.star){background:var(--cd)!important;color:#f6f3ea!important;outline-color:var(--am)}',
   'neon-lime':
     '.fnt .sl.sl:not(.star){clip-path:none}.fnt .sl.sl:not(.star) :is(.no9,.pr1,svg){color:inherit!important}',
 };

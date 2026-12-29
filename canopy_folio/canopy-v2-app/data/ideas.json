@@ -9,5 +9,6 @@
   { "id": "map", "at": "maybe", "t": "Page styles with a real map", "d": "For places people have to find." },
   { "id": "letters", "at": "done", "t": "News by email", "d": "People sign up on your page, and you write to them from Canopy." },
   { "id": "copies", "at": "done", "t": "Copies of a page", "d": "One for each season or campaign, back with one tap." },
+  { "id": "three-looks", "at": "done", "t": "Three more page styles", "d": "A cloth-bound book for writers, a tool wall for trades and river stones for people who listen." },
   { "id": "five-looks", "at": "done", "t": "Five more page styles", "d": "White room, Swiss poster, Parchment, Tube amp and Neon lime." }
 ]

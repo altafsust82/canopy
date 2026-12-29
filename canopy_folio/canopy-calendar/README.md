@@ -57,6 +57,11 @@ Canopy uses it exactly this way, in `canopy-v2-app/server/calendar.ts`. Without 
 - **Staff sign-in**: a private link for each person in the team. They see and change only their own day.
 - **Messages**: people hear from you when they book, when something changes and before the visit, by email or text. From your own mailbox or Twilio number, or a shared one.
 - **Card payments** through the owner’s Invoice Optic account. A time is kept for 30 minutes while somebody pays.
+- **Deposits and money back**: ask for a part first, and send money back from a booking. A practice payment shows that it works before the first client pays.
+- **Proposals**: a price people sign on their phone, with a deposit if you like.
+- **Tables**: the smallest table that fits a party, inside or outside, with a waiting list.
+- **Kept while you type**: a time is held for 8 minutes while somebody fills in the form.
+- **One reminder** by email for people who stopped halfway, only if they ticked it.
 - **Gift cards**: a code with money on it that works until it is empty. Sold on the page, or made by you.
 - **Seven languages** for visitors: English, French, Spanish, German, Portuguese, Hindi and Indonesian. No native speaker has read them yet. The phone decides, and people can switch.
 - **Where bookings come from**: the post, advert or website that led to each booking, from `?utm_source=…&utm_campaign=…` in the address. Nothing is kept for visitors who ask not to be tracked.
@@ -74,7 +79,7 @@ To offer a shared sender to everybody, set:
 - `CALENDAR_TEXT`: `accountSID|authToken|number` from Twilio.
 - `CALENDAR_INVOICES`: the address of Invoice Optic, only if yours is not the usual one.
 
-Mail and texts were tested with stand-in servers. Payment links need an Invoice Optic that has `POST /api/v1/invoices/{id}/share`.
+Mail and texts were tested with stand-in servers. Payment links need an Invoice Optic that has `POST /api/v1/invoices/{id}/share`. Deposits, money back, the practice payment and proposals need the newer addresses of its API; without them the desk says what is missing.
 
 Words live in `src/words.ts` (messages) and `web/fr.json`, `es.json`, `de.json`, `pt.json` (pages). A test checks that no line is missing.
 
@@ -109,6 +114,8 @@ Each video booking gets a private room, open from 15 minutes before. Picture and
 - A visitor changes or cancels from a private link. Only a fingerprint of that link is stored.
 - The owner's address or meeting link shows only after somebody books.
 - The private subscription address shows bookings in Google, Apple or Outlook. Those services must be able to reach it, so it needs the site to be online.
+
+- Signals can also go to Slack, Discord or Microsoft Teams. Paste the address those programs give you, and each new booking becomes a short message there.
 
 ## Not there yet
 

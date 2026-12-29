@@ -1,8 +1,10 @@
 /* Pressing, typing and dragging on the newer screens: parts of the page, checks and messages. */
 import type { BlockKind } from '../../types.ts';
 import type { Message, Stage } from '../types.ts';
-import { openPart, upload1 } from '../acts/extra.ts';
-import { again, failed, keep1, openMessage } from '../acts/inbox.ts';
+import { csv, openPart, paperList, photo1, upload1 } from '../acts/extra.ts';
+import { tieShow } from '../ties.ts';
+import { whenOf } from '../../reads.ts';
+import { again, failed, keep1, openMessage, story } from '../acts/inbox.ts';
 import { askMove, askNeed, askOpen, askType } from '../asks.ts';
 import { READY } from '../../forms.ts';
 import { byeOf, dayWords, risky } from '../../rules.ts';
@@ -11,7 +13,7 @@ import type { Bye } from '../../types.ts';
 import { acts } from '../acts/index.ts';
 import { api, save, took } from '../api.ts';
 import { patch } from '../../page/patch.ts';
-import { $, app, el } from '../dom.ts';
+import { $, app, el, type Trouble } from '../dom.ts';
 import { draw } from '../draw.ts';
 import { blockOf, EXTRA } from '../extra.ts';
 import { fill, wide } from '../frame.ts';
@@ -30,7 +32,7 @@ const pair = (v: string): [string, string] => [v.slice(0, v.indexOf(':')), v.sli
 const lead = (to: string) => {
   const [a, b] = to.includes(':') ? pair(to) : [to, ''];
   if (a === 'cal' || a === 'code' || a === 'inbox' || a === 'notes') return acts()[a]();
-  if (a === 'publish') return go('publish');
+  if (a === 'publish') return acts().publish();
   S.mode = S.box = '';
   S.blk = '';
   S.part = a === 'link' ? 'social' : a === 'part' ? 'extra' : a;
@@ -47,7 +49,7 @@ const lead = (to: string) => {
 
 app.addEventListener('click', (e) => {
   const b = el(e).closest<HTMLElement>(
-    '[data-xk],[data-xr],[data-qs],[data-sr],[data-fx],[data-nn],[data-mo],[data-fl],[data-bd],[data-rd],[data-sg],[data-lt],[data-rf],[data-aqo],[data-aqm],[data-wp],[data-cw],[data-tell],[data-qp],[data-tag],[data-hold],[data-askr]',
+    '[data-xk],[data-xr],[data-qs],[data-sr],[data-fx],[data-nn],[data-mo],[data-fl],[data-bd],[data-rd],[data-sg],[data-lt],[data-rf],[data-aqo],[data-aqm],[data-wp],[data-cw],[data-tell],[data-qp],[data-tag],[data-hold],[data-askr],[data-pcl],[data-deal],[data-same]',
   );
   if (!b) return;
   const d = b.dataset;
@@ -102,6 +104,15 @@ app.addEventListener('click', (e) => {
     tagDo(d.tag);
   } else if (d.hold) {
     hold(msg(d.hold)!, b as HTMLButtonElement);
+  } else if (d.deal) {
+    S.dealTo = msg(d.deal)!;
+    go('cal');
+  } else if (d.same) {
+    const i = d.same.indexOf(':');
+    void story(S.mo, { yes: d.same.slice(0, i) === 'yes', with: d.same.slice(i + 1) });
+  } else if (d.pcl) {
+    const [k, i] = d.pcl.split(':') as [string, string];
+    sayParcel(msg(i)!, k, b);
   } else if (d.askr) {
     askReview(msg(d.askr)!);
   } else if (d.sr) {
@@ -273,6 +284,41 @@ const hold = (m: Message, b: HTMLButtonElement): void => {
       failed(x);
     });
 };
+/** Where the order is. Saved at once; the words with the link are only written, the owner sends them. */
+const sayParcel = (m: Message, k: string, b: HTMLElement): void => {
+  const first = m.name.trim().split(/\s+/)[0];
+  const words: Record<string, string> = {
+    make: 'I am working on your order',
+    way: 'your order is on its way',
+    pick: 'your order is ready to collect',
+    done: 'your order should be with you now',
+  };
+  if (k === 'say') {
+    m.txt = `Hi ${first}, ${words[m.parcel!.state]}. You can always see the newest word here: ${m.parcel!.link}`;
+    again(`[data-nt="${CSS.escape(m.id)}"]`);
+    $<HTMLElement>('.md .ans')?.scrollIntoView({ block: 'center' });
+    return say('Ready to send. Change the words if you like');
+  }
+  b.setAttribute('aria-busy', 'true');
+  api('POST', '/api/parcel', {
+    id: m.id,
+    state: k === 'free' || k === 'shut' ? m.parcel!.state : k,
+    url: $('#pcu')!.value.trim(),
+    note: $('#pcn')!.value.trim(),
+    file: $('#pcf')!.value.trim(),
+    free: k === 'free' || (k !== 'shut' && !!m.parcel?.free),
+  })
+    .then((o) => {
+      m.parcel = o.parcel;
+      again();
+      say('Saved. Their link shows it now');
+    })
+    .catch((x: Trouble) => {
+      b.removeAttribute('aria-busy');
+      const e = $('#pcx');
+      if (e) e.textContent = x.message;
+    });
+};
 /** Writes the words with a link that only this customer can use. The owner sends it. */
 const askReview = (m: Message): void => {
   api('POST', '/api/reviews/ask', { id: m.id })
@@ -281,6 +327,7 @@ const askReview = (m: Message): void => {
       m.txt = `Hi ${first}, thank you for choosing me. Would you write a few words about it? It takes a minute: ${link}`;
       m.asked ||= 1;
       again(`[data-nt="${CSS.escape(m.id)}"]`);
+      $<HTMLElement>('.md .ans')?.scrollIntoView({ block: 'center' });
       say('Ready to send. Change the words if you like');
     })
     .catch(failed);
@@ -346,8 +393,49 @@ app.addEventListener('change', (e) => {
     const at = new Date(t.value);
     S.form!.v[d.fmw] = Number.isNaN(+at) ? '' : at.toISOString();
     $('#fx1')!.textContent = '';
+  } else if (d.fmc) {
+    /* a clock at the place itself: kept as it was typed */
+    S.form!.v[d.fmc] = t.value ? t.value + (t.type === 'date' ? '' : 'Z') : '';
+    $('#fx1')!.textContent = '';
+  } else if (d.fph) {
+    photo1(t.files![0], d.fph);
   } else if ('fup' in d) {
     upload1(t.files![0]);
+  } else if (d.tis) {
+    void tieShow(d.tis, t.checked, t);
+  } else if ('mpl' in d) {
+    void paperList(t as unknown as HTMLInputElement);
+  } else if (d.csv) {
+    void csv(d.csv as 'price', t.files![0]);
+  } else if ('fx1' in d) {
+    S.fx = t.value;
+    save();
+    fill();
+  } else if ('byg' in d) {
+    S.bye = { ...S.bye, g: '1' };
+    if (!t.checked) delete S.bye.g;
+    save();
+  } else if (d.ow) {
+    const b = blockOf(d.ow)!;
+    if (t.checked) b.own = true;
+    else delete b.own;
+    fill();
+    save();
+  } else if (d.wn) {
+    const b = blockOf(S.blk)!;
+    const w = whenOf({ ...b.when, [d.wn]: t.value });
+    if (w) b.when = w;
+    else delete b.when;
+    if (d.wn === 'z' && t.value && !w?.z) say('The last day is before the first');
+    const y = $('.ctl')!.scrollTop;
+    redo(`[data-wn="${d.wn}"]`);
+    $('.ctl')!.scrollTop = y;
+    save();
+  } else if (d.sy) {
+    const b = blockOf(d.sy)!;
+    if (t.value.trim()) b.say = t.value.trim();
+    else delete b.say;
+    save();
   } else if (d.lk) {
     const b = blockOf(d.lk)!;
     if (t.checked) b.lock = true;
@@ -409,4 +497,20 @@ app.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape' && S.step === 'inbox' && S.mo) openMessage('');
+});
+
+/* two pages say it differently: the other words take the place of the first ones */
+app.addEventListener('click', (e) => {
+  const b = el(e).closest<HTMLElement>('[data-alt]');
+  const g = S.got;
+  if (!b || !g?.alts) return;
+  const [k, i] = b.dataset.alt!.split(':') as ['name', string];
+  const l = g.alts[k]!;
+  const x = l[+i];
+  if (!x) return;
+  l[+i] = { v: g[k] || '', i: g.from?.[k] ?? 0 };
+  g[k] = x.v;
+  if (g.from) g.from[k] = x.i;
+  delete S.drop[k];
+  draw(null);
 });

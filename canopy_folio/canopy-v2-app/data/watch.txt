@@ -1,0 +1,8 @@
+# What Canopy keeps an eye on. Run: node tools/watch.mjs
+# One line each:   feed | name | address of its RSS or Atom list | the file here that depends on it
+#                  page | name | a public page of that service that you may use | server/import.ts
+# "page" reads the page the way an import does and says when it finds much less than last time.
+feed|MCP, the way assistants use tools|https://github.com/modelcontextprotocol/modelcontextprotocol/releases.atom|server/agent.ts
+feed|WebMCP, tools inside a web page|https://github.com/webmachinelearning/webmcp/commits.atom|src/public/assistant.ts
+feed|AP2, paying through an assistant|https://github.com/google-agentic-commerce/AP2/releases.atom|server/agent.ts
+feed|ACP, buying through an assistant|https://github.com/agentic-commerce-protocol/agentic-commerce-protocol/commits.atom|server/agent.ts

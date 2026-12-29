@@ -73,6 +73,13 @@ export const about1 = (j: string, live: boolean): Me => ({
   kind: S.step === 'ask' ? '' : S.kind,
   ...shown(),
   posts: { ...S.page?.alive?.posts, ...S.posts },
+  clubs: { ...S.page?.alive?.clubs, ...S.clubs },
+  pals: { ...S.page?.alive?.pals, ...S.recs },
+  going: S.page?.alive?.going,
+  issue: S.page?.alive?.issue,
+  claps: S.page?.alive?.claps,
+  tied: S.page?.alive?.tied,
+  counts: S.page?.alive?.counts,
   ...(live
     ? {
         un: S.page?.slug || S.idea,

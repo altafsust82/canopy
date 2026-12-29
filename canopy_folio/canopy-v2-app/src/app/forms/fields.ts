@@ -82,6 +82,15 @@ const BADGE = () => {
           : ['Insured', 'Qualified', 'Member of a guild', 'Works worldwide'];
 };
 
+/** Projects somebody shows on their own website already. */
+const fromSite = (): string => {
+  const l = S.sites;
+  return `<details class="pss"${l ? ' open' : ''}><summary>${svg(I.paste, 22, 1.9)}<b>Already on your website?</b></summary>${
+    l
+      ? `<div class="kps">${l.map((x, i) => `<label class="kp"><i>${svg(I.link, 22, 1.9)}</i><span><b>${esc(x.t)}</b>${x.b ? `<small>${esc(x.b.length > 110 ? x.b.slice(0, 108) + '…' : x.b)}</small>` : ''}</span><input type="checkbox" data-si="${i}"${x.on ? ' checked' : ''}><u>${svg(I.ok, 15, 3)}</u></label>`).join('')}</div><button class="btn w" data-a="sitein">Add the ticked ones</button><p class="hint">Your page holds six projects. Each one links to the full story on your website.</p>`
+      : `<label class="nf"><span>Your website</span><input id="siu" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="400" placeholder="yoursite.com/work"></label><button class="btn w" data-a="sitelook">Look for projects</button><p class="hint">Canopy reads the pages about your work, and only where your website lets programs in.</p>`
+  }<p class="err" id="six" role="alert"></p></details>`;
+};
 export const formUI = () => {
   const F = S.form!;
   if (isKind(F.k)) {
@@ -96,7 +105,7 @@ export const formUI = () => {
           .map((t) => `<button data-bs="${esc(t)}">${svg(I.plus, 18, 2.6)}<span>${esc(t)}</span></button>`)
           .join('')}</div><p class="hint">Only add what is true. Visitors rely on it.</p>`
       : ''
-  }${c.f.map(([k, t, n, ph, big]) => `<label class="nf hr"><span>${t}</span>${big ? `<textarea data-fm="${k}" rows="2" maxlength="${n}" placeholder="${ph}">${esc(F.v[k] || '')}</textarea>` : `<input data-fm="${k}" maxlength="${n}" placeholder="${k === 'p' ? 'From ' + money(40) : ph}" value="${esc(F.v[k] || '')}">`}</label>`).join('')}${F.k === 'story' && S.work.length ? `<h3>Picture</h3><div class="wk pk1">${S.work.map((w, i) => `<button data-pw="${i}" aria-pressed="${F.v.w === w}" aria-label="Work photo ${i + 1}"><img alt="" src="${esc(w)}"></button>`).join('')}</div>` : F.k === 'story' ? `<p class="hint">Add photos of your work first to show one here.</p>` : ''}<p class="err" id="fx1" role="alert"></p>${(F.k !== 'info' && F.i >= 0) || (F.k === 'info' && S.info[F.i]) ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
+  }${c.f.map(([k, t, n, ph, big]) => `<label class="nf hr"><span>${t}</span>${big ? `<textarea data-fm="${k}" rows="2" maxlength="${n}" placeholder="${ph}">${esc(F.v[k] || '')}</textarea>` : `<input data-fm="${k}" maxlength="${n}" placeholder="${k === 'p' ? 'From ' + money(40) : ph}" value="${esc(F.v[k] || '')}">`}</label>`).join('')}${F.k === 'story' && S.work.length ? `<h3>Picture</h3><div class="wk pk1">${S.work.map((w, i) => `<button data-pw="${i}" aria-pressed="${F.v.w === w}" aria-label="Work photo ${i + 1}"><img alt="" src="${esc(w)}"></button>`).join('')}</div>` : F.k === 'story' ? `<p class="hint">Add photos of your work first to show one here.</p>` : ''}<p class="err" id="fx1" role="alert"></p>${F.k === 'story' && F.i < 0 && S.user && S.story.length < 6 ? fromSite() : ''}${(F.k !== 'info' && F.i >= 0) || (F.k === 'info' && S.info[F.i]) ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
 };
 
 export const mine3 = () =>
@@ -119,4 +128,4 @@ export const mine3 = () =>
     .map((k) => `<button data-fa="${k}">${svg(I.plus, 17, 2.6)}${FORMS[k].add}</button>`)
     .join(
       '',
-    )}</div><label class="tg ms"><span><b>Made by people, not AI</b><small>A badge on your page, in your own words: nothing you show was made by AI. Switch it on only when that is true.</small></span><input type="checkbox" role="switch" data-c="hand"${S.hand ? ' checked' : ''}></label>`;
+    )}</div><label class="tg ms"><span><b>Made by people, not AI</b><small>A badge on your page, in your own words: nothing you show was made by AI. Switch it on only when that is true.</small></span><input type="checkbox" role="switch" data-c="hand"${S.hand ? ' checked' : ''}></label><label class="tg ms"><span><b>A map of your world</b><small>Your work, people and places in one picture that turns. Canopy finds the links by itself. It needs at least four things.</small></span><input type="checkbox" role="switch" data-c="map"${S.map ? ' checked' : ''}></label>${S.map && S.page?.live && !S.page.changed ? `<a class="adx sol" href="/${esc(S.page.slug)}/map" target="_blank">See your map</a>` : ''}`;

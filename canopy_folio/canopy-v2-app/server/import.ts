@@ -16,6 +16,8 @@ export class Oops extends Error {}
 type File = { body: Buffer; type: string };
 /** What a page says about somebody. */
 export type Found = {
+  /** What another of the pages says instead. */
+  alts?: Partial<Record<'name' | 'line' | 'town' | 'mail' | 'tel', { v: string; i: number }[]>>;
   feel: string;
   name: string;
   line: string;
@@ -39,6 +41,12 @@ export type Found = {
   /** What each of those pictures is called. */
   names?: string[];
   saved?: number;
+  /** What customers said, and the stars, from Google. */
+  said?: { d: string; t: string; s: string; r: number }[];
+  score?: { s: string; v: string; n: string; u: string };
+  /** How often published work is cited, and with whom somebody writes, from OpenAlex. */
+  nums?: { v: string; t: string }[];
+  mates?: string;
 };
 
 const blocked = new net.BlockList();
@@ -339,6 +347,18 @@ export const savedFrom = (html: string): string => {
     attr(/<link\s[^>]{0,300}rel=["']?canonical[^>]{0,600}>/i.exec(top)?.[0] || '', 'href');
   return /^https?:/i.test(u) && URL.canParse(u) ? u : '';
 };
+/** What the top of a page says about itself, for programs. */
+export const metas = (html: string): Record<string, string> => {
+  const meta: Record<string, string> = {};
+  for (const t of whole(html).match(/<meta\b[^>]*>/gi) || []) {
+    const k = (attr(t, 'property') || attr(t, 'name')).toLowerCase();
+    const v = attr(t, 'content').trim();
+    if (k && v && !meta[k]) {
+      meta[k] = v;
+    }
+  }
+  return meta;
+};
 export const read = (html: string, url: string, h: Help): Found => {
   html = whole(html);
   url = old(url);
@@ -347,16 +367,9 @@ export const read = (html: string, url: string, h: Help): Found => {
     host = new URL(url).hostname;
   } catch {}
   const own = !BUILDER.test(host);
-  const meta: Record<string, string> = {};
+  const meta = metas(html);
   const links: { t: string; u: string }[] = [];
   const seen = new Set<string>();
-  for (const t of html.match(/<meta\b[^>]*>/gi) || []) {
-    const k = (attr(t, 'property') || attr(t, 'name')).toLowerCase();
-    const v = attr(t, 'content').trim();
-    if (k && v && !meta[k]) {
-      meta[k] = v;
-    }
-  }
   let name = '';
   let line = meta['og:description'] || meta.description || '';
   let pic = meta['og:image'] || meta['twitter:image'] || '';

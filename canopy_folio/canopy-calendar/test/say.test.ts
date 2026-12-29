@@ -32,7 +32,7 @@ export const lines = (): Set<string> => {
   }
   /* what the server can answer to a visitor */
   const owner = ['title', 'mins', 'd'];
-  for (const f of ['visitor', 'gifts', 'polls', 'core', 'pay', 'room'])
+  for (const f of ['visitor', 'gifts', 'polls', 'core', 'pay', 'room', 'half'])
     for (const m of read(`src/${f}.ts`).matchAll(
       /new No\(\s*\d+,\s*(?:'((?:[^'\\]|\\.)*)'|`([^`]*)`)(?:,\s*'(\w+)')?/g,
     ))
@@ -50,6 +50,7 @@ export const lines = (): Set<string> => {
     'This poll is already decided.',
     'Choose one of the times that are still ahead.',
     'There is already something in your calendar at that time.',
+    'There is no card payment left to give back.',
   ])
     all.delete(k);
   for (const k of all) if (k.includes('${')) all.delete(k);

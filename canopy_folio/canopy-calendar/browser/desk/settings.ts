@@ -3,6 +3,8 @@ import { E, icon, lang } from '../shared/html.ts';
 import { bars, daysOff } from './hours.ts';
 import { card, gifts, messages } from './money.ts';
 import { codes, polls, rooms, signIn, signals } from './more.ts';
+import { payments, proposals } from './pays.ts';
+import { tables } from './tables.ts';
 import { area, line, opts, pick, toggle, withOwn, type Desk } from './state.ts';
 import { visitList, visitPage } from './visits.ts';
 
@@ -52,7 +54,8 @@ const nameOf = (l: Pairs, n: number, f: (n: number) => string) => l.find((x) => 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 const PICTURE: Record<string, string> = {
-  ...{ reach: icon.bell, card: icon.card, gifts: icon.gift },
+  ...{ reach: icon.bell, card: icon.card, gifts: icon.gift, pays: icon.receipt, deals: icon.sign },
+  tables: icon.table,
   ...{ visits: icon.date, rules: icon.shield, words: icon.words, team: icon.people, passes: icon.pass },
   ...{ once: icon.link, site: icon.site, links: icon.sync, feed: icon.clock },
   ...{ rooms: icon.door, codes: icon.cut, polls: icon.poll, hooks: icon.bolt },
@@ -81,6 +84,16 @@ const menu = (K: Desk): string => {
           'rooms',
           'Rooms and equipment',
           R.things.length ? R.things.map((x) => x.name).join(', ') : 'Things your visits share',
+        ],
+        [
+          'tables',
+          'Tables',
+          R.tables.length
+            ? plural(
+                R.tables.reduce((a, x) => a + x.count, 0),
+                'table',
+              )
+            : 'For restaurants and cafés',
         ],
       ],
     ],
@@ -115,6 +128,12 @@ const menu = (K: Desk): string => {
               (D.reach.mail === 'off' && D.reach.text === 'off' ? 'Off. You send them yourself' : ' on'),
         ],
         ['card', 'Card payments', D.pay ? D.pay.err || 'Connected' : 'Through Invoice Optic'],
+        ...(D.pay
+          ? ([
+              ['pays', 'Payments', 'What came in, receipts, money back'],
+              ['deals', 'Proposals', 'A price they can sign'],
+            ] as Row[])
+          : []),
         ['gifts', 'Gift cards', D.gifts.length ? plural(D.gifts.length, 'card') : 'A code with money on it'],
       ],
     ],
@@ -131,7 +150,9 @@ const menu = (K: Desk): string => {
         [
           'hooks',
           'Signals to other software',
-          D.hooks.length ? plural(D.hooks.length, 'address', 'addresses') : 'Zapier, Make or your own',
+          D.hooks.length
+            ? plural(D.hooks.length, 'address', 'addresses')
+            : 'Slack, Teams, Zapier or your own',
         ],
       ],
     ],
@@ -314,6 +335,7 @@ const feed = (K: Desk): string =>
 
 const PAGES: Record<string, (K: Desk, i: number) => string> = {
   ...{ visits: visitList, visit: visitPage, rules, words, team, person, passes, once, site, links, feed },
+  ...{ tables, pays: payments, deals: proposals },
   ...{ rooms, codes, polls, hooks: signals, reach: (K) => messages(K), card, gifts },
 };
 export const settings = (K: Desk): string => {

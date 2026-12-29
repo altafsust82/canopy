@@ -5,12 +5,14 @@ import { esc, ini, norm } from '../dom.ts';
 import { money, waNo } from '../forms/fields.ts';
 import { head as top, I, seg, since, soon, svg } from '../icons.ts';
 import { S, tint } from '../state.ts';
+import { replyHelp } from '../mind.ts';
 import { nudge } from '../tools.ts';
 
 const MAIL = 'M4 6.500h16v11H4zM4.500 7l7.500 6 7.500-6';
 const DAY = 864e5;
 const CLOCK = 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4.300l2.700 1.700';
 const FIND = 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4 4';
+const BOX = 'M4 8l8-4 8 4v8.500l-8 4-8-4zM4 8l8 4 8-4M12 12v8.500M8 6l8 4';
 /* how promising a message looks, always with the reason beside it */
 const HEAT: Record<string, [word: string, mark: string]> = {
   hot: [
@@ -164,6 +166,57 @@ const asked = (m: Message): string => {
       '',
     )}${tagsOf(m).length < 6 ? '<input id="tgn" maxlength="24" placeholder="Add a tag" aria-label="Add a tag, then press Enter" enterkeyhint="done">' : ''}</div>`;
 };
+const day = (t: number): string => {
+  const d = new Date(t);
+  return d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: '2-digit' }),
+  });
+};
+/** Everything with this person: messages, answers, visits, proposals and reviews. */
+const story = (m: Message): string => {
+  const o = S.one;
+  if (o?.id !== m.id || (o.list.length < 2 && !o.maybe.length)) return '';
+  const l = o.all ? o.list : o.list.slice(-6);
+  const first = esc(m.name.trim().split(/\s+/)[0]);
+  return `<section class="tln"><h3 id="tlh" tabindex="-1">Everything with ${first}</h3><p>Known since ${esc(new Date(o.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }))}${o.ways.length > 1 ? `. ${o.ways.length} addresses joined` : ''}</p>${o.maybe
+    .map(
+      (x) =>
+        `<div class="smp"><span><b>Is this ${first} too?</b><small>${esc(x.reply)}, ${x.n === 1 ? '1 message' : x.n + ' messages'}</small></span><button class="rb" data-same="yes:${esc(x.reply)}">Yes, join</button><button class="txt" data-same="no:${esc(x.reply)}">No</button></div>`,
+    )
+    .join(
+      '',
+    )}${l.length < o.list.length ? `<button class="txt" data-a="tlall">Show ${o.list.length - l.length} earlier</button>` : ''}<ol>${l
+    .map((x) => {
+      const w = `<b>${esc(x.t)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}`;
+      return `<li class="k-${x.k}"><i aria-hidden="true"></i>${x.id && x.id !== m.id && x.k === 'wrote' ? `<button data-mo="${esc(x.id)}">${w}</button>` : `<span>${w}</span>`}<time datetime="${new Date(x.at).toISOString()}">${day(x.at)}</time></li>`;
+    })
+    .join('')}</ol></section>`;
+};
+const WAY: [string, string][] = [
+  ['make', 'Being made'],
+  ['way', 'On its way'],
+  ['pick', 'Ready to collect'],
+  ['done', 'Delivered'],
+];
+/** Where an order is. The buyer gets one link that keeps showing the newest word. */
+const parcel = (m: Message): string => {
+  if (!S.page?.live || !(m.parcel || stage(m) === 'won' || /^an order/i.test(m.about || ''))) return '';
+  const x = m.parcel;
+  const id = esc(m.id);
+  return `<details class="pss prcl" data-key="prc"${x ? ' open' : ''}><summary>${svg(BOX, 22, 1.9)}<b>${x ? 'Their order: ' + WAY.find((y) => y[0] === x.state)![1].toLowerCase() : 'Their order and files'}</b></summary><div class="chips" role="group" aria-label="Where is it?">${WAY.map(([k, t]) => `<button data-pcl="${k}:${id}" aria-pressed="${x?.state === k}"><span>${t}</span></button>`).join('')}</div><label class="nf"><span>Tracking link (optional)</span><input id="pcu" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="400" placeholder="Paste it from the post or courier" value="${esc(x?.url || '')}"></label><label class="nf"><span>A few words (optional)</span><input id="pcn" maxlength="300" placeholder="Packed in two boxes" value="${esc(x?.note || '')}"></label><label class="nf"><span>Link to their finished files (optional)</span><input id="pcf" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="400" placeholder="Drive, Dropbox or your gallery" value="${esc(x?.file || '')}"></label><p class="err" id="pcx" role="alert"></p>${
+    x?.file
+      ? x.free
+        ? `<p class="ltr">${svg(I.ok, 19, 2.4)}<span>Their files are open</span><button data-pcl="shut:${id}">Close them</button></p>`
+        : `<p class="ltr">${svg(CLOCK, 19, 2)}<span>Their files wait until everything is paid</span><button data-pcl="free:${id}">They paid</button></p>`
+      : ''
+  }${
+    x
+      ? `<button class="btn w" data-pcl="say:${id}">Write to them with the link</button><p class="hint"><a href="${esc(x.link)}" target="_blank">See what they see</a></p>`
+      : `<p class="hint">Tap where it is. They get one link that always shows the newest word. Files open there once everything is paid: by itself with Invoice Optic, or when you say so.</p>`
+  }</details>`;
+};
 /** One message, with everything somebody may want to do about it. */
 const detail = (m: Message): string => {
   const id = esc(m.id);
@@ -185,7 +238,7 @@ const detail = (m: Message): string => {
     .join(', ');
   return `<article class="md" data-key="${id}" aria-labelledby="mdh"><header>${face(m)}<div><h2 id="mdh" tabindex="-1">${esc(m.name)}</h2><small>${esc(info || since(m.at))}</small></div><button class="ico" data-del="${id}" aria-label="Delete message from ${esc(m.name)}">${svg(I.bin, 21, 1.9)}</button><button class="ico cls" data-a="back" aria-label="Close this message">${svg(I.x, 22, 2.1)}</button></header>${asked(m)}${
     m.heat ? `<p class="why2">${tag(m)}${esc((m.why || []).join('. '))}</p>` : ''
-  }<h3>${again ? 'No answer yet? Send a friendly reminder' : m.sent ? 'Write again' : 'Your answer'}</h3>${readyBox(m)}<textarea class="ans" data-nt="${id}" rows="4" maxlength="1500" aria-label="Your answer to ${esc(m.name)}" placeholder="Hi ${esc(m.name.trim().split(/\s+/)[0])}, …">${esc(m.txt ?? (again ? nudge(m) : ''))}</textarea><p class="err" id="ntx" role="alert"></p><div class="snd">${send
+  }<h3>${again ? 'No answer yet? Send a friendly reminder' : m.sent ? 'Write again' : 'Your answer'}</h3>${readyBox(m)}<textarea class="ans" data-nt="${id}" rows="4" maxlength="1500" aria-label="Your answer to ${esc(m.name)}" placeholder="Hi ${esc(m.name.trim().split(/\s+/)[0])}, …">${esc(m.txt ?? (again ? nudge(m) : ''))}</textarea>${replyHelp(m.id)}<p class="err" id="ntx" role="alert"></p><div class="snd">${send
     .map(([k, n], j) => `<button class="rb${j ? ' w' : ''}" data-nd="${k}:${id}">${n}</button>`)
     .join(
       '',
@@ -193,7 +246,7 @@ const detail = (m: Message): string => {
     m.sent || m.done
       ? ''
       : `<button class="txt okd" data-sn="${id}" aria-pressed="false">${svg(I.ok, 17, 3)}I answered another way</button>`
-  }<label class="nt2"><span>Note, only you see this</span><textarea data-no="${id}" rows="2" maxlength="1000" placeholder="What to remember about them">${esc(m.note)}</textarea></label><h3>How far is it?</h3><div class="seg stg" role="group" aria-label="How far is it?">${STAGES.map(([k, n]) => `<button data-sg="${k}:${id}" aria-pressed="${g === k}">${n}</button>`).join('')}</div>${
+  }<label class="nt2"><span>Note, only you see this</span><textarea data-no="${id}" rows="2" maxlength="1000" placeholder="What to remember about them">${esc(m.note)}</textarea></label>${story(m)}<h3>How far is it?</h3><div class="seg stg" role="group" aria-label="How far is it?">${STAGES.map(([k, n]) => `<button data-sg="${k}:${id}" aria-pressed="${g === k}">${n}</button>`).join('')}</div>${
     g === 'won'
       ? `<label class="nf wn"><span>What did it bring in? Only you see this</span><input data-won="${id}" inputmode="decimal" maxlength="14" placeholder="0" value="${m.won ? esc(money(m.won)) : ''}"></label>`
       : ''
@@ -203,7 +256,7 @@ const detail = (m: Message): string => {
       : m.later > Date.now()
         ? `<p class="ltr">${svg(CLOCK, 19, 2)}<span>Comes back ${esc(when(m.later))}</span><button data-lt="0:${id}">Bring it back</button></p>`
         : `<h3>Not now? Bring it back</h3><div class="chips lts1">${LATER.map(([n, d]) => `<button data-lt="${d}:${id}"><span>${n}</span></button>`).join('')}</div>`
-  }${(m.done || g === 'won') && S.page?.live && m.asked !== 2 ? `<button class="btn w fnb rvb" data-askr="${id}">${svg(I.star, 20, 1.9)}${m.asked ? 'Ask for the review again' : 'Ask for a review'}</button>` : ''}<button class="btn w fnb" data-ok1="${id}">${m.done ? 'Open it again' : 'Finish'}</button></article>`;
+  }${parcel(m)}${S.page?.cal?.on && !m.done ? `<button class="btn w fnb rvb" data-deal="${id}">${svg('M7 3.500h7l4 4v13H7zM14 3.500v4h4M9.500 12.500h5M9.500 16h3', 20, 1.9)}Send a proposal</button>` : ''}${(m.done || g === 'won') && S.page?.live && m.asked !== 2 ? `<button class="btn w fnb rvb" data-askr="${id}">${svg(I.star, 20, 1.9)}${m.asked ? 'Ask for the review again' : 'Ask for a review'}</button>` : ''}<button class="btn w fnb" data-ok1="${id}">${m.done ? 'Open it again' : 'Finish'}</button></article>`;
 };
 
 /** The tags in use, to show only those messages. */

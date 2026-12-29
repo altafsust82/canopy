@@ -153,7 +153,27 @@ const rq = async (m, p, b, h = {}) => {
 };
 let r = await rq('POST', '/api/signup', { email: 'a@a.example', password: 'three random words' });
 ck = r.h.get('set-cookie').split(';')[0];
-const src = ['api', 'talk', 'entry', 'shorts', 'news', 'club', 'saved', 'parts']
+/* a page for somebody else, and the links that go with it */
+const care = (await rq('POST', '/api/care/new', { name: 'Fuzz client', folder: 'A' })).j?.id || 'x';
+const src = [
+    'api',
+    'talk',
+    'entry',
+    'shorts',
+    'news',
+    'club',
+    'saved',
+    'parts',
+    'live',
+    'goods',
+    'mind',
+    'tied',
+    'bits',
+    'care',
+    'rooms',
+    'stock',
+    'parcels',
+  ]
     .map((x) => fs.readFileSync(app + '/server/' + x + '.ts', 'utf8'))
     .join(''),
   apis = [
@@ -162,7 +182,7 @@ const src = ['api', 'talk', 'entry', 'shorts', 'news', 'club', 'saved', 'parts']
     (x) =>
       !/delete$|signout|password|signup|signin|import|prove|api\/feed/.test(x) || /messages\/delete/.test(x),
   );
-const csrc = ['visitor', 'owner', 'crew', 'polls', 'gifts']
+const csrc = ['visitor', 'owner', 'crew', 'polls', 'gifts', 'half', 'money']
     .map((x) => fs.readFileSync(app + '/../canopy-calendar/src/' + x + '.ts', 'utf8'))
     .join(''),
   cals = [
@@ -221,7 +241,7 @@ const V = [
   '%',
 ];
 const F =
-    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links pin later stage body drop email file what news answers answer files form tags stars show key id code u word client auth sig ticket trust camp via made told soon look do day place guests seat subject auto cost try sure'.split(
+    'name draft rev force handle card to reply body site about id done on sum url file paste zip kind from label why note ai shy stat tool args days slug check type types start end at off day zone tz open hours mins token t act key note place addr title min max gap q page links pin later stage body drop email file what news answers answer files form tags stars show key id code u word client auth sig ticket trust camp via made told soon look do day place guests seat subject auto cost try sure kind hours url pics k to h off role folder shelf away code user ids mine more part style foot from job demo live pages name l done'.split(
       ' ',
     ),
   R = (a) => a[(Math.random() * a.length) | 0];
@@ -240,8 +260,14 @@ const obj = () => {
   if (Math.random() < 0.3) o.what = R(['Course', 'Cut']);
   if (Math.random() < 0.3) o.form = R(['Start', R(V)]);
   if (Math.random() < 0.4) o.to = 'fuzzone';
+  if (Math.random() < 0.3) o.id = care;
+  if (Math.random() < 0.2) o.ids = [care, R(V)];
+  if (Math.random() < 0.3) o.role = R(['editor', 'admin', 'reviewer', 'reader', 'owner', 'start', R(V)]);
   if (Math.random() < 0.2) o.pin = 'LEMON42';
   if (Math.random() < 0.3) o.file = lent;
+  if (Math.random() < 0.3) o.state = R(['make', 'way', 'pick', 'done', R(V)]);
+  if (Math.random() < 0.2) o.k = R(['story', 'shop', R(V)]);
+  if (Math.random() < 0.2) o.u = R([`http://${there}/x.html`, 'http://127.0.0.1/', R(V)]);
   if (Math.random() < 0.3) o.stage = R(['new', 'talk', 'quote', 'won', '']);
   if (Math.random() < 0.3)
     o.links = [R(V), 'http://127.0.0.1/', 'http://[::1]/', 'https://a.example/' + R(V)];
@@ -262,22 +288,43 @@ const part = () => {
       { t: 'Course', v: '12+', n: '3' },
       { t: 'Open day', at: R(['2099-01-01T10:00', '1999-01-01T10:00', '275760-09-13']), d: 'Now' },
       { t: 'Mia', d: 'Good', r: R([5, 99, -1, 'x']), s: 'Google' },
+      {
+        t: 'Row',
+        p: '$745,000',
+        g: R(['43.6,-79.3', '999,999', 'https://www.google.com/maps/@1,2,3z', R(V)]),
+      },
+      { t: 'Need?', o: R(['One = 900\nTwo = 1 to 9e99', '= = =\n\n=', R(V)]), m: R(['CAD', R(V)]) },
+      { d: R(['M5V, M6*', '*', R(V)]), y: 'Yes' },
+      { t: 'Try', h: R(['<script>1</script>', '</textarea><img src=x onerror=1>', R(V)]) },
+      { h: R(['fuzzone', 'nobody', R(V)]), t: 'Pal' },
+      { t: 'Show', at: R(['2099-01-01T10:00Z', '2099-13-41T99:99Z', R(V)]), b: '1', n: R(['2', '-5', R(V)]) },
+      { k: R(['iban', 'upi', 'interac', R(V)]), v: R(['DE89370400440532013000', 'a@b', R(V)]) },
     ]);
     return Math.random() < 0.4 ? { ...x, [R(['t', 'd', 'u', 'f', 'at', 'r', 'p', 'g'])]: R(V) } : x;
   };
   return {
     k: R(
-      'price pack ask video file say seen count place form feed wall num high note tip wait news give rate kit'
+      'price pack ask video edge solid price pack ask video file say seen count place form feed wall num high note tip wait news give rate kit home cred week calc area swap demo club pals gig shop cash'
         .split(' ')
         .concat(R(V)),
     ),
-    lock: R([true, false, R(V)]),
+    lock: R([true, false, false, false, R(V)]),
+    own: R([true, false, R(V)]),
+    say: R([undefined, 'For assistants', R(V)]),
+    when: R([
+      undefined,
+      undefined,
+      { a: R(V), z: R(V) },
+      { l: R(['CA,US', R(V)]) },
+      { q: R(['word', R(V)]) },
+      R(V),
+    ]),
     l: R([[line(), line()], [line()], R(V)]),
   };
 };
 const dr = () => {
   const d = { ...good, pin: R(['LEMON42', 'LEMON42', R(V)]), extra: [part(), part(), part()] };
-  for (const k of 'job look about name town line hours work msg more star tone font stat ai shy mark marked markBy info story path badge shade round edge room photo services own links extra pin cc phone call wa email mail list skin top pics order hand'.split(
+  for (const k of 'job look about name town line hours work msg more star tone font stat ai shy mark marked markBy info story path badge shade round edge room photo services own links extra pin cc phone call wa email mail list skin top pics order hand clap fx bye map pace mood face css terms foot fast'.split(
     ' ',
   ))
     if (Math.random() < 0.35)
@@ -298,6 +345,9 @@ while (Date.now() < end && !dead) {
   const jobs = [];
   for (let k = 0; k < 8; k++) {
     const [m, p] = R([...apis, ...cals]).split(' ');
+    /* sometimes on the page of somebody else, sometimes on one that is not theirs */
+    const h =
+      Math.random() < 0.2 ? { 'x-canopy-for': R([care, care, 'f'.repeat(32), 'x', '__proto__']) } : {};
     jobs.push(
       m === 'GET'
         ? rq(
@@ -307,10 +357,37 @@ while (Date.now() < end && !dead) {
               new URLSearchParams(
                 Object.fromEntries(Object.entries(obj()).map(([a, b]) => [a, String(b).slice(0, 300)])),
               ),
+            undefined,
+            h,
           )
-        : rq(m, p, Math.random() < 0.05 ? R(['{', '[]', 'null', '5', '"x"', '[[[[']) : obj()),
+        : rq(m, p, Math.random() < 0.05 ? R(['{', '[]', 'null', '5', '"x"', '[[[[']) : obj(), h),
     );
   }
+  /* a shopping assistant, half right and half broken */
+  jobs.push(
+    rq(
+      R(['POST', 'PUT', 'GET']),
+      '/fuzzone/ucp/v1/' +
+        R([
+          'checkout-sessions',
+          'checkout-sessions/' +
+            R(['x', '__proto__', '%00', 'f'.repeat(32)]) +
+            R(['', '/complete', '/cancel']),
+          'catalog/' + R(['search', 'lookup', 'product', 'x']),
+        ]),
+      R([
+        ...V,
+        { line_items: R([V, [{ item: { id: R(V) }, quantity: R(V) }], R(V)]), buyer: R(V), currency: R(V) },
+        { query: R(V), ids: R([V, R(V)]), id: R(V), pagination: R([{ limit: R(V), cursor: R(V) }, R(V)]) },
+      ]),
+      Math.random() < 0.5
+        ? {
+            'idempotency-key': R(['a', 'x'.repeat(900)]),
+            'ucp-agent': R(['profile="http://127.0.0.1/"', 'x']),
+          }
+        : {},
+    ),
+  );
   jobs.push(
     rq('POST', '/fuzzone/mcp', {
       jsonrpc: '2.0',
@@ -423,18 +500,61 @@ while (Date.now() < end && !dead) {
         '/fuzzone/llms.txt',
         '/fuzzone/book',
         '/api/export',
+        '/api/site.zip',
+        '/api/care/used.csv',
+        '/api/stock',
         '/api/numbers.csv',
         '/api/lists.csv',
         '/fuzzone?easy=1',
+        '/fuzzone?lang=' + R(['es', 'hi', 'xx', '__proto__', 'constructor']),
+        '/api/words/' + R(['de', 'en', 'xx', '..%2f']),
+        '/api/wallet/' + R(['apple', 'google', 'x']),
+        '/api/playing?name=' + R(['fuzzone', '__proto__', '']),
+        '/auth/' + R(['spotify', 'orcid', 'x']) + '?code=' + R(['a', '%00', '']) + '&state=x',
         '/fuzzone?18=1',
         '/fuzzone?meet=Leeds%20Fair',
+        '/fuzzone/press',
+        '/fuzzone/.well-known/ucp',
+        '/order/' + R(['0'.repeat(32), 'x', '%00', '__proto__']),
+        '/build/glb.js',
+        '/directory?' +
+          R(['near', 'for', 'lang', 'open', 'sort', 'page']) +
+          '=' +
+          R(['1', '%00', '__proto__', '-1', '9e9']),
         '/fuzzone/icon.svg',
+        '/fuzzone/map',
+        '/fuzzone/print',
+        '/fuzzone/openapi.json',
+        '/fuzzone/prices.json',
+        '/fuzzone/feed.jsonl',
+        '/fuzzone/tools/' + R(['get_tree_summary', 'x', '__proto__', '%00']),
+        '/schema',
+        '/schema/page-1.json',
+        '/api/care/all.zip',
+        '/api/export?for=' + R([care, 'x', '%00']),
+        '/api/me?for=' + R([care, 'f'.repeat(32), '__proto__']),
         '/fuzzone/fair',
+        '/fuzzone/table/' +
+          encodeURIComponent(
+            String(R([7, ...V]))
+              .toWellFormed()
+              .slice(0, 60),
+          ),
+        '/fuzzone/tables?n=' + R(['8', '-1', '9e9', 'x']),
+        '/fuzzone/demo/' + R(['0', '1', '99', '-1']),
+        '/fuzzone/' + R(['prices', 'dates', 'shop', 'demo', 'constructor']),
+        '/fuzzone?to=' +
+          encodeURIComponent(
+            String(R(['word', ...V]))
+              .toWellFormed()
+              .slice(0, 60),
+          ),
+        '/fuzzone?lens=' + R(['client', 'work', '__proto__', 'constructor']),
       ])
         jobs.push(
           rq('GET', x).then((q) => {
             if (
-              !/llms|json|csv/.test(x) &&
+              !/llms|json|csv|\/demo\//.test(x) &&
               /function Object|\[object Object\]|>undefined<|<img src=x/.test(q.t) &&
               x !== '/api/export'
             )
@@ -470,10 +590,16 @@ while (Date.now() < end && !dead) {
       '/status',
       '/status.json',
       '/names',
+      '/join/' + R(['x', 'a'.repeat(22), '__proto__', '%00']),
+      '/report/' + R(['a'.repeat(22), 'x', '%00']) + '?m=' + R(['2026-13', '9999-99', '%00', '']),
+      '/draft/' + R(['a'.repeat(22), '0'.repeat(32), 'x', '%00']),
       '/ideas',
       '/picks',
       '/fuzzone/cv',
-      '/e/' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 200) + '?k=' + R(['', 'x', '%00', '__proto__']),
+      '/e/' +
+        encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 200) +
+        '?k=' +
+        R(['', 'x', '%00', '__proto__']),
       '/?seat=' + encodeURIComponent(String(R(V)).toWellFormed()).slice(0, 200),
       '/fuzzone/book?try=' + R(['1', '', '%00']),
       '/canopy.key',
@@ -497,9 +623,14 @@ while (Date.now() < end && !dead) {
       }),
     );
   jobs.push(
-    rq('POST', '/ideas', R(['vote=', 'wish=', 'vote=map&vote=', 'x=']) + encodeURIComponent(String(R(V)).toWellFormed()), {
-      'content-type': R(['application/x-www-form-urlencoded', 'text/plain', 'application/json']),
-    }),
+    rq(
+      'POST',
+      '/ideas',
+      R(['vote=', 'wish=', 'vote=map&vote=', 'x=']) + encodeURIComponent(String(R(V)).toWellFormed()),
+      {
+        'content-type': R(['application/x-www-form-urlencoded', 'text/plain', 'application/json']),
+      },
+    ),
   );
   await Promise.all(jobs.map((j) => j.catch((e) => bad.push(['NET', e.cause?.code || e.message]))));
 }

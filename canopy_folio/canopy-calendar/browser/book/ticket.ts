@@ -1,6 +1,6 @@
 /* Step 4: the booking itself, at its own private address. Paying for it happens from here too. */
 import { E, ask as fetchIt, icon } from '../shared/html.ts';
-import { many, t } from '../shared/say.ts';
+import { many, t, w } from '../shared/say.ts';
 import { PLACE, S, clock, f, inside, price, root, type Ticket } from './state.ts';
 
 const row = (name: string, value: string): string =>
@@ -31,7 +31,8 @@ const google = (b: Ticket, page: string): string => {
   );
 };
 const cost = (b: Ticket): string => {
-  if (b.card === 'paid') return `${E(price(b.total || b.price))}, ${t('paid by card')}`;
+  if (b.card === 'paid')
+    return `${E(price(b.total || b.price))}, ${t('paid by card')}${b.rest ? `<br>${E(price(b.rest))}, ${t('at the visit')}` : ''}${b.given ? `<br>${t('{sum} was given back', { sum: E(price(b.given)) })}` : ''}`;
   if (!b.price) return b.pass ? t('With your pass') : '';
   const sum = E(price(b.price));
   return (
@@ -46,8 +47,8 @@ const cost = (b: Ticket): string => {
 /** The way to pay by card. The page of the invoice opens beside this one, and this one notices. */
 const payBox = (b: Ticket): string => {
   if (b.card !== 'open' || b.status !== 'ok' || !b.pay) return '';
-  const more = b.total > b.price && b.others.length < 2 ? ' ' + t('Tax is included.') : '';
-  return `<div class="cc-paybox"><p>${b.due ? `<b>${t('Kept for you until {time}', { time: clock(b.due) })}</b><br>${t('Pay to make it yours.')}` : t('Pay by card now, or at the visit.')}${more}</p><a class="cc-btn" href="${E(b.pay)}" target="_blank" rel="noopener">${icon.card}${t('Pay {sum}', { sum: E(price(b.total || b.price)) })}</a><p class="cc-small" role="status"><i class="cc-spin" aria-hidden="true"></i>${t('This page shows it when you have paid.')}</p></div>`;
+  const more = b.total > (b.dep || b.price) && b.others.length < 2 ? ' ' + t('Tax is included.') : '';
+  return `<div class="cc-paybox"><p>${b.due ? `<b>${t('Kept for you until {time}', { time: clock(b.due) })}</b><br>${t('Pay to make it yours.')}` : b.dep ? t('A deposit by card makes it certain. The rest is for the visit.') : t('Pay by card now, or at the visit.')}${more}</p><a class="cc-btn" href="${E(b.pay)}" target="_blank" rel="noopener">${icon.card}${t(b.dep ? w('Pay the deposit, {sum}') : w('Pay {sum}'), { sum: E(price(b.total || b.price)) })}</a><p class="cc-small" role="status"><i class="cc-spin" aria-hidden="true"></i>${t('This page shows it when you have paid.')}</p></div>`;
 };
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -124,8 +125,9 @@ export const drawTicket = (b: Ticket, fresh = false): void => {
         : '';
   root.innerHTML = `<h1 tabindex="-1">${title}</h1>${lead ? `<p class="cc-lead">${lead}</p>` : ''}
   <div class="cc-tick${off ? ' cc-off' : ''}"><div class="cc-t1"><i>${off ? icon.x : ask || hold ? icon.clock : icon.ok}</i><p class="cc-big">${f({ weekday: 'short' }).format(b.start)} ${f({ day: 'numeric' }).format(b.start)}<br>${clock(b.start)}</p><p class="cc-hour">${t('{day}, until {time}', { day: f({ month: 'long', year: 'numeric' }).format(b.start), time: clock(b.end) })}</p></div>
-  <div class="cc-t2"><dl>${row(t('What'), E([b.kind, ...b.extras].join(', ')))}${row(t('With'), E([b.staff, b.with].filter(Boolean).join(', ')))}${row(t('Where'), where(b))}${b.n > 1 ? row(t('For'), t('{n} people', { n: b.n })) : ''}${row(t('Price'), cost(b))}${b.gift ? row(t('Gift card'), E(price(b.gift))) : ''}${row(t('Code'), E(b.code))}</dl>
+  <div class="cc-t2"><dl>${row(t('What'), E([b.kind, ...b.extras].join(', ')))}${row(t('With'), E([b.staff, b.with].filter(Boolean).join(', ')))}${row(t('Where'), where(b))}${b.n > 1 ? row(t('For'), t('{n} people', { n: b.n })) : ''}${b.table ? row(t('Table'), E(b.table)) : ''}${row(t('Price'), cost(b))}${b.gift ? row(t('Gift card'), E(price(b.gift))) : ''}${row(t('Code'), E(b.code))}</dl>
   ${b.others.length > 1 ? `<div class="cc-all" role="group" aria-label="${t('All dates')}">${b.others.map((x) => `<button data-one="${x.id}" aria-pressed="${x.id === b.id}"${x.status === 'off' ? ' class="no"' : ''}>${f({ day: 'numeric', month: 'short' }).format(x.start)}${x.status === 'off' ? `<small>${t('cancelled')}</small>` : ''}</button>`).join('')}</div>` : ''}
+  ${b.receipt ? `<a class="cc-btn cc-w cc-rcpt" href="${E(b.receipt)}" target="_blank" rel="noopener">${icon.card}${t('Open the receipt')}</a>` : ''}
   ${payBox(b)}${room}${live ? `<a class="cc-btn${room || b.card === 'open' ? ' cc-w' : ''}" href="/cal/b/${S.key}.ics" download>${icon.date}${t('Add to my calendar')}</a><p class="cc-small">${t('Your phone then reminds you the day before.')}</p><div class="cc-pair"><a class="cc-btn cc-w" href="${E(google(b, page))}" target="_blank" rel="noopener noreferrer">Google</a><button class="cc-btn cc-w" data-a="copy" data-u="${E(page)}">${icon.link}<span>${t('Copy link')}</span></button></div>` : ''}</div></div>
   ${again}${fresh && !hold && b.link ? `<a class="cc-btn cc-w cc-nx" href="${E(b.link)}" target="_blank" rel="noopener noreferrer">${t('What to do next')}</a>` : ''}
   ${

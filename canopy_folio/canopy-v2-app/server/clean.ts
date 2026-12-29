@@ -1,7 +1,10 @@
 /* Only known fields, in known shapes and sizes, are ever stored, and only the public part of them is ever shown. */
+import { sticksOf, stickText } from '../src/sticks.ts';
 import { IDS } from '../src/page/index.ts';
 import { network, profiles } from '../src/page/library.ts';
 import * as R from '../src/rules.ts';
+import { termsOf, type Terms } from '../src/terms.ts';
+import * as Reads from '../src/reads.ts';
 import { PARTS } from './agent.ts';
 import type { Bit, Block, Bye, Detail, Draft, OwnLink, Pic, Shown } from '../src/types.ts';
 
@@ -25,14 +28,54 @@ export type Kept = Draft & {
   less?: boolean;
   /** What an assistant should know about this work. */
   hint?: string;
+  /** What assistants keep to: smallest job, notice, deposit and so on. */
+  terms?: Terms;
   /** Parts that assistants do not get. */
   mute?: string[];
   markBy: string;
   list: boolean;
 };
 /** What visitors, search engines and assistants may see. */
-export type Public = Omit<Shown, 'extra' | 'bye' | 'skin' | 'top' | 'pics' | 'order' | 'hand'> &
-  Partial<Pick<Shown, 'skin' | 'top' | 'pics' | 'order' | 'hand'>> &
+export type Public = Omit<
+  Shown,
+  | 'extra'
+  | 'bye'
+  | 'skin'
+  | 'top'
+  | 'pics'
+  | 'order'
+  | 'hand'
+  | 'clap'
+  | 'fx'
+  | 'map'
+  | 'fast'
+  | 'pace'
+  | 'mood'
+  | 'stick'
+  | 'face'
+  | 'css'
+  | 'foot'
+> &
+  Partial<
+    Pick<
+      Shown,
+      | 'skin'
+      | 'top'
+      | 'pics'
+      | 'order'
+      | 'hand'
+      | 'clap'
+      | 'fx'
+      | 'map'
+      | 'fast'
+      | 'pace'
+      | 'mood'
+      | 'stick'
+      | 'face'
+      | 'css'
+      | 'foot'
+    >
+  > &
   Pick<
     Kept,
     | 'job'
@@ -46,6 +89,7 @@ export type Public = Omit<Shown, 'extra' | 'bye' | 'skin' | 'top' | 'pics' | 'or
     | 'list'
     | 'less'
     | 'hint'
+    | 'terms'
     | 'mute'
     | 'adult'
   > & {
@@ -149,10 +193,41 @@ const info = (v: any): Record<string, Detail> => {
   }
   return o;
 };
+/* the second round of parts: what does not fit its kind is left empty, so a row without what it needs is not kept */
+const newer = (k: Block['k'], r: Bit): void => {
+  if (k === 'home') {
+    r.g = Reads.geo(r.g)?.join(',') || '';
+    r.s = one(['offer', 'sold', 'let'], r.s);
+  } else if (k === 'cred') {
+    r.e = isDay(r.e!) ? r.e! : '';
+  } else if (k === 'calc') {
+    r.o = Reads.choices(r.o).length > 1 ? r.o! : '';
+  } else if (k === 'club') {
+    r.u = Reads.groupOf(r.u) ? r.u! : '';
+  } else if (k === 'pals') {
+    const h = (r.h!.match(/([\w-]{3,40})\/?$/)?.[1] || '').toLowerCase();
+    r.h = h;
+  } else if (k === 'gig') {
+    const at = /^20\d\d-\d\d-\d\dT\d\d:\d\d/.exec(r.at!)?.[0] || '';
+    r.at = Date.parse(at + 'Z') ? at + 'Z' : '';
+    r.n = /^[1-9]\d{0,4}$/.test(r.n!) ? r.n! : '';
+  } else if (k === 'edge') {
+    r.v = R.score(r.v);
+    r.w = R.score(r.w);
+  } else if (k === 'cash') {
+    r.k = Object.hasOwn(Reads.PAYS, r.k!) ? r.k! : '';
+    r.v = r.k ? Reads.payTo(r.k, r.v) : '';
+  }
+};
 /* the parts somebody added: one of each kind, only the fields that kind has, and no row without the fields it needs */
-const parts = (v: unknown, sizeOf: (file: string) => number, work: string[]): Block[] => {
+const parts = (
+  v: unknown,
+  sizeOf: (file: string) => number,
+  work: string[],
+  mineP: (v: unknown) => string,
+): Block[] => {
   const o: Block[] = [];
-  for (const b of Array.isArray(v) ? v.slice(0, 20) : []) {
+  for (const b of Array.isArray(v) ? v.slice(0, 40) : []) {
     const k = R.KINDS.find((x) => x === b?.k);
     if (!k || o.some((x) => x.k === k)) {
       continue;
@@ -164,10 +239,11 @@ const parts = (v: unknown, sizeOf: (file: string) => number, work: string[]): Bl
       for (const [f, n] of Object.entries(s.f)) {
         r[f] = s.tall?.includes(f) ? words(x?.[f], n) : str(x?.[f], n);
       }
-      for (const f of ['b', 'c', ...(k === 'pack' ? ['s'] : [])]) {
-        if (f in r) {
-          r[f] = r[f] ? '1' : '';
-        }
+      for (const f of R.ONOFF[k] || []) {
+        r[f] = r[f] ? '1' : '';
+      }
+      for (const f of R.PHOTOS[k] || []) {
+        r[f] = mineP(r[f]);
       }
       if (k === 'file') {
         const n = R.FILE.test(r.f!) ? sizeOf(r.f!) : 0;
@@ -175,12 +251,23 @@ const parts = (v: unknown, sizeOf: (file: string) => number, work: string[]): Bl
         r.n = String(n);
         r.w = /^[0-9a-z]{16,64}$/.test(r.w!) && !r.f.endsWith('.pdf') ? r.w! : '';
       }
+      if (k === 'solid') {
+        const n = R.MODEL.test(r.f!) ? sizeOf(r.f!) : 0;
+        r.f = n ? r.f! : '';
+        r.n = String(n);
+      }
       if (k === 'form') {
         r.q = R.asked(R.asks(r.q!));
       }
       if (k === 'high' && !work.includes(r.w!)) {
         r.w = '';
       }
+      if (k === 'demo') {
+        r.u = Reads.demoOf(r.u) ? r.u! : '';
+        r.h = !r.u && typeof x?.h === 'string' ? cut(x.h.replace(/\r\n?/g, '\n').trim(), s.f.h!) : '';
+        if (!r.u && !r.h) continue;
+      }
+      newer(k, r);
       if (k === 'note' && r.c && typeof x?.d === 'string') {
         /* in code, the spaces at the start of a line mean something */
         r.d = cut(
@@ -224,6 +311,8 @@ const parts = (v: unknown, sizeOf: (file: string) => number, work: string[]): Bl
       }
       if (k === 'tip' || k === 'give') {
         r.u = R.tipTo(r.u!) ? r.u! : '';
+      }
+      if (k === 'tip' || k === 'give' || k === 'calc') {
         r.m = /^[A-Z]{3}$/.test(r.m!) ? r.m! : '';
       }
       if (s.need.every((f) => r[f]) && l.length < s.max) {
@@ -231,19 +320,29 @@ const parts = (v: unknown, sizeOf: (file: string) => number, work: string[]): Bl
       }
     }
     if (l.length) {
-      o.push({ k, l, ...(b.lock === true ? { lock: true } : {}) });
+      const when = Reads.whenOf(b.when);
+      o.push({
+        k,
+        l,
+        ...(b.lock === true ? { lock: true } : {}),
+        ...(when ? { when } : {}),
+        ...(b.own === true && b.lock !== true ? { own: true } : {}),
+        ...(str(b.say, 200) ? { say: str(b.say, 200) } : {}),
+      });
     }
   }
   return o;
 };
 /** What the owner set for assistants and for grown-ups, always in the same order. */
-export const forBots = (d: any): Pick<Kept, 'less' | 'hint' | 'mute' | 'adult'> => {
+export const forBots = (d: any): Pick<Kept, 'less' | 'hint' | 'terms' | 'mute' | 'adult'> => {
   const hint = words(d.hint, 300);
+  const terms = termsOf(d.terms);
   const mute = Object.keys(PARTS).filter((k) => Array.isArray(d.mute) && d.mute.includes(k));
   return {
     ...(d.adult === true ? { adult: true } : {}),
     ...(d.less === true ? { less: true } : {}),
     ...(hint ? { hint } : {}),
+    ...(terms ? { terms } : {}),
     ...(mute.length ? { mute } : {}),
   };
 };
@@ -323,6 +422,9 @@ export const clean = (
       b: words(x.b, 300),
       c: words(x.c, 300),
       w: work.includes(mineP(x.w)) ? x.w : '',
+      ...(x.u && !R.risky(str(x.u, 400)) && /^https?:/.test(x.u) && URL.canParse(str(x.u, 400))
+        ? { u: new URL(str(x.u, 400)).href.slice(0, 400) }
+        : {}),
     })),
     path: each(d.path, 10, (x) => ({ y: str(x.y, 14), t: str(x.t, 90) })),
     badge: list(d.badge, 6).map((x) => cut(x, 30)),
@@ -330,8 +432,13 @@ export const clean = (
     round: one(R.ROUND, d.round),
     edge: one(R.EDGE, d.edge),
     room: one(R.ROOM, d.room),
-    extra: parts(d.extra, sizeOf, work),
-    bye: R.byeOf({ d: words(d.bye?.d, 300), t: str(d.bye?.t, 40), u: str(d.bye?.u, 300) }),
+    extra: parts(d.extra, sizeOf, work, mineP),
+    bye: R.byeOf({
+      d: words(d.bye?.d, 300),
+      t: str(d.bye?.t, 40),
+      u: str(d.bye?.u, 300),
+      g: d.bye?.g ? '1' : '',
+    }),
     ban: words(d.ban, 600),
     pin: R.pinOk(str(d.pin, 20)) ? str(d.pin, 20) : '',
     photo,
@@ -350,6 +457,16 @@ export const clean = (
     pics,
     order: d.order === true,
     hand: d.hand === true,
+    clap: d.clap === true,
+    fx: typeof d.fx === 'string' && /^[A-Z]{3}$/.test(d.fx) ? d.fx : '',
+    map: d.map === true,
+    fast: d.fast === true,
+    pace: one(R.PACES, d.pace),
+    mood: one(R.MOODS, d.mood),
+    stick: stickText(sticksOf(d.stick)),
+    face: R.faceOf(d.face) && sizeOf(d.face.split(' ')[0]) ? d.face : '',
+    css: words(d.css, R.CSS_MOST),
+    foot: R.footOf(d.foot),
   };
 };
 /* the public part of a draft: a private email or number never gets in */
@@ -391,6 +508,16 @@ export const pub = (d: Kept): Public => {
     ...(Object.keys(s.pics).length ? { pics: s.pics } : {}),
     ...(s.order ? { order: true } : {}),
     ...(s.hand ? { hand: true } : {}),
+    ...(s.clap ? { clap: true } : {}),
+    ...(s.fx ? { fx: s.fx } : {}),
+    ...(s.map ? { map: true } : {}),
+    ...(s.fast ? { fast: true } : {}),
+    ...(s.pace ? { pace: s.pace } : {}),
+    ...(s.mood ? { mood: s.mood } : {}),
+    ...(s.stick ? { stick: s.stick } : {}),
+    ...(s.face ? { face: s.face } : {}),
+    ...(s.css ? { css: s.css } : {}),
+    ...(s.foot ? { foot: s.foot } : {}),
     ai: d.ai !== false,
     shy: d.shy === true,
     list: d.list,

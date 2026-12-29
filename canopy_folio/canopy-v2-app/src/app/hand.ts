@@ -1,6 +1,6 @@
 /* Handing a page to somebody: at an event, with short links, on a printed card, and as a mark of initials. */
 import type { Message } from './types.ts';
-import { $, esc, ini, type Trouble } from './dom.ts';
+import { $, esc, ini, type Trouble, num } from './dom.ts';
 import { S } from './state.ts';
 import { I, svg } from './icons.ts';
 import { api } from './api.ts';
@@ -12,6 +12,7 @@ import { cards } from './share/print.ts';
 import { initials } from './share/mark.ts';
 import { poster } from './share/poster.ts';
 import { say } from './say.ts';
+import { yearCard } from './share/year.ts';
 import { partCards } from './share/parts.ts';
 
 /** Gives a file to somebody: a phone shares it, a computer saves it. */
@@ -111,18 +112,29 @@ const parts = (): string => {
     })
     .join('')}</ul></div></details>\n`;
 };
+/** A card in the wallet of this phone. The other wallet does not open here, so it is not offered. */
+const wallets = (): string => {
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+  const k = apple ? 'apple' : 'google';
+  return S.cards.includes(k)
+    ? `<a class="hdr" href="/api/wallet/${k}"${apple ? '' : ' target="_blank" rel="noopener"'}>${row(I.card, `Add to ${apple ? 'Apple' : 'Google'} Wallet`, 'Your name and code, also without internet')}${svg(I.go)}</a>`
+    : '';
+};
 export const handy = (): string => {
   const l = S.shorts || [];
-  return `<section class="hnd"><h2>More ways to hand it over</h2><button class="hdr" data-a="meet">${row(I.two, 'At an event', 'They scan, you get their name')}${svg(I.go)}</button><button class="hdr" data-a="events">${row(I.cal, 'Badges for my event', 'One for every guest, each leads to a page')}${svg(I.go)}</button>
+  return `<section class="hnd"><h2>More ways to hand it over</h2>${wallets()}<button class="hdr" data-a="meet">${row(I.two, 'At an event', 'They scan, you get their name')}${svg(I.go)}</button><button class="hdr" data-a="events">${row(I.cal, 'Badges for my event', 'One for every guest, each leads to a page')}${svg(I.go)}</button>
 ${parts()}<details class="hdd" data-shorts><summary class="hdr">${row(I.link, 'Short links', l.length ? (l.length === 1 ? '1 link' : l.length + ' links') + ', ' + l.reduce((a, x) => a + x.n, 0).toLocaleString() + ' taps' : 'Easy to say, and taps are counted')}</summary><div>${
     l.length
-      ? `<ul>${l.map((x) => `<li><span><b>${esc(bare(S.page!.url))}/${esc(x.code)}</b><small>${esc(bare(x.url))}</small></span><em>${x.n.toLocaleString()}</em><button data-cp="${esc(S.page!.url + '/' + x.code)}">Copy</button><button data-shd="${esc(x.code)}" aria-label="Remove ${esc(x.code)}">${svg(I.x, 18, 2.4)}</button></li>`).join('')}</ul>`
+      ? `<ul>${l.map((x) => `<li><span><b>${esc(bare(S.page!.url))}/${esc(x.code)}</b><small>${esc(bare(x.url))}</small></span><em>${num(x.n)}</em><button data-cp="${esc(S.page!.url + '/' + x.code)}">Copy</button><button data-shd="${esc(x.code)}" aria-label="Remove ${esc(x.code)}">${svg(I.x, 18, 2.4)}</button></li>`).join('')}</ul>`
       : ''
   }<form id="shf" novalidate><label class="nf"><span>Where should it lead?</span><input id="su" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" placeholder="myshop.com/spring-sale"></label><label class="nf"><span>${esc(bare(S.page!.url))}/</span><input id="sc" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="30" placeholder="sale"></label><p class="err" role="alert"></p><button class="btn w">Make the link</button></form></div></details>
-<button class="hdr" data-a="print">${row(I.card, 'Business card', 'A PDF with bleed, ready for a printer')}${svg(I.down, 22, 1.9)}</button>${kind() === 'business' ? '' : `<a class="hdr" href="${esc(S.page!.url)}/cv" target="_blank" rel="noopener">${row(I.let, 'My page as a CV', 'One sheet to print or send')}${svg(I.go)}</a>`}<button class="hdr" data-a="mono">${row(I.let, 'My initials', 'A round picture for places without a photo')}${svg(I.down, 22, 1.9)}</button></section>`;
+<button class="hdr" data-a="print">${row(I.card, 'Business card', 'A PDF with bleed, ready for a printer')}${svg(I.down, 22, 1.9)}</button>${kind() === 'business' ? '' : `<a class="hdr" href="${esc(S.page!.url)}/cv" target="_blank" rel="noopener">${row(I.let, 'My page as a CV', 'One sheet to print or send')}${svg(I.go)}</a>`}<a class="hdr" href="${esc(S.page!.url)}/print" target="_blank" rel="noopener">${row(I.card, 'My page as a booklet', 'For a gallery, a client or a job talk')}${svg(I.go)}</a><button class="hdr" data-a="year">${row(I.spark, 'My year as a picture', 'Visits, messages and bookings, for stories')}${svg(I.go)}</button><button class="hdr" data-a="mono">${row(I.let, 'My initials', 'A round picture for places without a photo')}${svg(I.down, 22, 1.9)}</button></section>`;
 };
 
 export const handActs = {
+  year() {
+    yearCard();
+  },
   meet() {
     try {
       S.event = localStorage.getItem(EVENT) || '';

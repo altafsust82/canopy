@@ -4,12 +4,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { read } from './away.ts';
 import { personOf, store } from './db.ts';
 import { call as called, get as fetched, Oops, post as posted, type Heard } from './get.ts';
-import { hooks } from './hooks.ts';
+import { holding } from './hold.ts';
+import { hooks, type Outside } from './hooks.ts';
 import { post as mailed, type Box, type Letter } from './mail.ts';
 import { paying } from './pay.ts';
 import { reaching, type App } from './reach.ts';
 import { full } from './rules.ts';
 import { busyOf, peak, rulesOf, slotAt, slots, teamOf, type Fit, type Need, type Slot } from './slots.ts';
+import { tableAt, tablesOf } from './tables.ts';
 import { addDays, local, moment } from './time.ts';
 import { vault } from './vault.ts';
 import {
@@ -21,6 +23,7 @@ import {
   type Owner,
   type Person,
   type Rules,
+  type Table,
   type Taken,
   type Visit,
 } from './types.ts';
@@ -57,6 +60,10 @@ export type Options = {
   helper?(owner: string, link: string): string;
   /** What to call the website somebody came from: Instagram for l.instagram.com. */
   named?(host: string): string;
+  /** An email or a text left, for whoever counts. */
+  used?(owner: string, what: 'mail' | 'text'): void;
+  /** What happened outside the calendar, for the programs that listen. */
+  outside?: Outside;
   mail?(b: Box, m: Letter): Promise<void>;
   call?(method: string, url: string, head: Record<string, string>, body?: string): Promise<Heard>;
 };
@@ -111,7 +118,8 @@ export const core = (o: Options) => {
     }
     return r;
   };
-  const H = hooks(S, rules, post);
+  const H = hooks(S, rules, post, o.outside),
+    holds = holding();
   const mine = (owner: string) => get<CalendarRow>('SELECT * FROM cal_calendars WHERE owner=?', owner);
   const must = (owner: string): CalendarRow => {
     const c = mine(owner);
@@ -119,7 +127,7 @@ export const core = (o: Options) => {
     return c;
   };
   const whoOf = (owner: string) => find(null, owner) || null;
-  const R = reaching({ S, V, app, rules, whoOf, mail, call, site });
+  const R = reaching({ S, V, app, rules, whoOf, mail, call, site, ...(o.used ? { used: o.used } : {}) });
 
   /** Whose calendar may this visitor see? Only one that is switched on. */
   /** The calendar somebody books in. Its owner may look before it is open. */
@@ -151,7 +159,7 @@ export const core = (o: Options) => {
   const booked = (c: CalendarRow, a: number, b: number, not = ''): Taken[] => {
     const r = rules(c);
     return all<Taken & { type: string }>(
-      "SELECT start,end,staff,type,n FROM cal_bookings WHERE cal=? AND status<>'off' AND id<>? AND end>? AND start<?",
+      "SELECT start,end,staff,type,n,tab FROM cal_bookings WHERE cal=? AND status<>'off' AND id<>? AND end>? AND start<?",
       c.id,
       not,
       a,
@@ -165,9 +173,10 @@ export const core = (o: Options) => {
       a,
       b,
     );
-  const busy = (c: CalendarRow, a: number, b: number, not?: string): Taken[] => [
+  const busy = (c: CalendarRow, a: number, b: number, not?: string, hold = ''): Taken[] => [
     ...booked(c, a, b, not),
     ...away(c, a, b),
+    ...holds.kept(c.id, a, b, hold),
   ];
 
   /** When the rooms and things of a visit are in use. A class uses them once, however many people come. */
@@ -185,14 +194,24 @@ export const core = (o: Options) => {
       return [{ name: x.name, count: x.count, used: [...used.values()] }];
     });
 
-  type Want = { type: Fit & Partial<Visit>; staff?: string; n?: number; not?: string };
+  /** hold: the key of a time that is kept for this visitor. area: where they want to sit. */
+  type Want = {
+    type: Fit & Partial<Visit>;
+    staff?: string;
+    n?: number;
+    not?: string;
+    hold?: string;
+    area?: string;
+  };
   /* a limit for each week looks at the whole week, so the range is a week wider on both sides */
   const wide = (r: Rules) => (r.weekMax ? 9 : 2) * DAY;
-  const team = (r: Rules, w: Want) => teamOf(r, { staff: w.type.staff || [] }, w.staff);
+  const team = (r: Rules, w: Want) =>
+    w.type.table ? [null] : teamOf(r, { staff: w.type.staff || [] }, w.staff);
+  const tables = (r: Rules, w: Want) => (w.type.table ? { tables: tablesOf(r, w.type, w.area) } : {});
   /** Every free start time from a day on, whoever it is with, with the most places left. */
   const times = (c: CalendarRow, r: Rules, w: Want, from: string, days: number, now = Date.now()): Slot[] => {
     const a = Date.parse(from + 'T00:00:00Z'),
-      l = busy(c, a - wide(r), a + days * DAY + wide(r), w.not),
+      l = busy(c, a - wide(r), a + days * DAY + wide(r), w.not, w.hold),
       need = needOf(r, w.type.needs, l),
       best = new Map<number, Slot>();
     for (const p of team(r, w))
@@ -202,6 +221,7 @@ export const core = (o: Options) => {
         busy: busyOf(l, p),
         ...{ from, days, now, need },
         ...(w.n ? { n: w.n } : {}),
+        ...tables(r, w),
       })) {
         const had = best.get(s.t);
         if (!had || s.left > had.left) best.set(s.t, s);
@@ -209,9 +229,9 @@ export const core = (o: Options) => {
     return [...best.values()].sort((x, y) => x.t - y.t);
   };
   /** Who takes this time: the class that already has people in it, otherwise whoever has least to do that day. */
-  const place = (c: CalendarRow, r: Rules, w: Want, start: number): { staff: string } | null => {
+  const place = (c: CalendarRow, r: Rules, w: Want, start: number): { staff: string; tab: string } | null => {
     if (!soonish(start)) return null;
-    const l = busy(c, start - wide(r), start + wide(r), w.not),
+    const l = busy(c, start - wide(r), start + wide(r), w.not, w.hold),
       need = needOf(r, w.type.needs, l),
       day = local(r.tz, start).date,
       can = team(r, w).flatMap((p) => {
@@ -222,11 +242,13 @@ export const core = (o: Options) => {
             busy: mineToo,
             ...{ start, need },
             ...(w.n ? { n: w.n } : {}),
+            ...tables(r, w),
           });
         return s
           ? [
               {
                 staff: p?.id || '',
+                tab: s.tab || '',
                 joined: s.joined,
                 load: p
                   ? mineToo.filter((x) => x.type && x.staff === p.id && local(r.tz, x.start).date === day)
@@ -249,12 +271,34 @@ export const core = (o: Options) => {
   ): boolean => {
     let used = 0;
     for (const x of booked(c, a, b, o.not)) {
+      /* a table that is taken keeps nobody else busy, and a visit does not take a table */
+      if (o.type?.table ? x.type || x.staff : x.tab && (o.type || staff)) continue;
       if (staff && x.staff && x.staff !== staff) continue;
       if (o.type && o.type.seats > 1 && x.type === o.type.id && x.start === a && x.end === b)
         used += x.n ?? 1;
       else return true;
     }
-    return !!o.type && o.type.seats > 1 && used + (o.n ?? 1) > o.type.seats;
+    return !!o.type && !o.type.table && o.type.seats > 1 && used + (o.n ?? 1) > o.type.seats;
+  };
+  /** A free table for the owner's own entries. want: this one, or none. */
+  const tableFor = (
+    c: CalendarRow,
+    r: Rules,
+    type: Visit,
+    n: number,
+    a: number,
+    b: number,
+    o: { not?: string; want?: string } = {},
+  ): Table | null => {
+    const gap = (type.gap ?? r.gap) * 6e4;
+    return tableAt(
+      r.tables.filter((x) => !o.want || x.id === o.want),
+      booked(c, a - gap, b + gap, o.not),
+      n,
+      a,
+      b,
+      gap,
+    );
   };
   /** For the owner's own entries: the name of a room or thing that is all in use, or ''. */
   const lacks = (
@@ -275,6 +319,11 @@ export const core = (o: Options) => {
       return '';
     return needOf(r, type.needs, l).find((x) => peak(x.used, a, b) >= x.count)?.name || '';
   };
+  /** "Window (terrace)", or '' when there is no table. */
+  const tableIn = (r: Rules, k: string): string => {
+    const x = k ? r.tables.find((t) => t.id === k) : undefined;
+    return x ? x.name + (x.area ? `, ${x.area}` : '') : '';
+  };
   const personIn = (r: Rules, staff: string): Person | undefined => r.staff.find((p) => p.id === staff);
   /** The same clock time some weeks on, also when the clocks change in between. */
   const weeksOn = (r: Rules, start: number, weeks: number): number => {
@@ -289,8 +338,8 @@ export const core = (o: Options) => {
     const key = id(24),
       k = id();
     run(
-      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person,code,lang,link,due,gift,gsum,camp,via)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO cal_bookings(id,cal,secret,start,end,type,kind,place,name,reply,addr,note,status,at,seen,staff,n,price,more,series,pass,person,code,lang,link,due,gift,gsum,camp,via,tab)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       k,
       c.id,
       sha(key),
@@ -327,7 +376,9 @@ export const core = (o: Options) => {
       b.gsum || 0,
       b.camp || '',
       b.via || '',
+      b.tab || '',
     );
+    if (b.kind && b.reply) run('DELETE FROM cal_half WHERE cal=? AND person=?', c.id, personOf(b.reply));
     /* somebody who has to pay first has nothing yet */
     if (b.kind && !b.due) fresh(k, guest);
     return { key, id: k };
@@ -390,7 +441,8 @@ export const core = (o: Options) => {
       ...{ seen: !!b.seen, paid: b.paid, staff: b.staff, n: b.n, price: b.price, mark: b.mark },
       ...{ series: b.series, pass: !!b.pass, person: b.person, told: b.told },
       ...{ answers: m.answers, extras: m.extras, code: m.code || '', gift: b.gsum, helper: m.by || '' },
-      ...{ camp: b.camp, via: b.via },
+      ...{ camp: b.camp, via: b.via, tab: b.tab, table: tableIn(r, b.tab) },
+      ...{ dep: b.dep, back: b.back, receipt: b.settled && b.pay ? b.pay + '/pdf' : '' },
       ...{ total: b.total, due: b.due, card: b.settled ? 'paid' : b.inv ? 'open' : '' },
     };
   };
@@ -451,6 +503,7 @@ export const core = (o: Options) => {
         !!c &&
         !!r &&
         !clash(c, b.start, b.end, b.staff, { not: b.id, n: b.n, ...(type ? { type } : {}) }) &&
+        (!b.tab || !type || !!tableFor(c, r, type, b.n, b.start, b.end, { not: b.id, want: b.tab })) &&
         !lacks(c, r, type, b.start, b.end, b.staff, b.id)
       );
     },
@@ -470,7 +523,7 @@ export const core = (o: Options) => {
 
   return {
     ...{ get, all, run, safe, count, slow, rules, mine, must, open, byKey, whoOf },
-    ...{ vault: V, reach: R, pay: P, fresh, moved, agreed, site },
+    ...{ vault: V, reach: R, pay: P, fresh, moved, agreed, site, holds, tableFor, tableIn },
     ...{
       away,
       busy,

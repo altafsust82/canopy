@@ -79,6 +79,17 @@ test('lists of posts: RSS and Atom, newest first, nothing dangerous', () => {
   const atom = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>A film</title><link rel="alternate" href="https://v.example/w"/><published>2026-05-01T10:00:00Z</published><media:group><media:thumbnail url="https://v.example/t.jpg" width="1"/></media:group></entry></feed>`;
   assert.equal(readFeed(atom, 'https://v.example')[0]!.pic, 'https://v.example/t.jpg');
   assert.match(guess('https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx')[0]!, /channel_id=UCx/);
+  assert.deepEqual(guess('https://uk.pinterest.com/ana/moon-jars/'), [
+    'https://www.pinterest.com/ana/moon-jars.rss',
+  ]);
+  assert.deepEqual(guess('https://www.pinterest.com/ana/_saved'), ['https://www.pinterest.com/ana/feed.rss']);
+  assert.deepEqual(guess('https://www.pinterest.com/pin/123'), []);
+  const pin =
+    '<rss><item><title> </title><link>https://www.pinterest.com/pin/1/</link><description>&lt;img src="https://i.pinimg.com/236x/a.jpg"&gt;</description></item></rss>';
+  assert.deepEqual(
+    readFeed(pin, 'https://www.pinterest.com').map((x) => [x.t, x.pic]),
+    [['A pin', 'https://i.pinimg.com/236x/a.jpg']],
+  );
   /* a hostile file may not keep the server busy */
   const cpu = process.cpuUsage();
   readFeed('<item>'.repeat(4e5), 'https://b.example');
@@ -252,6 +263,15 @@ test('a whole visit: a request with a file, a waiting list, the guest book and a
   /* the download has everything */
   const zip = await me('GET', '/api/export');
   assert.ok(zip.bytes.includes(Buffer.from(`sent to you/${file}.pdf`)));
+  /* the website of its own has only what everybody sees: nothing that was sent in */
+  const open = await me('GET', '/api/site.zip');
+  assert.equal(open.s, 200);
+  const names = [...open.bytes.toString('latin1').matchAll(/PK\x01\x02[^]{42}([\w .\/-]+?)(?=PK|$)/g)].map(
+    (x) => x[1],
+  );
+  assert.ok(names.includes('index.html') && names.includes('.nojekyll'), names.join());
+  assert.ok(!names.some((x) => /sent to you|\.csv|page\.json/.test(x!)), names.join());
+  assert.equal((await them('GET', '/api/site.zip')).s, 401);
   assert.equal((await me('GET', '/api/lists.csv')).s, 200);
   assert.match(String((await me('GET', '/api/lists.csv')).o), /Album/);
 

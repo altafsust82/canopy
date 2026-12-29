@@ -1,4 +1,5 @@
 /* Sent forms. */
+import { NEEDS } from '../../terms.ts';
 import { assist } from '../acts/assist.ts';
 import { $, app, el, type Trouble } from '../dom.ts';
 import { KEY, S } from '../state.ts';
@@ -32,6 +33,20 @@ app.addEventListener('submit', async (e) => {
   if (el(e).id === 'hf') {
     $('#hx')!.textContent = '';
     return assist({ hint: $('#ht')!.value.trim() });
+  }
+  if (el(e).id === 'tmf') {
+    $('#tmx')!.textContent = '';
+    const n = (k: string) => Number($('#tm-' + k)!.value.replace(/[^\d]/g, '')) || 0;
+    const terms = {
+      money: $('#tm-money')!.value,
+      least: n('least'),
+      notice: n('notice'),
+      holds: n('holds'),
+      down: n('down'),
+      off: $('#tm-off')!.value.trim(),
+      need: NEEDS.filter((k) => $<HTMLInputElement>('#tm-n-' + k)!.checked),
+    };
+    return assist({ terms });
   }
   const f = el(e);
   const by = (e as SubmitEvent).submitter as HTMLButtonElement | null;

@@ -2,7 +2,8 @@
 import { FIVE_PALETTES } from './five-palettes.ts';
 import { LAST_PALETTES } from './last-palettes.ts';
 import { NEXT_PALETTES } from './next-palettes.ts';
-import type { DrawnId, FiveId, LastId, Mixer, NextId, Palettes, SwipeId, TenId } from './types.ts';
+import { TRIO_PALETTES } from './trio-palettes.ts';
+import type { DrawnId, FiveId, LastId, Mixer, NextId, Palettes, SwipeId, TenId, TrioId } from './types.ts';
 
 export const TEN: readonly TenId[] = [
   'leafy-gate',
@@ -30,9 +31,10 @@ export const NEXT: readonly NextId[] = [
 ];
 export const LAST: readonly LastId[] = ['two-tabs', 'small-site', 'cut-steel', 'block-bento'];
 export const FIVE: readonly FiveId[] = ['white-room', 'swiss-poster', 'parchment', 'tube-amp', 'neon-lime'];
+export const TRIO: readonly TrioId[] = ['first-edition', 'pegboard', 'river-stones'];
 export const SWIPE: readonly SwipeId[] = ['cards', 'deck'];
 /** Every style in this folder, in the order people see them. */
-export const IDS: readonly DrawnId[] = [...FIVE, ...TEN, ...NEXT, ...LAST, ...SWIPE];
+export const IDS: readonly DrawnId[] = [...TRIO, ...FIVE, ...TEN, ...NEXT, ...LAST, ...SWIPE];
 
 /** 1: the version drawn in Figma is the dark one, so a page starts dark until its owner says otherwise. */
 export const DARK: Readonly<Record<DrawnId, 0 | 1>> = {
@@ -65,6 +67,9 @@ export const DARK: Readonly<Record<DrawnId, 0 | 1>> = {
   parchment: 0,
   'tube-amp': 1,
   'neon-lime': 1,
+  'first-edition': 0,
+  pegboard: 1,
+  'river-stones': 0,
   cards: 0,
   deck: 0,
 };
@@ -92,6 +97,9 @@ export const FONTS: readonly DrawnId[] = [
   'parchment',
   'tube-amp',
   'neon-lime',
+  'first-edition',
+  'pegboard',
+  'river-stones',
 ];
 
 /* the glow behind a swipe card */
@@ -429,6 +437,7 @@ export const PALETTES: Record<DrawnId, Palettes> = {
   ...NEXT_PALETTES,
   ...LAST_PALETTES,
   ...FIVE_PALETTES,
+  ...TRIO_PALETTES,
   cards: swipe,
   deck: swipe,
 };

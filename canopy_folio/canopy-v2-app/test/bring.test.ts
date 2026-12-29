@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
+import { fromLinkedIn, WANTED } from '../src/linkedin.ts';
 import { readCv, toLines, wordLines, type Piece } from '../src/cv/read.ts';
 import { fromExport, fromSite, hours, oldSite } from '../src/google.ts';
 import { lead } from '../src/leads.ts';
@@ -233,4 +234,57 @@ test('the message that matters most is hot, and says why', () => {
   assert.equal(ask('Hello', { about: 'Card' }, dear).why[0], 'Asks about Card');
   /* a phone number is not an amount of money */
   assert.ok(!ask('Call me on 07700 900321').why.join().includes('amount'));
+});
+
+test('the copy of their data from LinkedIn: their own lists only', () => {
+  const h = {
+    netOf: (u: string) => (/behance/.test(u) ? 'behance' : ''),
+    jobs: ['Designer', 'Interior designer'],
+  };
+  const c = fromLinkedIn(
+    {
+      profile:
+        'First Name,Last Name,Headline,Summary,Geo Location,Twitter Handles,Websites\n' +
+        'Nora,Finch,"Interior designer, Toronto","I plan quiet rooms. ""Less"" is my rule. ' +
+        'x'.repeat(200) +
+        '.","Greater Toronto Area, Canada",[norafinch],"[COMPANY:https://nora.example,PORTFOLIO:https://www.behance.net/nora,OTHER:javascript:alert(1)]"\n',
+      positions:
+        'Company Name,Title,Description,Location,Started On,Finished On\n' +
+        'Finch Rooms,Senior Interior Designer,Line one,Toronto,Mar 2020,\nOld Co,Drafter,"a\nb",York,Jan 2015,Dec 2019\n',
+      education:
+        'School Name,Start Date,End Date,Notes,Degree Name,Activities\nYork University,2011,2014,,BA Design,\n',
+      skills: 'Name\nLighting\nlighting\ncolour\n',
+      certifications:
+        'Name,Url,Authority,Started On,Finished On,License Number\nSafe Sites,,Board,Jan 2021,,1\n',
+      'email addresses':
+        'Email Address,Confirmed,Primary,Updated On\nold@a.example,Yes,No,\nnora@a.example,Yes,Yes,\n',
+    },
+    h,
+  )!;
+  assert.deepEqual(
+    [c.name, c.job, c.town, c.mail, c.line],
+    [
+      'Nora Finch',
+      'Interior designer',
+      'Toronto',
+      'nora@a.example',
+      'I plan quiet rooms. "Less" is my rule.',
+    ],
+  );
+  assert.deepEqual(c.nets, {
+    web: 'https://nora.example',
+    behance: 'https://www.behance.net/nora',
+    x: 'https://x.com/norafinch',
+  });
+  assert.deepEqual(c.path, [
+    { y: '2020–now', t: 'Senior Interior Designer, Finch Rooms' },
+    { y: '2015–2019', t: 'Drafter, Old Co' },
+    { y: '2011–2014', t: 'BA Design, York University' },
+  ]);
+  assert.deepEqual(c.own, [{ t: 'Lighting' }, { t: 'Colour' }]);
+  assert.deepEqual(c.badge, ['Safe Sites']);
+  assert.equal(fromLinkedIn({ profile: 'a,b\n1,2' }, h), null);
+  for (const n of ['messages.csv', 'Connections.csv', 'x/Invitations.csv', 'Profile.csv.exe'])
+    assert.ok(!WANTED.test(n), n);
+  assert.ok(WANTED.test('Basic/Profile.csv'));
 });

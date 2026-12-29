@@ -1,4 +1,5 @@
 /* The little that a published page needs: tabs, share, save contact, message, report, follow and the owner's bar. */
+import './room.ts';
 import './tabs.ts';
 import './message.ts';
 import './report.ts';
@@ -7,6 +8,7 @@ import './assistant.ts';
 import './follow.ts';
 import './swipe.ts';
 import './parts.ts';
+import './posts.ts';
 import './ask.ts';
 import './show.ts';
 import './review.ts';
@@ -15,3 +17,9 @@ import './part.ts';
 import './thanks.ts';
 import './news.ts';
 import './order.ts';
+import './signs.ts';
+import './more.ts';
+import './playing.ts';
+import './lang.ts';
+import './calm.ts';
+import './tilt.ts';

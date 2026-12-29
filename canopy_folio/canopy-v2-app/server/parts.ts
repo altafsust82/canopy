@@ -54,14 +54,18 @@ export const partsOf = (l: Public): Part[] => {
     .map((b): Part => {
       const one = b.k === 'form' && b.l.length === 1 ? b.l[0] : undefined;
       const t = one?.t || TITLE[b.k];
-      const names = ['price', 'pack', 'high', 'file'].includes(b.k)
+      const names = ['price', 'pack', 'high', 'file', 'home', 'shop', 'gig', 'week', 'cred'].includes(b.k)
         ? b.l
             .map((x) => x.t)
             .filter(Boolean)
             .slice(0, 3)
             .join(', ')
         : '';
-      const w = b.k === 'high' ? b.l[0]!.w : undefined;
+      const w = ['high', 'home', 'shop'].includes(b.k)
+        ? b.l.find((x) => x.w)?.w
+        : b.k === 'swap'
+          ? b.l[0]!.b
+          : undefined;
       return {
         key: PART[b.k],
         id: PART[b.k],

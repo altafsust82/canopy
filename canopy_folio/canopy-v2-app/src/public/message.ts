@@ -1,7 +1,7 @@
 /* Message: a small sheet over the page. The address #message opens it too. */
 import { hit, post } from './dom.ts';
 import type { Refused } from './dom.ts';
-import { about as who, E, prepared } from './sheet.ts';
+import { about as who, E, goOn, prepared } from './sheet.ts';
 import { forget, half, keepHalf } from './later.ts';
 import { came, camp, event } from './visits.ts';
 
@@ -52,6 +52,19 @@ if (box) {
       history.replaceState(null, '', location.pathname);
     }
   });
+  /* the tick for one reminder shows once there is an email to send it to */
+  const tick = f.querySelector<HTMLElement>('[data-half]');
+  if (tick) {
+    const nudge = field('nudge')!;
+    const mail = () => /^\S+@\S+\.\S+$/.test(field('reply')!.value.trim());
+    const ask = (off?: true) =>
+      void post('/api/half', {
+        ...{ to: f.dataset.to, reply: field('reply')!.value.trim(), name: field('name')!.value },
+        ...(off ? { off } : {}),
+      }).catch(() => {});
+    f.addEventListener('input', () => (tick.hidden = !mail()));
+    nudge.addEventListener('change', () => mail() && ask(nudge.checked ? undefined : true));
+  }
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (btn.disabled) {
@@ -77,7 +90,7 @@ if (box) {
       sent = true;
       forget();
       const to = v('reply').trim();
-      const n = box.querySelector('h2')!.textContent.replace(/^Message /, '');
+      const n = f.dataset.n || who().n;
       f.innerHTML =
         '<h2 id="mh" tabindex="-1">Message sent</h2><p></p><button type="button" class="b mx">Done</button>';
       f.querySelector('p')!.textContent = n + ' can reply to ' + to + '.';
@@ -89,6 +102,7 @@ if (box) {
           `<a class="b" href="${E(b.u)}" target="_blank" rel="noopener">${E(b.t!)}</a>`,
         );
         f.querySelector('button.b')!.className = 'lkt mx';
+        goOn(f, b);
       }
       const w = document.createElement('a');
       w.href = '/?like=' + encodeURIComponent(f.dataset.to!);

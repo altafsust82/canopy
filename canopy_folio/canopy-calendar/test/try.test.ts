@@ -25,7 +25,10 @@ test('the owner practises: the same answer as a client gets, and the calendar is
   assert.equal(r.json.start, start);
   assert.equal(r.json.status, 'ok');
   assert.equal(r.json.price, 40);
-  assert.deepEqual([r.json.tried.open, r.json.tried.sum, r.json.tried.by, r.json.tried.own], [true, 0, '', null]);
+  assert.deepEqual(
+    [r.json.tried.open, r.json.tried.sum, r.json.tried.by, r.json.tried.own],
+    [true, 0, '', null],
+  );
   assert.equal(r.json.tried.client.rows[0][1], 'Lesson');
   assert.doesNotMatch(JSON.stringify(r.json.tried), /cal\/b\//, 'no link to a booking that is not there');
   assert.deepEqual(all(), was);

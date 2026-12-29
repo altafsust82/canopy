@@ -7,8 +7,13 @@ import { I, since, svg } from './icons.ts';
 import { rowOf, type Row } from './nets.ts';
 import { phoneOk } from './page.ts';
 import { S } from './state.ts';
+import { tieHint } from './ties.ts';
 import { askList } from './asks.ts';
+import { priceHelp } from './mind.ts';
+import { heatRow, keepRow, kept, readWords } from './bits.ts';
 import { readyFor } from '../forms.ts';
+import { CURRENCIES, LENS } from '../reads.ts';
+import { fitting, NEED, NEWER, newerLack, newerWords, type Newer } from './extra2.ts';
 
 /** `how`: 1 several lines, 'on' a switch, and the ones that need more than typing. */
 export type Field = [
@@ -16,10 +21,23 @@ export type Field = [
   words: string,
   longest: number,
   example: string,
-  how?: 1 | 'on' | 'url' | 'when' | 'stars' | 'file' | 'group' | 'asks' | 'pic',
+  how?:
+    | 1
+    | 'on'
+    | 'url'
+    | 'when'
+    | 'stars'
+    | 'file'
+    | 'group'
+    | 'asks'
+    | 'pic'
+    | 'photo'
+    | 'clock'
+    | 'day'
+    | [value: string, words: string][],
 ];
 
-type Extra = {
+export type Extra = {
   name: string;
   /** One row of it: "price", "question". */
   one: string;
@@ -29,6 +47,7 @@ type Extra = {
 };
 const at = (k: BlockKind, f: string): number => Rules.BLOCKS[k].f[f]!;
 export const EXTRA: Record<BlockKind, Extra> = {
+  ...NEWER,
   price: {
     name: 'Prices',
     one: 'price',
@@ -51,6 +70,7 @@ export const EXTRA: Record<BlockKind, Extra> = {
       ['t', 'Name', at('pack', 't'), 'Half day'],
       ['p', 'Price', at('pack', 'p'), 'From 400'],
       ['d', 'What is included? One on each line', at('pack', 'd'), '4 hours together\n60 photos', 1],
+      ['u', 'Can people join somewhere else? (optional)', at('pack', 'u'), 'patreon.com/you', 'url'],
       ['b', 'Mark it “Most chosen”', 1, 'Only if it is true.', 'on'],
       ['s', 'Full for now', 1, 'People can put their name on a waiting list.', 'on'],
     ],
@@ -148,10 +168,17 @@ export const EXTRA: Record<BlockKind, Extra> = {
     name: 'Latest posts',
     one: 'channel',
     icon: 'M6 18.500h.01M5.500 12a6.500 6.500 0 0 1 6.500 6.500M5.500 6A12.500 12.500 0 0 1 18 18.500',
-    hint: 'Your newest videos, episodes or articles, by themselves. Works with YouTube, podcasts, blogs, Bluesky, Mastodon, GitHub, ORCID, Apple Music and Dribbble.',
+    hint: 'Your newest videos, episodes or articles, by themselves. Works with YouTube, podcasts, blogs, Bluesky, Mastodon, GitHub, ORCID, Pinterest, Apple Music and Dribbble.',
     f: [
       ['u', 'Address of your channel, blog or podcast', at('feed', 'u'), 'youtube.com/@you', 'url'],
       ['t', 'Name people see (optional)', at('feed', 't'), 'My videos'],
+      [
+        'b',
+        'Most watched first',
+        1,
+        'The one people watched most in two months goes on top. Works with YouTube, which counts in public.',
+        'on',
+      ],
     ],
   },
   wall: {
@@ -212,6 +239,13 @@ export const EXTRA: Record<BlockKind, Extra> = {
     f: [
       ['t', 'Title', at('news', 't'), 'News from the studio'],
       ['d', 'What do they get? (optional)', at('news', 'd'), 'New work and free days, about once a month', 1],
+      [
+        'u',
+        'Do you write elsewhere? Show the latest one (optional)',
+        at('news', 'u'),
+        'you.substack.com',
+        'url',
+      ],
     ],
   },
   give: {
@@ -258,10 +292,28 @@ export const EXTRA: Record<BlockKind, Extra> = {
 };
 /** The shelf, by what somebody wants to do. The ones most people want come first. */
 const SHELF: [string, BlockKind[]][] = [
-  ['Get work', ['form', 'price', 'pack', 'ask', 'place', 'count']],
-  ['Show what you do', ['video', 'feed', 'high', 'num', 'file', 'note', 'kit']],
-  ['Be trusted', ['say', 'rate', 'seen']],
-  ['Stay in touch', ['news', 'wall', 'tip', 'give']],
+  ['Get work', ['form', 'price', 'pack', 'calc', 'area', 'ask', 'place', 'count']],
+  [
+    'Show what you do',
+    [
+      'shop',
+      'gig',
+      'swap',
+      'video',
+      'feed',
+      'high',
+      'home',
+      'week',
+      'demo',
+      'num',
+      'solid',
+      'file',
+      'note',
+      'kit',
+    ],
+  ],
+  ['Be trusted', ['say', 'rate', 'cred', 'seen', 'edge', 'pals']],
+  ['Stay in touch', ['news', 'club', 'wall', 'tip', 'cash', 'give']],
 ];
 
 export const isKind = (k: string): k is BlockKind => Object.hasOwn(EXTRA, k);
@@ -284,48 +336,66 @@ const words = (k: BlockKind, x: Bit): Row => {
           minute: '2-digit',
         })
       : '';
-  const [a, b] = {
-    price: [x.t, [x.p, x.g].filter(Boolean).join(', ')],
-    pack: [
-      x.t,
-      [x.p, x.s ? 'full, with a waiting list' : x.b ? 'most chosen' : ''].filter(Boolean).join(', '),
-    ],
-    ask: [x.t, x.d],
-    video: [x.t || 'Video', Rules.videoOf(x.u || '')?.from],
-    file: [
-      x.t,
-      [x.f?.endsWith('.pdf') ? 'PDF' : 'Sound', x.b ? 'asks for a name first' : '']
-        .filter(Boolean)
-        .join(', '),
-    ],
-    say: [x.t, x.d],
-    seen: [x.t, x.u ? 'With a link' : ''],
-    count: [x.t, when(x.at)],
-    place: [x.t || x.d, x.t ? x.d : x.h],
-    form: [x.t, ((n) => (n === 1 ? '1 question' : n + ' questions'))(Rules.asks(x.q || '').length)],
-    feed: [
-      x.t || short(x.u),
-      ((s) =>
-        s
-          ? `Not answering${s.good ? ', last list from ' + since(s.good).toLowerCase() : ''}`
-          : x.t
-            ? short(x.u)
-            : '')(S.page?.alive?.stuck?.find((s) => s.u === x.u)),
-    ],
-    wall: [x.t, ''],
-    num: [x.v, x.t],
-    high: [x.t, x.d],
-    note: [x.t || (x.c ? 'Code' : 'Text'), x.d],
-    news: [x.t, x.d],
-    give: [x.t, [Rules.tipTo(x.u || '')?.from, x.g ? 'goal ' + x.g : ''].filter(Boolean).join(', ')],
-    rate: [x.s, [x.v && x.v + ' stars', x.n && x.n + ' reviews'].filter(Boolean).join(', ')],
-    kit: [x.s, [x.f && x.f + ' followers', x.v && x.v + ' views'].filter(Boolean).join(', ')],
-    tip: [
-      x.t || Rules.tipTo(x.u || '')?.from,
-      [Rules.tipTo(x.u || '')?.from, x.a].filter(Boolean).join(', '),
-    ],
-  }[k];
+  const isNew = (x: BlockKind): x is Newer => Object.hasOwn(NEWER, x);
+  const [a, b] = isNew(k)
+    ? newerWords(k, x)
+    : {
+        price: [x.t, [x.p, x.g].filter(Boolean).join(', ')],
+        pack: [
+          x.t,
+          [x.p, x.s ? 'full, with a waiting list' : x.b ? 'most chosen' : ''].filter(Boolean).join(', '),
+        ],
+        ask: [x.t, x.d],
+        video: [x.t || 'Video', Rules.videoOf(x.u || '')?.from],
+        file: [
+          x.t,
+          [x.f?.endsWith('.pdf') ? 'PDF' : 'Sound', x.b ? 'asks for a name first' : '']
+            .filter(Boolean)
+            .join(', '),
+        ],
+        say: [x.t, x.d],
+        seen: [x.t, x.u ? 'With a link' : ''],
+        count: [x.t, when(x.at)],
+        place: [x.t || x.d, x.t ? x.d : x.h],
+        form: [x.t, ((n) => (n === 1 ? '1 question' : n + ' questions'))(Rules.asks(x.q || '').length)],
+        feed: [
+          x.t || short(x.u),
+          ((s) =>
+            s
+              ? `Not answering${s.good ? ', last list from ' + since(s.good).toLowerCase() : ''}`
+              : x.t
+                ? short(x.u)
+                : '')(S.page?.alive?.stuck?.find((s) => s.u === x.u)),
+        ],
+        wall: [x.t, ''],
+        num: [x.v, x.t],
+        high: [x.t, x.d],
+        note: [x.t || (x.c ? 'Code' : 'Text'), x.d],
+        news: [x.t, x.d],
+        give: [x.t, [Rules.tipTo(x.u || '')?.from, x.g ? 'goal ' + x.g : ''].filter(Boolean).join(', ')],
+        rate: [x.s, [x.v && x.v + ' stars', x.n && x.n + ' reviews'].filter(Boolean).join(', ')],
+        kit: [x.s, [x.f && x.f + ' followers', x.v && x.v + ' views'].filter(Boolean).join(', ')],
+        tip: [
+          x.t || Rules.tipTo(x.u || '')?.from,
+          [Rules.tipTo(x.u || '')?.from, x.a].filter(Boolean).join(', '),
+        ],
+      }[k as Exclude<BlockKind, Newer>];
   return [a || '', (b || '').slice(0, 60), 0, ''];
+};
+
+/** Four that suit this work are in sight. The rest is behind four plain words, so nobody has to read thirty names. */
+const shelf = (): string => {
+  const tiles = (l: BlockKind[]) =>
+    `<div class="xts">${l.map((k) => `<button data-xk="${k}"><i>${svg(EXTRA[k].icon, 27, 1.7)}</i>${EXTRA[k].name}</button>`).join('')}</div>`;
+  const best = fitting(S.job).filter((k) => !blockOf(k));
+  return `${best.length ? `<h3>Good for your work</h3><div class="xtb">${best.map((k) => `<button data-xk="${k}"><i>${svg(EXTRA[k].icon, 25, 1.8)}</i><span><b>${EXTRA[k].name}</b><small>${EXTRA[k].hint.split('. ')[0]!.replace(/\.$/, '')}.</small></span></button>`).join('')}</div>` : ''}<h3>Everything you can add</h3>${SHELF.map(
+    ([t, l]) => {
+      const left = l.filter((k) => !blockOf(k));
+      return left.length
+        ? `<details class="pss xsh"><summary><b>${t}</b><small>${left.length}</small>${svg('M6 9.500l6 6 6-6', 20, 2.2)}</summary>${tiles(left)}</details>`
+        : '';
+    },
+  ).join('')}`;
 };
 
 export const extraTab = (): string => {
@@ -336,22 +406,16 @@ export const extraTab = (): string => {
           S.extra.map((b): Row => [
             EXTRA[b.k].name,
             (b.l.length === 1 ? '1 ' + EXTRA[b.k].one : b.l.length + ' ' + EXTRA[b.k].one + 's') +
-              (b.lock ? ', behind a code' : ''),
+              (b.lock ? ', behind a code' : '') +
+              readWords(b.k),
             0,
             '',
             svg(b.lock ? I.lock : EXTRA[b.k].icon, 22, 1.9),
           ]),
           'extra',
-        )}`
+        )}${heatRow()}`
       : ''
-  }${SHELF.map(([t, l]) => {
-    const left = l.filter((k) => !blockOf(k));
-    return left.length
-      ? `<h3>${t}</h3><div class="xts">${left
-          .map((k) => `<button data-xk="${k}"><i>${svg(EXTRA[k].icon, 27, 1.7)}</i>${EXTRA[k].name}</button>`)
-          .join('')}</div>`
-      : '';
-  }).join('')}`;
+  }${kept()}${shelf()}${lenses()}`;
 };
 
 /** What only one kind of part has: the words after a request, and what the guest book never shows. */
@@ -359,19 +423,63 @@ const more1 = (k: BlockKind): string => {
   const box = (f: string, words: string, v: string, n: number, ph: string, more = '') =>
     `<label class="nf hr"><span>${words}</span><input data-by="${f}" maxlength="${n}" value="${esc(v)}" placeholder="${ph}"${more}></label>`;
   if (k === 'form')
-    return `<details class="pss"${S.bye.d || S.bye.t ? ' open' : ''}><summary>${svg(I.chat, 22, 1.9)}<b>What people see after they send</b></summary>${box('d', 'Your words (optional)', S.bye.d || '', 300, 'Thank you. I answer within a day.')}${box('t', 'Words on a button (optional)', S.bye.t || '', 40, 'See my work')}${box('u', 'Where the button leads', S.bye.u || '', 300, 'yoursite.com/work', ' inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"')}<p class="err" id="byx" role="alert"></p></details>`;
+    return `<details class="pss"${S.bye.d || S.bye.t ? ' open' : ''}><summary>${svg(I.chat, 22, 1.9)}<b>What people see after they send</b></summary>${box('d', 'Your words (optional)', S.bye.d || '', 300, 'Thank you. I answer within a day.')}${box('t', 'Words on a button (optional)', S.bye.t || '', 40, 'See my work')}${box('u', 'Where the button leads', S.bye.u || '', 300, 'yoursite.com/work', ' inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"')}<label class="tg ms"><span><b>Take them there by themselves</b><small>After a few seconds, so they can read your words first.</small></span><input type="checkbox" role="switch" data-byg${S.bye.g ? ' checked' : ''}></label><p class="err" id="byx" role="alert"></p></details>`;
   if (k === 'wall') {
     const w = S.page?.wait || 0;
     return `<button class="adx sol" data-a="notes">${svg(I.chat, 20, 2)}${w ? `Read what is waiting (${w})` : 'Read all notes'}</button><label class="nf hr"><span>Words that are never allowed (optional)</span><input data-f="ban" maxlength="600" value="${esc(S.ban)}" placeholder="With commas between them"></label>`;
   }
   if (k === 'price')
-    return `<label class="tg ms"><span><b>People can order from it</b><small>They tap what they want and send it to you ${S.wa && phoneOk() ? 'on WhatsApp' : 'as a message'}. Nothing is sold before you answer.</small></span><input type="checkbox" role="switch" data-c="order"${S.order ? ' checked' : ''}></label>`;
+    return `<label class="tg ms"><span><b>People can order from it</b><small>They tap what they want and send it to you ${S.wa && phoneOk() ? 'on WhatsApp' : 'as a message'}. Nothing is sold before you answer.</small></span><input type="checkbox" role="switch" data-c="order"${S.order ? ' checked' : ''}></label>${moneys()}${S.page?.live && S.order ? `<a class="adx sol" href="/${esc(S.page.slug)}/tables" target="_blank">${svg('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500H14zM18 18h2v2h-2z', 20, 2)}Codes for your tables</a>` : ''}`;
+  if (k === 'shop' || k === 'home' || k === 'pack') return moneys() + (k === 'pack' ? listed(k) : '');
+  if (k === 'note')
+    return `<label class="tg ms"><span><b>People can applaud</b><small>Three small buttons under your notes and projects. Only the number is kept.</small></span><input type="checkbox" role="switch" data-c="clap"${S.clap ? ' checked' : ''}></label>`;
   if (k === 'news')
     return `<button class="adx sol" data-a="news">${svg(I.two, 20, 2)}See who signed up</button>`;
-  if ((k === 'pack' || k === 'count') && blockOf(k)!.l.some((x) => x.s || (k === 'count' && x.b)))
-    return `<button class="adx sol" data-a="lists">${svg(I.two, 20, 2)}See who is on the list</button>`;
-  return '';
+  return listed(k);
 };
+const listed = (k: BlockKind): string =>
+  blockOf(k)!.l.some((x) => (k === 'pack' && x.s) || ((k === 'count' || k === 'gig') && x.b))
+    ? `<button class="adx sol" data-a="lists">${svg(I.two, 20, 2)}See who is on the list</button>`
+    : '';
+/** The owner says which money the prices are in. Only then can they show in another. */
+const moneys = (): string =>
+  `<label class="nf hr"><span>Also show prices in the visitor’s own money</span><select data-fx1><option value="">No, only as I wrote them</option>${[...new Set([Rules.moneyOf(S.cc), ...CURRENCIES])].map((c) => `<option value="${c}"${S.fx === c ? ' selected' : ''}>Yes, mine are in ${c}</option>`).join('')}</select></label>`;
+/** The whole list at once: from a page they have, or from a file. */
+const listIn = (k: BlockKind): string =>
+  `<details class="pss"><summary>${svg(I.paste, 22, 1.9)}<b>${k === 'gig' ? 'Bring your dates' : 'Bring a list you have'}</b></summary>${
+    k === 'price' || !S.user
+      ? ''
+      : `<label class="nf"><span>${k === 'gig' ? 'The page with your events' : 'Your shop'}</span><input id="gou" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="400" placeholder="${k === 'gig' ? 'eventbrite.com/o/you' : 'yourshop.com'}"></label><button class="btn w" data-a="goods">${k === 'gig' ? 'Look for dates' : 'Look for products'}</button><p class="hint">${k === 'gig' ? 'Works with Eventbrite, Luma, Songkick and most ticket pages.' : 'Works with Shopify and most shops. Etsy does not let programs in: use its file below.'}</p>`
+  }${k === 'price' ? priceHelp() : ''}<label class="fil">${svg('M12 15V4M7.500 8.500L12 4l4.500 4.500M5 19.500h14', 22, 1.9)}<b>Choose a file</b><input type="file" accept=".csv,.tsv,.txt,text/csv" data-csv="${k}" aria-label="Choose a list saved as CSV"></label><p class="hint">A list saved as CSV: from Excel, Google Sheets, ${k === 'shop' ? 'Shopify or Etsy' : k === 'gig' ? 'or your ticket site' : 'or your till'}. With names on top, such as ${k === 'gig' ? 'Event, Date, Time, Place' : 'Name, Price, Description, Group'}.</p><p class="err" id="gox" role="alert"></p></details>`;
+
+/** Less used, so it is folded up: an address of its own, days, countries, one link, and words for assistants. */
+const options = (k: BlockKind, b: Block): string => {
+  const w = b.when || {};
+  const url = S.page?.live ? S.page.url : '';
+  const set = [b.own, b.when, b.say].some(Boolean);
+  return `<details class="pss opx" data-opx${set ? ' open' : ''}><summary>${svg(I.eye, 22, 1.9)}<b>When it shows, and to whom</b></summary>${
+    b.lock
+      ? ''
+      : `<label class="tg ms"><span><b>Its own page</b><small>Your page shows one line that opens ${esc(url.replace(/^https?:\/\//, '') || 'your page')}/${PART[k]}</small></span><input type="checkbox" role="switch" data-ow="${k}"${b.own ? ' checked' : ''}></label>`
+  }<div class="two2"><label class="nf hr"><span>From this day</span><input type="date" data-wn="a" value="${w.a || ''}"></label><label class="nf hr"><span>Until this day</span><input type="date" data-wn="z" value="${w.z || ''}"></label></div><label class="nf hr"><span>Only in these countries (optional)</span><input data-wn="l" maxlength="60" autocapitalize="characters" autocomplete="off" value="${esc(w.l || '')}" placeholder="CA, US"></label><label class="nf hr"><span>Only through a link with this word (optional)</span><input data-wn="q" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false" value="${esc(w.q || '')}" placeholder="wedding"></label>${
+    w.q && url
+      ? `<div class="cpy2"><code>${esc(url.replace(/^https?:\/\//, ''))}?to=${esc(w.q)}</code><button data-cp="${esc(url)}?to=${esc(w.q)}">Copy</button></div>`
+      : ''
+  }<p class="hint">The country is a good guess, not a lock. For something private, use a code.</p><label class="nf hr"><span>Words only assistants see (optional)</span><input data-sy="${k}" maxlength="200" value="${esc(b.say || '')}" placeholder="${k === 'price' ? 'Prices are without tax' : 'What they should know about this part'}"></label></details>`;
+};
+/** The same page in another order, for somebody who looks for something else. */
+const lenses = (): string =>
+  S.page?.live && S.extra.length > 1
+    ? `<details class="pss xsh"><summary><b>One page, different people</b>${svg('M6 9.500l6 6 6-6', 20, 2.2)}</summary><p class="hint">The same page in another order. Give each group its own link.</p>${Object.entries(
+        LENS,
+      )
+        .map(
+          ([k, x]) =>
+            `<div class="cpy2"><code><b>${x.name}</b>${x.hint}</code><button data-cp="${esc(S.page!.url)}?lens=${k}" aria-label="Copy the link for ${x.name.toLowerCase()}">Copy</button></div>`,
+        )
+        .join('')}</details>`
+    : '';
+
 /** One part: its rows, and who may see it. */
 const one = (k: BlockKind): string => {
   const e = EXTRA[k];
@@ -393,7 +501,7 @@ const one = (k: BlockKind): string => {
     k === 'price' && n < 40
       ? `<details class="pss"><summary>${svg(I.paste, 22, 1.9)}<b>Paste a whole list</b></summary><p class="hint">One on each line, with the price at the end. A line on its own becomes a group.</p><textarea id="pp" rows="6" maxlength="8000" aria-label="Your price list" placeholder="CUTS&#10;Dry cut 30&#10;Cut and finish 45"></textarea><p class="err" id="ppx" role="alert"></p><button class="btn w" data-a="pastep">Sort them for me</button></details>`
       : ''
-  }${k === 'say' && n < 8 ? PASTE() : ''}${n ? more1(k) : ''}${
+  }${k === 'say' && n < 8 ? PASTE() : ''}${['price', 'shop', 'gig'].includes(k) && n < Rules.BLOCKS[k].max ? listIn(k) : ''}${n ? more1(k) : ''}${
     n
       ? `<label class="tg ms"><span><b>Only for people with a code</b><small>Others see that it is there, and nothing in it.</small></span><input type="checkbox" role="switch" data-lk="${k}"${b!.lock ? ' checked' : ''}></label>${
           b!.lock
@@ -403,7 +511,7 @@ const one = (k: BlockKind): string => {
           url && !S.page!.changed
             ? `<div class="cpy2"><code>${esc(url.replace(/^https?:\/\//, ''))}#${PART[k]}</code><button data-cp="${esc(url)}#${PART[k]}">Copy</button><button data-qp="${k}">QR code</button></div><p class="hint">Opens your page right at this part.</p>`
             : ''
-        }<button class="txt rmv" data-xr="${k}">Remove this part</button>`
+        }${options(k, b!)}${keepRow(k)}<button class="txt rmv" data-xr="${k}">Remove this part</button>`
       : ''
   }`;
 };
@@ -417,7 +525,9 @@ const local = (v?: string): string => {
   return t ? new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '';
 };
 const groups = (): string[] => [
-  ...new Set((blockOf('price')?.l || []).map((x) => x.g || '').filter(Boolean)),
+  ...new Set(
+    (blockOf(S.form?.k === 'shop' ? 'shop' : 'price')?.l || []).map((x) => x.g || '').filter(Boolean),
+  ),
 ];
 const QUESTIONS = [
   'How do I book?',
@@ -443,6 +553,16 @@ export const rowForm = (k: BlockKind): string => {
     const val = esc(v[key] || '');
     if (how === 'on')
       return `<label class="tg ms"><span><b>${title}</b><small>${ph}</small></span><input type="checkbox" role="switch" data-fmb="${key}"${v[key] ? ' checked' : ''}></label>`;
+    if (Array.isArray(how))
+      return `<label class="nf hr"><span>${title}</span><select data-fm="${key}">${how.map(([x, y]) => `<option value="${x}"${(v[key] || how[0]![0]) === x ? ' selected' : ''}>${y}</option>`).join('')}</select></label>`;
+    if (how === 'clock')
+      return `<label class="nf hr"><span>${title}</span><input type="datetime-local" data-fmc="${key}" value="${(v[key] || '').slice(0, 16)}"></label>`;
+    if (how === 'day')
+      return `<label class="nf hr"><span>${title}</span><input type="date" data-fmc="${key}" value="${v[key] || ''}"></label>`;
+    if (how === 'photo')
+      return v[key]
+        ? `<div class="gotf gop"><img alt="" src="${val}"><span><b>${title}</b><small>Saved</small></span><label class="vis">Change<input type="file" accept="image/*" data-fph="${key}" aria-label="${title}: choose another"></label></div>`
+        : `<label class="fil">${svg('M12 15V4M7.500 8.500L12 4l4.500 4.500M5 19.500h14', 22, 1.9)}<b>${title}</b><input type="file" accept="image/*" data-fph="${key}" aria-label="${title}"></label>`;
     if (how === 'when')
       return `<label class="nf hr"><span>${title}</span><input type="datetime-local" data-fmw="${key}" value="${local(v[key])}"></label>`;
     if (how === 'asks') return askList(F);
@@ -454,12 +574,12 @@ export const rowForm = (k: BlockKind): string => {
       return `<fieldset class="sts5"><legend>${title}</legend>${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-sr="${i}" aria-pressed="${v.r === String(i)}" class="${+(v.r || 0) >= i ? 'on' : ''}" aria-label="${i} ${i === 1 ? 'star' : 'stars'}">${svg(I.star, 30, 1.7)}</button>`).join('')}</fieldset>`;
     if (how === 'file')
       return v.f
-        ? `<div class="gotf">${svg(e.icon, 26, 1.8)}<span><b>${v.f.endsWith('.pdf') ? 'PDF' : 'Sound'} saved</b><small>${(+(v.n || 0) / 1e6).toFixed(1)} MB</small></span><label class="vis">Change<input type="file" accept=".pdf,.mp3,.m4a,application/pdf,audio/mpeg,audio/mp4" data-fup aria-label="Choose another file"></label></div>`
+        ? `<div class="gotf">${svg(e.icon, 26, 1.8)}<span><b>${v.f.endsWith('.pdf') ? 'PDF' : v.f.endsWith('.glb') ? '3D model' : 'Sound'} saved</b><small>${(+(v.n || 0) / 1e6).toFixed(1)} MB</small></span><label class="vis">Change<input type="file" accept="${takes(k)}" data-fup aria-label="Choose another file"></label></div>`
         : S.user
-          ? `<label class="fil" id="fup">${svg('M12 15V4M7.500 8.500L12 4l4.500 4.500M5 19.500h14', 22, 1.9)}<b>Choose a file</b><input type="file" accept=".pdf,.mp3,.m4a,application/pdf,audio/mpeg,audio/mp4" data-fup aria-label="Choose a PDF or a sound file"></label>`
+          ? `<label class="fil" id="fup">${svg('M12 15V4M7.500 8.500L12 4l4.500 4.500M5 19.500h14', 22, 1.9)}<b>Choose a ${k === 'solid' ? '3D ' : ''}file</b><input type="file" accept="${takes(k)}" data-fup aria-label="Choose a ${k === 'solid' ? 'GLB file' : 'PDF or a sound file'}"></label>`
           : `<div class="win"><p><b>Files need your account</b><small>They are kept there, so they work on every device. Continue to publish makes one. Then come back here.</small></p></div>`;
     const input = `<input data-fm="${key}" maxlength="${n}" placeholder="${esc(ph)}" value="${val}"${how === 'url' ? ' inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"' : ''}${how === 'group' ? ' list="grl"' : ''}>`;
-    return `<label class="nf hr"><span>${title}</span>${how === 1 ? `<textarea data-fm="${key}" rows="3" maxlength="${n}" placeholder="${esc(ph)}">${val}</textarea>` : input}</label>${
+    return `<label class="nf hr"><span>${title}</span>${how === 1 ? `<textarea data-fm="${key}" rows="3" maxlength="${n}" placeholder="${esc(ph)}">${val}</textarea>` : input}</label>${key === 'u' && S.form?.k === 'feed' ? `<div id="tin">${tieHint(v.u || '')}</div>` : ''}${
       how === 'group'
         ? `<datalist id="grl">${groups()
             .map((g) => `<option value="${esc(g)}">`)
@@ -485,12 +605,16 @@ export const rowForm = (k: BlockKind): string => {
           .map((q) => `<button data-qs="${esc(q)}">${svg(I.plus, 18, 2.6)}<span>${esc(q)}</span></button>`)
           .join('')}</div>`
       : ''
-  }${k === 'say' && (F.i as number) < 0 && !blockOf('say') && !v.d ? PASTE() : ''}${(k === 'file' && !S.user ? e.f.slice(0, 1) : k === 'high' && !S.work.length ? e.f.slice(0, 1) : e.f).map(box).join('')}<p class="err" id="fx1" role="alert"></p>${(F.i as number) >= 0 ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
+  }${k === 'say' && (F.i as number) < 0 && !blockOf('say') && !v.d ? PASTE() : ''}${((k === 'file' || k === 'solid') && !S.user ? e.f.slice(0, 1) : k === 'high' && !S.work.length ? e.f.slice(0, 1) : e.f).map(box).join('')}<p class="err" id="fx1" role="alert"></p>${(F.i as number) >= 0 ? `<button class="txt rmv" data-a="formx">Remove</button>` : ''}`;
 };
+
+const takes = (k: BlockKind): string =>
+  k === 'solid' ? '.glb,model/gltf-binary' : '.pdf,.mp3,.m4a,application/pdf,audio/mpeg,audio/mp4';
 
 /** What is still missing, in plain words, and the field it is about. */
 export const lacking = (k: BlockKind, v: Bit): [string, string] | null => {
   const no: Partial<Record<BlockKind, Record<string, string>>> = {
+    ...NEED,
     price: { t: 'Say what it is.' },
     pack: { t: 'Give it a name.' },
     ask: { t: 'Write the question.', d: 'Write your answer.' },
@@ -519,6 +643,7 @@ export const lacking = (k: BlockKind, v: Bit): [string, string] | null => {
   for (const f of Rules.BLOCKS[k].need) {
     if (!v[f]) return [f, no[k]?.[f] || 'Something is missing.'];
   }
+  if (Object.hasOwn(NEWER, k)) return newerLack(k as Newer, v);
   if (k === 'video' && !Rules.videoOf(v.u!))
     return [
       'u',

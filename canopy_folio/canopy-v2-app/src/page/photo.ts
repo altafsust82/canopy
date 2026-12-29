@@ -3,6 +3,8 @@ import { hue } from './colour.ts';
 import { badges, extras, EXTRAS_CSS, service } from './extras.ts';
 import { E, HR, ICONS, mark } from './html.ts';
 import { lettering, PILL, pill } from './lettering.ts';
+import { airCss, airHtml } from './air.ts';
+import { sticksHtml } from './stick.ts';
 import { job, network, profiles } from './library.ts';
 import { contactCard, direct, networkNamed, NO_TOWN, person, social, wayTo } from './person.ts';
 import { shade } from './shade.ts';
@@ -173,7 +175,7 @@ export const drawPhoto = (host: HTMLElement, name: string, me: Me, opt: Options)
   const body =
     icons +
     `<div class="bd"><div class="act${acts.length ? ' two' : ''}">${main}</div>` +
-    badges(E, me) +
+    badges(E, me, real) +
     book +
     write +
     starred +
@@ -207,7 +209,8 @@ export const drawPhoto = (host: HTMLElement, name: string, me: Me, opt: Options)
     shape(me) +
     skin(me) +
     PILL +
-    lettering(me.font);
+    lettering(me.font) +
+    airCss(me, real);
   const cls =
     'fnt' + (opt.card ? ' card' : '') + (live ? ' live' : '') + (brief && !opt.card ? ' brief' : '');
   const style =
@@ -218,7 +221,7 @@ export const drawPhoto = (host: HTMLElement, name: string, me: Me, opt: Options)
   host.dataset.look = 'photo';
   const html =
     `<style>${css}</style><div class="w"><div class="${cls}" style="${style}">` +
-    `${aim(head + (opt.card ? '' : (top === 'rail' && !icons ? `<p class="vt1" aria-hidden="true">${E(me.un ? '@' + me.un : n)}</p>` : '') + body), me)}</div></div>`;
+    `${aim(head + (opt.card ? '' : (top === 'rail' && !icons ? `<p class="vt1" aria-hidden="true">${E(me.un ? '@' + me.un : n)}</p>` : '') + body), me)}${airHtml(me, tint.g1, tint.g2)}${opt.card ? '' : sticksHtml(E, me, !!opt.real)}</div></div>`;
   if (put) put(root, html);
   else root.innerHTML = html;
   if (!real) root.querySelector<HTMLElement>('.w')!.inert = true;

@@ -25,7 +25,7 @@ const page = (draft: object) => {
   return { page: html(l, about), data: JSON.stringify(json(l, about)) };
 };
 
-test('there are 39 looks', () => assert.equal(new Set(LOOKS).size, 39));
+test('there are 42 looks', () => assert.equal(new Set(LOOKS).size, 42));
 
 test('every look is a finished page with only a name and one link', () => {
   for (const look of LOOKS) {

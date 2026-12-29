@@ -70,7 +70,10 @@ export const keep = async (db: DatabaseSync, dir: string, now = Date.now(), seco
   fs.renameSync(file + '.part', file);
   if (second) {
     fs.mkdirSync(second, { recursive: true });
-    fs.copyFileSync(file, path.join(second, path.basename(file)));
+    /* whole or not at all: nobody finds half a copy under its real name */
+    const whole = path.join(second, path.basename(file));
+    fs.copyFileSync(file, whole + '.part');
+    fs.renameSync(whole + '.part', whole);
   }
   for (const w of second ? [to, second] : [to]) {
     for (const f of fs.readdirSync(w)) {

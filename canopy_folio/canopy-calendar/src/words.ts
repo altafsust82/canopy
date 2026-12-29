@@ -31,6 +31,11 @@ export type Words = {
   worth: string;
   until: string;
   giftOpen: string;
+  /** For somebody who started a booking and asked for one reminder. */
+  half: string;
+  halfLead: string;
+  halfOpen: string;
+  halfWhy: string;
   /** Short lines for a text message. */
   sNew: string;
   sAsk: string;
@@ -45,6 +50,10 @@ export type Words = {
 };
 export const WORDS: Record<Lang, Words> = {
   en: {
+    half: 'You didn’t finish your booking',
+    halfLead: 'You started a booking and asked us to remind you once. Nothing is booked yet.',
+    halfOpen: 'Finish my booking',
+    halfWhy: 'You asked for this reminder on the booking page. There is no second one.',
     ...{ hi: 'Hello {name},', new: 'You’re booked', ask: 'Your request was sent' },
     ...{ yes: 'Your booking is confirmed', moved: 'Your booking has a new time' },
     ...{ off: 'Your booking is cancelled', soon: 'A reminder of your booking' },
@@ -66,6 +75,10 @@ export const WORDS: Record<Lang, Words> = {
     },
   },
   fr: {
+    half: 'Votre réservation n’est pas terminée',
+    halfLead: 'Vous avez commencé une réservation et demandé un seul rappel. Rien n’est encore réservé.',
+    halfOpen: 'Terminer ma réservation',
+    halfWhy: 'Vous avez demandé ce rappel sur la page de réservation. Il n’y en aura pas d’autre.',
     ...{ hi: 'Bonjour {name},', new: 'C’est réservé', ask: 'Votre demande est envoyée' },
     ...{ yes: 'Votre réservation est confirmée', moved: 'Votre réservation a changé d’heure' },
     ...{ off: 'Votre réservation est annulée', soon: 'Rappel de votre réservation' },
@@ -89,6 +102,10 @@ export const WORDS: Record<Lang, Words> = {
     },
   },
   es: {
+    half: 'No has terminado tu reserva',
+    halfLead: 'Empezaste una reserva y pediste un solo recordatorio. Todavía no hay nada reservado.',
+    halfOpen: 'Terminar mi reserva',
+    halfWhy: 'Pediste este recordatorio en la página de reservas. No habrá otro.',
     ...{ hi: 'Hola, {name}:', new: 'Reserva hecha', ask: 'Tu solicitud se ha enviado' },
     ...{ yes: 'Tu reserva está confirmada', moved: 'Tu reserva tiene una nueva hora' },
     ...{ off: 'Tu reserva está cancelada', soon: 'Recordatorio de tu reserva' },
@@ -119,6 +136,11 @@ export const WORDS: Record<Lang, Words> = {
     },
   },
   de: {
+    half: 'Ihre Buchung ist noch nicht fertig',
+    halfLead:
+      'Sie haben eine Buchung begonnen und um eine einzige Erinnerung gebeten. Es ist noch nichts gebucht.',
+    halfOpen: 'Buchung abschließen',
+    halfWhy: 'Sie haben diese Erinnerung auf der Buchungsseite gewünscht. Es kommt keine zweite.',
     ...{ hi: 'Hallo {name},', new: 'Ihr Termin ist gebucht', ask: 'Ihre Anfrage ist unterwegs' },
     ...{ yes: 'Ihr Termin ist bestätigt', moved: 'Ihr Termin hat eine neue Zeit' },
     ...{ off: 'Ihr Termin ist abgesagt', soon: 'Erinnerung an Ihren Termin' },
@@ -142,6 +164,10 @@ export const WORDS: Record<Lang, Words> = {
     },
   },
   pt: {
+    half: 'A sua reserva não está terminada',
+    halfLead: 'Começou uma reserva e pediu um único lembrete. Ainda não há nada reservado.',
+    halfOpen: 'Terminar a minha reserva',
+    halfWhy: 'Pediu este lembrete na página de reservas. Não haverá outro.',
     ...{ hi: 'Olá, {name},', new: 'Reserva feita', ask: 'O seu pedido foi enviado' },
     ...{ yes: 'A sua reserva está confirmada', moved: 'A sua reserva tem um novo horário' },
     ...{ off: 'A sua reserva foi cancelada', soon: 'Lembrete da sua reserva' },
@@ -162,6 +188,10 @@ export const WORDS: Record<Lang, Words> = {
     ...{ sOpen: 'Mudar ou cancelar: {link}', event: '{what} com {who}' },
   },
   hi: {
+    half: 'आपकी बुकिंग अधूरी है',
+    halfLead: 'आपने बुकिंग शुरू की थी और एक बार याद दिलाने को कहा था। अभी कुछ बुक नहीं हुआ है।',
+    halfOpen: 'मेरी बुकिंग पूरी करें',
+    halfWhy: 'आपने बुकिंग पेज पर यह याद दिलाने को कहा था। दूसरा संदेश नहीं आएगा।',
     ...{ hi: 'नमस्ते {name},', new: 'आपकी बुकिंग हो गई', ask: 'आपका अनुरोध भेज दिया गया' },
     ...{ yes: 'आपकी बुकिंग पक्की हो गई', moved: 'आपकी बुकिंग का समय बदल गया' },
     ...{ off: 'आपकी बुकिंग रद्द हो गई', soon: 'आपकी बुकिंग का रिमाइंडर' },
@@ -182,6 +212,10 @@ export const WORDS: Record<Lang, Words> = {
     ...{ sOpen: 'बदलें या रद्द करें: {link}', event: '{what}, {who} के साथ' },
   },
   id: {
+    half: 'Pemesanan Anda belum selesai',
+    halfLead: 'Anda memulai pemesanan dan meminta satu pengingat. Belum ada yang dipesan.',
+    halfOpen: 'Selesaikan pemesanan saya',
+    halfWhy: 'Anda meminta pengingat ini di halaman pemesanan. Tidak ada yang kedua.',
     ...{ hi: 'Halo {name},', new: 'Reservasi Anda berhasil', ask: 'Permintaan Anda sudah dikirim' },
     ...{ yes: 'Reservasi Anda dikonfirmasi', moved: 'Waktu reservasi Anda berubah' },
     ...{ off: 'Reservasi Anda dibatalkan', soon: 'Pengingat reservasi Anda' },

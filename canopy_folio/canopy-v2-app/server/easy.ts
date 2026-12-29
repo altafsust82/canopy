@@ -16,6 +16,7 @@ export const easy = (l: Public, o: About): string => {
   const mail = l.facts.find((f) => f[0] === 'Email')?.[1];
   const forms = open(l, 'form').filter((x) => asks(x.q!).length);
   const lists = [...open(l, 'pack').filter((x) => x.s), ...open(l, 'count').filter((x) => x.b)];
+
   const shut = j.private_parts?.length || open(l, 'file').some((x) => x.b);
   const body = [
     `<header>${l.photo ? `<img src="${E(l.photo)}" alt="${E(l.name)}">` : ''}<h1>${E(l.name)}</h1><p>${E(at(l))}</p>${j.status ? `<p><b>${E(j.status)}</b></p>` : ''}${l.line ? `<p>${E(l.line)}</p>` : ''}</header>`,
@@ -133,6 +134,92 @@ export const easy = (l: Public, o: About): string => {
             `<p>${E(x.t!)}${x.d ? '. ' + E(x.d) : ''}</p><a href="${E(o.url)}#news">Sign up on the full page</a>`,
         )
         .join(''),
+    ),
+    part(
+      'Homes',
+      list(
+        (j.homes || []).map(
+          (x) =>
+            row(
+              x.name,
+              [x.price, x.state === 'free' ? '' : x.state].filter(Boolean).join(', '),
+              [x.where, x.about].filter(Boolean).join('\n'),
+            ) + (x.url ? ' ' + link(x.url, 'Details') : ''),
+        ),
+      ),
+    ),
+    part(
+      'Dates',
+      list(
+        (j.dates || []).map(
+          (x) =>
+            row(
+              x.name,
+              new Date(x.when_local + 'Z').toUTCString().slice(0, 22) + (x.where ? ', ' + x.where : ''),
+              x.about,
+            ) +
+            (x.sign_up ? `<a href="#list" data-list="${E(x.name || '')}">I am coming</a>` : '') +
+            (x.tickets ? ' ' + link(x.tickets, 'Tickets') : ''),
+        ),
+      ),
+    ),
+    part(
+      'Shop',
+      list(
+        (j.shop || []).map(
+          (x) =>
+            row(x.name, x.sold_out ? 'Sold out' : x.price, x.about) +
+            (x.url && !x.sold_out ? ' ' + link(x.url, x.paid_link ? 'Buy (paid link)' : 'Buy') : ''),
+        ),
+      ),
+    ),
+    part('Course', list((j.course || []).map((x) => row(x.lesson, x.when, x.about)))),
+    part(
+      'Licences',
+      list(
+        (j.licences || []).map(
+          (x) =>
+            row(
+              x.name,
+              [x.from, x.number && 'No. ' + x.number, x.valid_until && 'until ' + x.valid_until]
+                .filter(Boolean)
+                .join(', '),
+            ) + (x.check_at ? ' ' + link(x.check_at, 'Check it there') : ''),
+        ),
+      ),
+    ),
+    part('Where I work', j.works_in ? `<p>${E(j.works_in)}</p>` : ''),
+    part(
+      'What it costs, roughly',
+      list(
+        (j.estimate || []).map((x) =>
+          row(
+            x.question,
+            '',
+            x.choices
+              .map(
+                (c) => `${c.choice}: ${c.from === c.to ? c.from : c.from + ' to ' + c.to} ${x.money || ''}`,
+              )
+              .join('\n'),
+          ),
+        ),
+      ),
+    ),
+    part(
+      'Groups',
+      list(
+        (j.groups || []).map((x) =>
+          link(/^https?:/i.test(x.url!) ? x.url! : 'https://' + x.url, x.name || x.on),
+        ),
+      ),
+    ),
+    part(
+      'Recommended people',
+      list((j.recommends || []).map((x) => link(x.url, x.name) + (x.why ? `<p>${E(x.why)}</p>` : ''))),
+    ),
+    part(
+      'Things to try and ways to pay',
+      j.demos || j.pay_directly ? `<p>Open these on the <a href="/${o.un}?easy=0">full page</a>.</p>` : '',
     ),
     part('Links', list(accounts(l).map((x) => link(x.url, x.name)))),
     part(

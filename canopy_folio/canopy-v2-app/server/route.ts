@@ -3,22 +3,40 @@ import fs from 'node:fs';
 import type { IncomingMessage as Req, ServerResponse as Res } from 'node:http';
 import path from 'node:path';
 import { E } from '../src/page/index.ts';
+import { parcelPage } from './parcels.ts';
+import * as ucp from './ucp.ts';
 import * as agent from './agent.ts';
+import * as terms from './terms.ts';
+import * as schema from './schema.ts';
 import * as concierge from './concierge.ts';
 import { id } from './auth.ts';
-import { pub, type Kept, type Public } from './clean.ts';
+import { stockPic, usage } from './stock.ts';
+import { acting, after, before, managed, noted } from './care.ts';
+import { pub, str, type Kept, type Public } from './clean.ts';
+import { joined, joinPage, reportPage } from './invite.ts';
 import { badge, cv, idea, ideas, picks } from './club.ts';
 import { csv, zip } from './export.ts';
+import { pressKit } from './press.ts';
 import { label } from './label.ts';
 import { easy } from './easy.ts';
+import type { BlockKind } from '../src/types.ts';
+import * as prog from './programs.ts';
+import { landOf, ownPart } from './seen.ts';
 import { health, statusPage } from './health.ts';
 import * as site from './pages.ts';
 import { partFor } from './parts.ts';
 import { shortOf } from './shorts.ts';
 import * as R from './render.ts';
-import type { Sub } from './letters.ts';
+import { waysOf, type Sub } from './letters.ts';
+import { books, inTongue, pieceIn, tongueOf } from './lang.ts';
 import { signed } from './locker.ts';
-import type { LiveRow, Message } from './store.ts';
+import { draftOf } from './rooms.ts';
+import { enough, mapPage, world } from './map.ts';
+import { directoryJson, directoryPage } from './directory.ts';
+import { printPage } from './print.ts';
+import { gonePage } from './gone.ts';
+import { TONGUES } from '../src/words.ts';
+import type { LiveRow, Message, PageRow, User } from './store.ts';
 import { API } from './api.ts';
 import { need, quiet } from './talk.ts';
 import {
@@ -30,6 +48,7 @@ import {
   TYPE,
   asset,
   at,
+  BOXED,
   body,
   code,
   FILM,
@@ -50,6 +69,7 @@ import {
 } from './web.ts';
 import { HOME, LIM, base, log, phone, port, root, secure } from './settings.ts';
 import {
+  cards,
   alive,
   booking,
   bySlug,
@@ -58,7 +78,6 @@ import {
   called,
   family,
   fans,
-  find,
   firmOf,
   forAgent,
   hit,
@@ -73,7 +92,202 @@ import {
   ses,
   state,
   sureOf,
+  ties,
 } from './kept.ts';
+
+/** The page as a small website of its own. With `open` it holds only what every visitor can see, so it can go anywhere. */
+const asSite = (w: User, g: PageRow, open = false): [string, string | Buffer][] => {
+  const l: Public = g.live ? JSON.parse(g.live) : pub(JSON.parse(g.draft));
+  const d: Kept = JSON.parse(g.draft);
+  const url = g.slug ? `${at()}/${g.slug}` : at();
+  const rd = (f: string) => fs.readFileSync(path.join(root, f));
+  const keep = [...new Set([...pics(l), ...(open ? [] : pics(d))])];
+  const files: [string, string | Buffer][] = [];
+  /* outside Canopy nothing can ask for a code or a name, so those parts stay out of the page. The files themselves are all here. */
+  const plainly = kind<Public>(l);
+  plainly.extra = plainly.extra
+    ?.filter((b) => !b.lock)
+    /* a part on an address of its own comes back onto the page, and applause needs Canopy */
+    .map(({ own: _, ...b }) => (b.k === 'file' ? { ...b, l: b.l.filter((y) => !y.b) } : b));
+  delete plainly.clap;
+  delete plainly.map;
+  let h = R.html(plainly, { base: at(), url, at: g.live_at || Date.now(), un: g.slug || 'page' });
+  const fonts = [...h.matchAll(/href="\/build\/fonts\.css"/g)].length > 0;
+  h = h
+    .replace(/<script src="\/public\.js"[^>]*><\/script>/, '')
+    .replace(/<dialog[^]*?<\/dialog>/g, '')
+    .replace(/<div class="ptop">[^]*?<\/div>/, '')
+    .replace(/<button data-(?:report|calm)[^>]*>[^<]*<\/button>/g, '')
+    .replace(/<meta property="og:image[^>]*>/g, '')
+    .replace(/<a [^>]*href="(?:#message|\/[^"]*\/book[^"]*)"[^>]*>([^]*?)<\/a>/g, '')
+    .replace(/<p class="xsm"><a class="ylk" href="[^"]*\/press"[^>]*>[^<]*<\/a><\/p>/g, '')
+    .replaceAll('"/p/', '"photos/')
+    .replaceAll('"/f/', '"files/')
+    .replaceAll('url(/f/', 'url(files/')
+    .replaceAll('"/public.css', '"public.css')
+    .replaceAll('"/build/', '"build/')
+    .replaceAll(`"/${g.slug || 'page'}/icon.svg`, '"icon.svg')
+    .replace(/<a href="[^"]*\?easy=1"[^>]*>[^<]*<\/a>/, '')
+    .replaceAll('(/profiles/', '(profiles/')
+    .replaceAll('"/profiles/', '"profiles/');
+  files.push(
+    ['index.html', h],
+    ['public.css', rd('public.css')],
+    ['icon.svg', R.badge(l)],
+    ['fonts/host-grotesk.woff2', rd('fonts/host-grotesk.woff2')],
+  );
+  if (fonts) {
+    files.push(['build/fonts.css', rd('build/fonts.css')]);
+    for (const f of fs.readdirSync(path.join(root, 'profiles/fonts'))) {
+      files.push(['profiles/fonts/' + f, rd('profiles/fonts/' + f)]);
+    }
+  }
+  if (h.includes('impasto')) {
+    files.push(['profiles/img/impasto.webp', rd('profiles/img/impasto.webp')]);
+  }
+  for (const k of keep) {
+    const f = s.get('SELECT bytes FROM photos WHERE id=? AND user=?', k.slice(3, 35), w.id);
+    if (f) {
+      files.push(['photos/' + k.slice(3), Buffer.from(f.bytes)]);
+    }
+  }
+  for (const k of new Set(open ? papers(l, true) : [...papers(l), ...papers(d)])) {
+    const f = s.get('SELECT bytes FROM files WHERE id=? AND user=?', k.slice(3, 35), w.id);
+    if (f) {
+      files.push(['files/' + k.slice(3), Buffer.from(f.bytes)]);
+    }
+  }
+  return files;
+};
+const HOW = `This folder is your page as a small website. It holds only what every visitor can see.
+
+Put it on GitHub Pages:
+1. Sign in at github.com and make a new public repository.
+2. Choose "uploading an existing file" and drop everything from this folder in. Commit.
+3. Open Settings, then Pages. Under Branch choose "main" and press Save.
+4. After about a minute GitHub shows the address.
+
+It also works on any other web space: upload everything in this folder.
+Messages, bookings and news need Canopy, so those buttons are left out here. Your page on Canopy stays the original: search engines are told so.
+Download it again after a change.
+`;
+/** Everything about one page, as files: the page itself, its photos, messages and bookings. */
+const bundle = (w: User, g: PageRow): [string, string | Buffer][] => {
+  const l: Public = g.live ? JSON.parse(g.live) : pub(JSON.parse(g.draft));
+  const d: Kept = JSON.parse(g.draft);
+  const url = g.slug ? `${at()}/${g.slug}` : at();
+  const when = (t: number) => new Date(t).toISOString();
+  const files = asSite(w, g);
+  for (const f of s.all('SELECT id,kind,bytes FROM attach WHERE page=? AND message IS NOT NULL', g.id)) {
+    files.push([`sent to you/${f.id}.${f.kind}`, Buffer.from(f.bytes)]);
+  }
+  files.push(
+    [
+      'page.json',
+      JSON.stringify(
+        { page: g.live ? R.json(l, { base: at(), url, at: g.live_at!, un: g.slug! }) : null, draft: d },
+        null,
+        2,
+      ),
+    ],
+    [
+      'messages.csv',
+      csv(
+        [
+          'When',
+          'Name',
+          'Reply to',
+          'Message',
+          'About',
+          'Needed',
+          'Came from',
+          'You answered',
+          'Finished',
+          'Brought in',
+          'Your note',
+          ...['Form', 'Day', 'Tags', 'Post or advert', 'Written with', 'Agreed to'],
+        ],
+        s
+          .all<Message>('SELECT * FROM messages WHERE page=? ORDER BY at', g.id)
+          .map((m) => [
+            when(m.at),
+            m.name,
+            m.reply,
+            m.body,
+            m.about,
+            { now: 'This week', month: 'This month', look: 'Just asking' }[m.soon as string] || '',
+            m.via,
+            m.sent ? when(m.sent) : '',
+            m.done ? 'Yes' : 'No',
+            m.won || '',
+            m.note,
+            ...[m.form, m.day, String(m.tags).split('\n').join(', '), m.camp, m.bot],
+            String(m.okay).includes('news') ? 'An answer, and news' : 'An answer',
+          ]),
+      ),
+    ],
+    ['waiting lists.csv', lists(g.id)],
+    ['news list and consent.csv', subs(g.id)],
+    [
+      'guest book and reviews.csv',
+      csv(
+        ['When', 'Kind', 'Name', 'Words', 'Stars', 'Your answer', 'On your page'],
+        s
+          .all(
+            "SELECT at,'Note' k,name,body,'' stars,answer,shown FROM notes WHERE page=? UNION ALL SELECT at,'Review',name,body,stars,'',shown FROM reviews WHERE page=? AND at>0 ORDER BY 1",
+            g.id,
+            g.id,
+          )
+          .map((x) => [when(x.at), x.k, x.name, x.body, x.stars, x.answer, x.shown ? 'Yes' : 'No']),
+      ),
+    ],
+    [
+      'bookings.csv',
+      csv(
+        [
+          ...['Start', 'End', 'Visit', 'Extras', 'With', 'People', 'Where', 'Name', 'Contact', 'Address'],
+          ...[
+            'Answers',
+            'Note',
+            'Your note',
+            'Status',
+            'Came',
+            'Price',
+            'Brought in',
+            'Came from',
+            'Post or advert',
+          ],
+        ],
+        (cal?.list(w.id) || []).map((b) => [
+          when(b.start),
+          when(b.end),
+          b.kind || 'Blocked',
+          b.extras,
+          b.staff,
+          b.kind ? b.people : '',
+          b.place,
+          b.name,
+          b.reply,
+          b.addr,
+          b.answers,
+          b.note,
+          b.client,
+          { ok: 'Confirmed', ask: 'Waiting for your answer', off: 'Cancelled' }[b.status],
+          { came: 'Yes', missed: 'No', '': '' }[b.came],
+          b.price || '',
+          b.paid || '',
+          b.via || '',
+          b.camp || '',
+        ]),
+      ),
+    ],
+    [
+      'Read me.txt',
+      'This is everything you have on Canopy.\r\n\r\nindex.html   your page. Open it in any browser, or put this folder on any web host.\r\npage.json    the same page as data\r\nmessages.csv and bookings.csv   open them in Excel, Numbers or Google Sheets\r\nphotos       your pictures\r\nfiles        your PDFs and sound files\r\nsent to you  pictures and PDFs that came with requests\r\n\r\nThe message form and online booking need Canopy, so they are left out here.\r\n',
+    ],
+  );
+  return files;
+};
 
 /* the app starts with the answer to "who is here" already inside, so nobody waits for a second trip */
 const start = (q: Req, r: Res) => {
@@ -89,7 +303,8 @@ const start = (q: Req, r: Res) => {
         '<div id="app">',
         `<script type="application/json" id="who">${JSON.stringify({ ...state(u), calv: calV?.() }).replace(/</g, '\\u003c')}</script><div id="app">`,
       ),
-    { 'cache-control': 'no-store' },
+    /* only the app itself may listen, when somebody taps "Start talking" */
+    { 'cache-control': 'no-store', 'permissions-policy': 'camera=(), microphone=(self), geolocation=()' },
   );
 };
 
@@ -187,6 +402,39 @@ const ask = async (
     : null;
 };
 
+/** One tool as a plain web request, for programs that do not speak MCP. */
+const tool1 = async (q: Req, r: Res, p: agent.Known, name: string, page: string): Promise<unknown> => {
+  if (q.method !== 'POST')
+    return json(q, r, 405, { error: 'Send a POST request.' }, { ...FREE, allow: 'POST, OPTIONS' });
+  const ua = q.headers['user-agent'] || '';
+  const by = family(ua);
+  const k = 'mc' + by + ip(q);
+  if (lim.over(k, often(ua) * LIM, 6e5) || lim.over('mp' + page, 6000 * LIM, 864e5)) {
+    return json(
+      q,
+      r,
+      429,
+      { error: { code: 'too_many', message: 'Too many questions. Try again later.' } },
+      { ...FREE, 'retry-after': '600' },
+    );
+  }
+  if (!/^application\/json\b/.test(q.headers['content-type'] || '')) {
+    return json(q, r, 415, { error: { code: 'bad_answer', message: 'Send JSON.' } }, FREE);
+  }
+  let a: unknown;
+  try {
+    a = JSON.parse((await body(q, 4e4)).toString() || '{}');
+  } catch {
+    return json(q, r, 400, { error: { code: 'bad_answer', message: 'That could not be read.' } }, FREE);
+  }
+  const o = await agent.call(p, name, a as object, by);
+  hit(page, 'from', 'AI assistants');
+  called(page, ua, o ? name : 'an unknown tool', !!o && !o.isError);
+  return o
+    ? json(q, r, o.isError ? 422 : 200, o.structuredContent, FREE)
+    : json(q, r, 404, { error: { code: 'no_such_part', message: 'This page has no such tool.' } }, FREE);
+};
+
 export const route = async (q: Req, r: Res): Promise<unknown> => {
   const H = q.headers.host || '';
   if (!ours(H)) {
@@ -197,7 +445,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   const M = q.method || 'GET';
   if (
     !['GET', 'HEAD'].includes(M) &&
-    !/^\/(mcp|[\w-]{3,40}\/(mcp|llms\.txt|canopy\.json)|news\/(yes|no)\/[\w-]{16,40}\/[\w-]{27})$/.test(p)
+    !/^\/(mcp|[\w-]{3,40}\/((?:v1\/)?mcp|llms\.txt|canopy\.json|openapi\.json|prices\.json|feed\.jsonl|tools\/\w{3,40})|news\/(yes|no)\/[\w-]{16,40}\/[\w-]{27})$/.test(
+      p,
+    )
   ) {
     const o = q.headers.origin;
     if (
@@ -214,6 +464,8 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   if (as && me && me.id !== as) {
     throw new No(409, 'Another account is signed in now.', 'who');
   }
+  const forId = str(q.headers['x-canopy-for'] || (M === 'GET' && u.searchParams.get('for')), 40);
+  const act = me && forId ? acting(forId, me, `${M} ${p}`) : null;
   const f = API[`${M} ${p}`];
   if (f) {
     let b: unknown = {};
@@ -225,6 +477,11 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         }
         need(me);
         b = await body(q, 15e5);
+      } else if (p === '/api/mind/prices') {
+        if (!/^(application\/pdf|image\/jpeg)$/.test(t)) throw new No(415, 'Choose a PDF or a photo.');
+        need(me);
+        slow('mp' + me.id, 10, 60);
+        b = await body(q, 6e6);
       } else if (p === '/api/partcard') {
         if (t !== 'image/jpeg') {
           throw new No(415, 'Send a JPG picture.');
@@ -238,7 +495,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         slow('au' + ip(q), 20, 60);
         b = await body(q, 5.2e6);
       } else if (p === '/api/file') {
-        if (!/^(application\/pdf|audio\/)/.test(t)) {
+        if (!/^(application\/pdf|audio\/|font\/woff2$|model\/gltf-binary$)/.test(t)) {
           throw new No(415, 'Choose a PDF, an MP3 or an M4A file.');
         }
         need(me);
@@ -260,11 +517,16 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         }
       }
     }
-    const o = await f(q, b, me);
+    if (act) before(act, `${M} ${p}`, b);
+    let o = await f(q, b, act?.as || me);
+    if (act) o = after(act, `${M} ${p}`, o);
+    else if (me) noted(me, `${M} ${p}`);
     return Array.isArray(o) ? json(q, r, 200, o[0], o[1]) : json(q, r, 200, o);
   }
   /* assistants: open to every origin, because it only reads what is public and never uses a sign-in */
-  const ag = p.match(/^\/([\w-]{3,40})\/(mcp|llms\.txt|canopy\.json)$/);
+  const ag = p.match(
+    /^\/([\w-]{3,40})\/((?:v1\/)?mcp|llms\.txt|canopy\.json|openapi\.json|prices\.json|feed\.jsonl|tools\/\w{3,40})$/,
+  );
   if (ag) {
     const x = bySlug(ag[1]);
     const free = FREE;
@@ -284,12 +546,34 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       );
     }
     const v = forAgent(x as LiveRow);
-    if (ag[2] !== 'mcp') {
+    if (ag[2]!.startsWith('tools/')) {
+      return tool1(q, r, v, ag[2]!.slice(6), x.id);
+    }
+    if (!ag[2]!.endsWith('mcp')) {
+      const doc = {
+        'openapi.json': () => terms.openapi(v, agent.tools(v)),
+        'prices.json': () => terms.PRICES(v),
+      }[ag[2]!];
+      if (doc && ['GET', 'HEAD'].includes(M)) {
+        return fresh(q, r, TYPE['.json']!, JSON.stringify(doc()), free);
+      }
+      if (ag[2] === 'feed.jsonl' && ['GET', 'HEAD'].includes(M)) {
+        return fresh(q, r, 'application/jsonl; charset=utf-8', terms.feed(v), free);
+      }
       return ['GET', 'HEAD'].includes(M)
         ? ag[2] === 'llms.txt'
           ? (called(x.id, q.headers['user-agent'] || '', 'read the page', true),
             fresh(q, r, 'text/markdown; charset=utf-8', agent.llms(v), free))
-          : fresh(q, r, TYPE['.json']!, JSON.stringify(agent.manifest(v)), free)
+          : fresh(
+              q,
+              r,
+              TYPE['.json']!,
+              JSON.stringify({
+                ...agent.manifest(v),
+                ...(ucp.sells(v) ? { ucp: v.url + '/.well-known/ucp' } : {}),
+              }),
+              free,
+            )
         : json(q, r, 405, { error: 'Not allowed.' }, free);
     }
     const did = await ask(q, r, (_, by) => agent.onPage(v, by), x.id);
@@ -304,189 +588,148 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     }
     return undefined;
   }
+  /* shopping assistants: the prices of a page, and an order that its buyer confirms */
+  const uc = /^\/([\w-]{3,40})\/(?:(\.well-known\/ucp)|ucp\/v1(\/[\w/-]{3,80}))$/.exec(p);
+  if (uc) {
+    const heads = {
+      ...FREE,
+      'access-control-allow-headers':
+        'content-type, accept, ucp-agent, idempotency-key, request-id, content-digest, signature, signature-input, authorization',
+      'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+    };
+    const say = (code: number, name: string, content: string, more = {}) =>
+      json(q, r, code, { code: name, content }, { ...heads, ...more });
+    const x = bySlug(uc[1]);
+    const l: Public | null = x?.live ? JSON.parse(x.live) : null;
+    const v = l && l.ai !== false && !(learns(q) && l.shy) ? forAgent(x as LiveRow) : null;
+    if (!v || !ucp.sells(v)) return say(404, 'not_found', 'Nothing can be ordered through assistants here.');
+    if (M === 'OPTIONS') return send(q, r, 204, TYPE['.txt'], '', heads);
+    if (uc[2])
+      return ['GET', 'HEAD'].includes(M)
+        ? fresh(q, r, TYPE['.json']!, JSON.stringify(ucp.profile(v)), {
+            ...heads,
+            'cache-control': 'public, max-age=300',
+          })
+        : say(405, 'method_not_allowed', 'Use GET.', { allow: 'GET' });
+    const ua = q.headers['user-agent'] || '';
+    const by = family(ua + ' ' + (q.headers['ucp-agent'] || ''));
+    if (lim.over('uc' + ip(q), often(ua) * LIM, 6e5) || lim.over('up' + x!.id, 6000 * LIM, 864e5))
+      return say(429, 'rate_limited', 'Too many requests. Try again later.', { 'retry-after': '600' });
+    const raw = ['GET', 'HEAD'].includes(M) ? Buffer.alloc(0) : await body(q, 4e4);
+    const o = await ucp.serve(q, v, { page: x!.id, path: uc[3]!, by, base: at(), raw });
+    if (o.code < 300) hit(x!.id, 'from', 'AI assistants');
+    called(
+      x!.id,
+      ua,
+      uc[3]!.startsWith('/catalog') ? 'look through the prices' : 'prepare an order',
+      o.code < 300,
+    );
+    return json(q, r, o.code, o.o, { ...heads, ...o.more });
+  }
   if (p === '/mcp') {
     return ask(q, r, concierge.concierge);
   }
   if (p === '/api/export') {
     need(me);
-    const w = me;
+    const w = act?.as || me;
     const g = mine(w);
     if (!g || !['GET', 'HEAD'].includes(M)) {
       throw new No(400, 'There is no page to download yet.');
     }
     slow('ex' + w.id, 10, 60);
-    const l: Public = g.live ? JSON.parse(g.live) : pub(JSON.parse(g.draft));
-    const d: Kept = JSON.parse(g.draft);
-    const url = g.slug ? `${at()}/${g.slug}` : at();
-    const when = (t: number) => new Date(t).toISOString();
-    const rd = (f: string) => fs.readFileSync(path.join(root, f));
-    const keep = [...new Set([...pics(l), ...pics(d)])];
-    const files: [string, string | Buffer][] = [];
-    /* outside Canopy nothing can ask for a code or a name, so those parts stay out of the page. The files themselves are all here. */
-    const plainly = kind<Public>(l);
-    plainly.extra = plainly.extra
-      ?.filter((b) => !b.lock)
-      .map((b) => (b.k === 'file' ? { ...b, l: b.l.filter((y) => !y.b) } : b));
-    let h = R.html(plainly, { base: at(), url, at: g.live_at || Date.now(), un: g.slug || 'page' });
-    const fonts = [...h.matchAll(/href="\/build\/fonts\.css"/g)].length > 0;
-    h = h
-      .replace(/<script src="\/public\.js"[^>]*><\/script>/, '')
-      .replace(/<dialog[^]*?<\/dialog>/g, '')
-      .replace(/<div class="ptop">[^]*?<\/div>/, '')
-      .replace(/<button data-report[^>]*>[^<]*<\/button>/, '')
-      .replace(/<meta property="og:image[^>]*>/g, '')
-      .replace(/<a [^>]*href="(?:#message|\/[^"]*\/book[^"]*)"[^>]*>([^]*?)<\/a>/g, '')
-      .replaceAll('"/p/', '"photos/')
-      .replaceAll('"/f/', '"files/')
-      .replaceAll('"/public.css', '"public.css')
-      .replaceAll('"/build/', '"build/')
-      .replaceAll(`"/${g.slug || 'page'}/icon.svg`, '"icon.svg')
-      .replace(/<a href="[^"]*\?easy=1"[^>]*>[^<]*<\/a>/, '')
-      .replaceAll('(/profiles/', '(profiles/')
-      .replaceAll('"/profiles/', '"profiles/');
-    files.push(
-      ['index.html', h],
-      ['public.css', rd('public.css')],
-      ['icon.svg', R.badge(l)],
-      ['fonts/host-grotesk.woff2', rd('fonts/host-grotesk.woff2')],
-    );
-    if (fonts) {
-      files.push(['build/fonts.css', rd('build/fonts.css')]);
-      for (const f of fs.readdirSync(path.join(root, 'profiles/fonts'))) {
-        files.push(['profiles/fonts/' + f, rd('profiles/fonts/' + f)]);
-      }
-    }
-    if (h.includes('impasto')) {
-      files.push(['profiles/img/impasto.webp', rd('profiles/img/impasto.webp')]);
-    }
-    for (const k of keep) {
-      const f = s.get('SELECT bytes FROM photos WHERE id=? AND user=?', k.slice(3, 35), w.id);
-      if (f) {
-        files.push(['photos/' + k.slice(3), Buffer.from(f.bytes)]);
-      }
-    }
-    for (const k of new Set([...papers(l), ...papers(d)])) {
-      const f = s.get('SELECT bytes FROM files WHERE id=? AND user=?', k.slice(3, 35), w.id);
-      if (f) {
-        files.push(['files/' + k.slice(3), Buffer.from(f.bytes)]);
-      }
-    }
-    for (const f of s.all('SELECT id,kind,bytes FROM attach WHERE page=? AND message IS NOT NULL', g.id)) {
-      files.push([`sent to you/${f.id}.${f.kind}`, Buffer.from(f.bytes)]);
-    }
-    files.push(
-      [
-        'page.json',
-        JSON.stringify(
-          { page: g.live ? R.json(l, { base: at(), url, at: g.live_at!, un: g.slug! }) : null, draft: d },
-          null,
-          2,
-        ),
-      ],
-      [
-        'messages.csv',
-        csv(
-          [
-            'When',
-            'Name',
-            'Reply to',
-            'Message',
-            'About',
-            'Needed',
-            'Came from',
-            'You answered',
-            'Finished',
-            'Brought in',
-            'Your note',
-            ...['Form', 'Day', 'Tags', 'Post or advert', 'Written with', 'Agreed to'],
-          ],
-          s
-            .all<Message>('SELECT * FROM messages WHERE page=? ORDER BY at', g.id)
-            .map((m) => [
-              when(m.at),
-              m.name,
-              m.reply,
-              m.body,
-              m.about,
-              { now: 'This week', month: 'This month', look: 'Just asking' }[m.soon as string] || '',
-              m.via,
-              m.sent ? when(m.sent) : '',
-              m.done ? 'Yes' : 'No',
-              m.won || '',
-              m.note,
-              ...[m.form, m.day, String(m.tags).split('\n').join(', '), m.camp, m.bot],
-              String(m.okay).includes('news') ? 'An answer, and news' : 'An answer',
-            ]),
-        ),
-      ],
-      ['waiting lists.csv', lists(g.id)],
-      ['news list and consent.csv', subs(g.id)],
-      [
-        'guest book and reviews.csv',
-        csv(
-          ['When', 'Kind', 'Name', 'Words', 'Stars', 'Your answer', 'On your page'],
-          s
-            .all(
-              "SELECT at,'Note' k,name,body,'' stars,answer,shown FROM notes WHERE page=? UNION ALL SELECT at,'Review',name,body,stars,'',shown FROM reviews WHERE page=? AND at>0 ORDER BY 1",
-              g.id,
-              g.id,
-            )
-            .map((x) => [when(x.at), x.k, x.name, x.body, x.stars, x.answer, x.shown ? 'Yes' : 'No']),
-        ),
-      ],
-      [
-        'bookings.csv',
-        csv(
-          [
-            ...['Start', 'End', 'Visit', 'Extras', 'With', 'People', 'Where', 'Name', 'Contact', 'Address'],
-            ...[
-              'Answers',
-              'Note',
-              'Your note',
-              'Status',
-              'Came',
-              'Price',
-              'Brought in',
-              'Came from',
-              'Post or advert',
-            ],
-          ],
-          (cal?.list(w.id) || []).map((b) => [
-            when(b.start),
-            when(b.end),
-            b.kind || 'Blocked',
-            b.extras,
-            b.staff,
-            b.kind ? b.people : '',
-            b.place,
-            b.name,
-            b.reply,
-            b.addr,
-            b.answers,
-            b.note,
-            b.client,
-            { ok: 'Confirmed', ask: 'Waiting for your answer', off: 'Cancelled' }[b.status],
-            { came: 'Yes', missed: 'No', '': '' }[b.came],
-            b.price || '',
-            b.paid || '',
-            b.via || '',
-            b.camp || '',
-          ]),
-        ),
-      ],
-      [
-        'Read me.txt',
-        'This is everything you have on Canopy.\r\n\r\nindex.html   your page. Open it in any browser, or put this folder on any web host.\r\npage.json    the same page as data\r\nmessages.csv and bookings.csv   open them in Excel, Numbers or Google Sheets\r\nphotos       your pictures\r\nfiles        your PDFs and sound files\r\nsent to you  pictures and PDFs that came with requests\r\n\r\nThe message form and online booking need Canopy, so they are left out here.\r\n',
-      ],
-    );
-    return send(q, r, 200, 'application/zip', zip(files), {
+    if (act) after(act, 'GET /api/export', null);
+    return send(q, r, 200, 'application/zip', zip(bundle(w, g)), {
       'content-disposition': 'attachment; filename="my-canopy-page.zip"',
       'cache-control': 'no-store',
     });
   }
+  /* every page they own or manage, each as its own file inside one */
+  if (p === '/api/care/used.csv') {
+    need(me);
+    if (!['GET', 'HEAD'].includes(M)) return lost(q, r);
+    slow('xu' + me.id, 10, 60);
+    return send(q, r, 200, 'text/csv; charset=utf-8', usage(me), {
+      'content-disposition': 'attachment; filename="what-pages-used.csv"',
+      'cache-control': 'no-store',
+    });
+  }
+  const shelf = /^\/api\/stock\/([0-9a-f]{32})\.jpg$/.exec(p)?.[1];
+  if (shelf) {
+    need(me);
+    const b = ['GET', 'HEAD'].includes(M) && stockPic(shelf, me);
+    return b
+      ? send(q, r, 200, 'image/jpeg', Buffer.from(b), { 'cache-control': 'private, max-age=86400' })
+      : lost(q, r);
+  }
+  if (p === '/api/care/all.zip') {
+    need(me);
+    if (!['GET', 'HEAD'].includes(M)) return lost(q, r);
+    slow('xa' + me.id, 4, 60);
+    const l = managed(me);
+    if (!l.length) throw new No(400, 'There is no page to download yet.');
+    const names = new Set<string>();
+    return send(
+      q,
+      r,
+      200,
+      'application/zip',
+      zip(
+        l.map(({ u: w, p: g }) => {
+          const n = (g.slug || JSON.parse(g.draft).name || 'page')
+            .replace(/[^\p{L}\p{N} _-]/gu, '')
+            .slice(0, 60);
+          let k = n || 'page';
+          for (let i = 2; names.has(k.toLowerCase()); i++) k = n + ' ' + i;
+          names.add(k.toLowerCase());
+          return [k + '.zip', zip(bundle(w, g))] as [string, Buffer];
+        }),
+      ),
+      { 'content-disposition': 'attachment; filename="all-canopy-pages.zip"', 'cache-control': 'no-store' },
+    );
+  }
+  /* the words of a page in another language, for what its scripts write later */
+  const wo = /^\/api\/words\/([a-z]{2})$/.exec(p);
+  if (wo) {
+    const words = books()[wo[1]!];
+    if (!words || !['GET', 'HEAD'].includes(M)) return lost(q, r);
+    return fresh(q, r, TYPE['.json']!, JSON.stringify(words), { 'cache-control': 'public, max-age=3600' });
+  }
+  /* a card for the wallet of their phone */
+  const wa = /^\/api\/wallet\/(apple|google)$/.exec(p);
+  if (wa) {
+    need(me);
+    const make = cards[wa[1] as 'apple' | 'google'];
+    const g = mine(me);
+    if (!make || !['GET', 'HEAD'].includes(M)) return lost(q, r);
+    if (!g?.live || !g.slug) throw new No(400, 'Publish your page first.');
+    slow('wl' + me.id, 30, 60);
+    const l = JSON.parse(g.live) as { name: string; job: string; town: string };
+    const c = make({ id: g.id, name: l.name || g.slug, work: l.job, town: l.town, url: `${at()}/${g.slug}` });
+    return typeof c === 'string'
+      ? go(r, c)
+      : send(q, r, 200, 'application/vnd.apple.pkpass', c, {
+          'content-disposition': 'attachment; filename="canopy.pkpass"',
+          'cache-control': 'no-store',
+        });
+  }
+  /* only the public page, for a web space of their own */
+  if (p === '/api/site.zip') {
+    need(me);
+    const g = mine(act?.as || me);
+    if (!g?.live || !['GET', 'HEAD'].includes(M)) throw new No(400, 'Publish your page first.');
+    slow('ex' + me.id, 10, 60);
+    return send(
+      q,
+      r,
+      200,
+      'application/zip',
+      zip([...asSite(act?.as || me, g, true), ['.nojekyll', ''], ['HOW TO PUT THIS ONLINE.txt', HOW]]),
+      { 'content-disposition': `attachment; filename="${g.slug}-website.zip"`, 'cache-control': 'no-store' },
+    );
+  }
   if (p === '/api/lists.csv') {
     need(me);
-    const g = mine(me);
+    const g = mine(act?.as || me);
     if (!g || !['GET', 'HEAD'].includes(M)) {
       throw new No(400, 'There are no lists yet.');
     }
@@ -498,7 +741,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   }
   if (p === '/api/news.csv') {
     need(me);
-    const g = mine(me);
+    const g = mine(act?.as || me);
     if (!g || !['GET', 'HEAD'].includes(M)) {
       throw new No(400, 'There is no list yet.');
     }
@@ -510,7 +753,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   }
   if (p === '/api/numbers.csv') {
     need(me);
-    const g = mine(me);
+    const g = mine(act?.as || me);
     if (!g || !['GET', 'HEAD'].includes(M)) {
       throw new No(400, 'There are no numbers yet.');
     }
@@ -547,7 +790,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         throw e instanceof No ? e : new No(400, 'That could not be read.');
       }
     }
-    const w = ses.who(q);
+    const w = act?.as || ses.who(q);
     const m = w && mine(w);
     const o = await cal.handle({
       method: M,
@@ -568,10 +811,41 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
   if (p.startsWith('/api/')) {
     throw new No(404, 'Nothing here.');
   }
-  if (!['GET', 'HEAD'].includes(M) && !(M === 'POST' && (p.startsWith('/news/') || p === '/ideas'))) {
+  if (
+    !['GET', 'HEAD'].includes(M) &&
+    !(
+      M === 'POST' &&
+      (p.startsWith('/news/') || p.startsWith('/join/') || p === '/ideas' || p === '/programs')
+    )
+  ) {
     throw new No(405, 'Not allowed.');
   }
   const a = p.match(/^\/auth\/([a-z]+)(\/callback)?$/);
+  /* accounts elsewhere that somebody connects to their page. Not a way to sign in. */
+  if (a && ties.has(a[1]!)) {
+    const k = a[1]!;
+    const mark = secure ? '__Host-canopy-tie' : 'canopy-tie';
+    const set = (v: string, n: number) =>
+      `${mark}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${n}${secure ? '; Secure' : ''}`;
+    const me = ses.who(q);
+    if (!me || at() !== base) return go(r, me ? '/?tie=off' : '/');
+    const st = u.searchParams.get('state') || '';
+    if (!a[2]) {
+      slow('ti' + me.id, 20, 15);
+      const x = ties.begin(k, me.id);
+      return go(r, x.url, { 'set-cookie': set(x.state, 600) });
+    }
+    const back = (w: string) => go(r, `/?tie=${w}&at=${k}`, { 'set-cookie': set('', 0) });
+    const kept = new RegExp(`(?:^|;\\s*)${mark}=([\\w-]{8,60})`).exec(q.headers.cookie || '')?.[1];
+    if (!st || st !== kept) return back('failed');
+    if (u.searchParams.get('error') || !u.searchParams.get('code')) return back('no');
+    try {
+      return back(await ties.finish(k, st, u.searchParams.get('code')!, me.id));
+    } catch (e) {
+      log('connecting', k, 'failed:', (e as Error).message);
+      return back('failed');
+    }
+  }
   if (a) {
     const k = a[1]!;
     const mark = secure ? '__Host-canopy-go' : 'canopy-go';
@@ -639,6 +913,13 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     }
   }
   if (p === '/') {
+    /* the link of somebody who tells others about Canopy, remembered for 30 days while that programme is on */
+    const by = prog.any() && /^[a-z0-9]{6,12}$/.exec(u.searchParams.get('by') || '')?.[0];
+    if (by) {
+      return go(r, '/', {
+        'set-cookie': `canopy-by=${by}; Path=/; SameSite=Lax; HttpOnly; Max-Age=2592000${secure ? '; Secure' : ''}`,
+      });
+    }
     return start(q, r);
   }
   if (p === '/canopy-v2-app' || p === '/canopy-v2-app/') {
@@ -680,7 +961,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       'SELECT f.user,f.bytes,g.live,g.card FROM photos f LEFT JOIN pages g ON g.user=f.user WHERE f.id=?',
       ph[1]!,
     );
-    const pubd = x?.live && pics(JSON.parse(x.live), x.card).includes(p);
+    const pubd =
+      x?.live &&
+      (pics(JSON.parse(x.live), x.card, true).includes(p) || lent(p, u.searchParams.get('k') || ''));
     if (!x || (!pubd && ses.who(q)?.id !== x.user)) {
       return lost(q, r);
     }
@@ -805,6 +1088,16 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       }</div>`,
     );
   }
+  const od = p.match(/^\/order\/([0-9a-f]{32})$/);
+  if (od) {
+    slow('rw' + ip(q), 60, 10);
+    const x = parcelPage(od[1]!);
+    if (!x) return lost(q, r);
+    r.setHeader('x-robots-tag', 'noindex');
+    r.setHeader('referrer-policy', 'no-referrer');
+    r.setHeader('vary', 'Accept-Language, Cookie');
+    return plain(q, r, 200, 'Your order from ' + x.name, pieceIn(x.html, tongueOf(q), x.name, x.note));
+  }
   const rv = p.match(/^\/review\/([\w-]{16,40})$/);
   if (rv) {
     slow('rw' + ip(q), 60, 10);
@@ -828,7 +1121,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         : `<form id="rvf" class="rvw" data-code="${E(rv[1]!)}" data-slug="${E(x.slug)}" data-name="${E(l.name)}" novalidate>${l.photo ? `<img alt="" src="${E(l.photo)}">` : ''}<h1>How was it with ${E(l.name)}?</h1><fieldset><legend>Your stars</legend>${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="stars" value="${n}" id="st${n}"><label for="st${n}"><span>${n} out of 5</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.600l2.900 6 6.500.900-4.700 4.600 1.100 6.500L12 17.500l-5.800 3.100 1.100-6.500L2.600 9.500l6.500-.900z"/></svg></label>`).join('')}</fieldset><label class="tx"><span>A few words</span><textarea name="body" rows="4" maxlength="500"></textarea></label><label class="tx"><span>Your name, as it will show</span><input name="name" maxlength="40" autocomplete="given-name" value="${E(String(x.name).split(/\s+/)[0]!)}"></label><p class="me" role="alert"></p><button class="b">Send review</button><small>${E(l.name)} chooses if it shows, but can never change your words.</small></form><script src="/public.js" defer></script>`,
     );
   }
-  const fl = p.match(/^\/f\/([0-9a-f]{32})\.(pdf|mp3|m4a)$/);
+  const fl = p.match(/^\/f\/([0-9a-f]{32})\.(pdf|mp3|m4a|woff2|glb)$/);
   if (fl) {
     const x = s.get<{ user: string; kind: string; bytes: Uint8Array; live: string | null }>(
       'SELECT f.user,f.kind,f.bytes,g.live FROM files f LEFT JOIN pages g ON g.user=f.user WHERE f.id=?',
@@ -938,6 +1231,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       `# Canopy\n\nPages for people and small businesses: who they are, what they offer and how to reach them.\n\n- Tools for assistants (MCP): ${at()}/mcp. Search pages, read them, and prepare a message, a request or a booking that a person confirms.\n- Search listed pages: ${at()}/directory.json?q=plumber+leeds\n- Any page as data: add .json to its address, for example ${at()}/name.json\n`,
     );
   }
+  if (p === '/schema') return plain(q, r, 200, 'The open format of a page', schema.html(at()));
+  if (p === '/schema/page-1.json') {
+    return fresh(q, r, 'application/schema+json; charset=utf-8', JSON.stringify(schema.page(at()), null, 2), {
+      'access-control-allow-origin': '*',
+    });
+  }
   if (p === '/.well-known/canopy.json') {
     return json(
       q,
@@ -952,6 +1251,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
         ...concierge.about(),
         page: {
           data: at() + '/{name}.json',
+          schema: at() + '/schema/page-1.json',
+          openapi: at() + '/{name}/openapi.json',
+          prices: at() + '/{name}/prices.json',
           manifest: at() + '/{name}/canopy.json',
           mcp: at() + '/{name}/mcp',
           llms: at() + '/{name}/llms.txt',
@@ -960,17 +1262,88 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       { 'access-control-allow-origin': '*' },
     );
   }
+  /* a draft that its owner shows to somebody */
+  const dr = /^\/draft\/([\w-]{22})$/.exec(p);
+  if (dr) {
+    if (!['GET', 'HEAD'].includes(M)) return lost(q, r);
+    slow('df' + ip(q), 120, 10);
+    const x = draftOf(dr[1]!, at());
+    if (!x) {
+      return plain(
+        q,
+        r,
+        404,
+        'This draft is not here now',
+        '<div class="doc"><h1>This draft is not here now</h1><p>Its owner closed the link, or it is older than 60 days. Ask them for a new one.</p></div>',
+        '<meta name="robots" content="noindex">',
+      );
+    }
+    return send(q, r, 200, TYPE['.html'], x.html, {
+      ...QUIET,
+      'x-robots-tag': 'noindex, nofollow, noai, noimageai',
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+      ...FILM,
+    });
+  }
   if (p === '/status' || p === '/status.json') {
     const now = health();
     return p === '/status'
       ? plain(q, r, 200, 'Is Canopy working?', statusPage(now))
       : json(q, r, 200, now, { 'access-control-allow-origin': '*' });
   }
+  /* a link that lets somebody help with a page, or gives it to them */
+  const jo = /^\/join\/([\w-]{22})$/.exec(p);
+  if (jo) {
+    slow('jp' + ip(q), 120, 10);
+    r.setHeader('cache-control', 'private, no-store');
+    r.setHeader('referrer-policy', 'same-origin');
+    r.setHeader('x-robots-tag', 'noindex, noai');
+    const o =
+      M === 'POST'
+        ? await joined(
+            q,
+            jo[1]!,
+            ses.who(q),
+            async (url) => (await API['POST /api/import']!(q, { url }, null)) as object,
+          )
+        : joinPage(jo[1]!, ses.who(q));
+    return typeof o === 'string' ? go(r, o) : plain(q, r, o.code || 200, o.title, o.html);
+  }
+  const rp = /^\/report\/([\w-]{22})$/.exec(p);
+  if (rp) {
+    slow('rp1' + ip(q), 120, 10);
+    const o = reportPage(rp[1]!, u.searchParams.get('m') || '');
+    if (!o) return lost(q, r);
+    return send(
+      q,
+      r,
+      200,
+      TYPE['.html'],
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${E(o.title)}</title><meta name="robots" content="noindex"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/paper.css"></head><body style="--c:#b3124f;--g:#ff7f97">${o.html}<script src="/build/public.js" defer></script></body></html>`,
+      {
+        'x-robots-tag': 'noindex, noai, noimageai',
+        'cache-control': 'private, no-store',
+        'referrer-policy': 'no-referrer',
+      },
+    );
+  }
   if (p === '/ideas') {
     if (M === 'POST') {
       return go(r, await idea(q, ses.who(q)));
     }
     return plain(q, r, 200, 'What should come next?', ideas(ses.who(q), u.searchParams.has('sent')));
+  }
+  if (['/programs', '/looks', '/partners'].includes(p)) {
+    const it = p === '/looks' ? prog.on('designers') : p === '/partners' ? prog.on('partners') : prog.any();
+    if (!it) return lost(q, r);
+    if (M === 'POST') return p === '/programs' ? go(r, await prog.program(q, ses.who(q))) : lost(q, r);
+    r.setHeader('cache-control', 'private, no-store');
+    return p === '/looks'
+      ? plain(q, r, 200, 'Looks by designers', prog.looks(ses.who(q)))
+      : p === '/partners'
+        ? plain(q, r, 200, 'Partners', prog.partners())
+        : plain(q, r, 200, 'Do more with Canopy', prog.programs(ses.who(q)));
   }
   if (p === '/picks') {
     return plain(q, r, 200, 'Picked this week', picks());
@@ -991,40 +1364,9 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     return plain(q, r, 200, x.title, typeof x.html === 'function' ? x.html(Date.now()) : x.html);
   }
   if (p === '/directory' || p === '/directory.json') {
-    const w = (u.searchParams.get('q') || '').slice(0, 80);
-    const n = Math.max(0, Math.min(400, parseInt(u.searchParams.get('page') || '') || 0));
-    const l = find(w, n * 24);
-    const more = l.length > 24;
-    const x = l.slice(0, 24).map((z) => ({ ...z, live: kind<Public>(JSON.parse(z.live)) }));
-    if (p.endsWith('n')) {
-      return fresh(
-        q,
-        r,
-        TYPE['.json']!,
-        JSON.stringify({
-          results: l
-            .slice(0, 24)
-            .filter((z) => JSON.parse(z.live).ai !== false)
-            .map((z) => forAgent(z).json),
-          next: more ? `${at()}/directory.json?${new URLSearchParams({ q: w, page: String(n + 1) })}` : null,
-        }),
-      );
-    }
-    return plain(
-      q,
-      r,
-      200,
-      'Find someone',
-      '<h1>Find someone</h1><p class="lead"><a href="/picks">Picked this week</a></p><form action="/directory"><input name="q" aria-label="Job, name or town" placeholder="Job or town" maxlength="80" value="' +
-        E(w) +
-        '"><button>Search</button></form>' +
-        (x.length
-          ? `<ul>${x.map((z) => `<li><a href="/${z.slug}">${z.live.photo ? `<img alt="" src="${E(z.live.photo)}">` : `<i>${E((z.live.name.match(/[\p{L}\p{N}]/u) || [''])[0]!)}</i>`}<span><b>${E(z.live.name)}</b>@${z.slug}, ${E(R.at(z.live))}</span></a></li>`).join('')}</ul>`
-          : `<p>${w ? 'Nobody listed matches that yet.' : 'Nobody is listed yet.'}</p>`) +
-        (more
-          ? `<p><a class="b" href="/directory?${E(String(new URLSearchParams({ q: w, page: String(n + 1) })))}">More</a></p>`
-          : ''),
-    );
+    slow('dir' + ip(q), 240, 10);
+    if (p.endsWith('n')) return fresh(q, r, TYPE['.json']!, directoryJson(u.searchParams));
+    return plain(q, r, 200, 'Find someone', directoryPage(u.searchParams));
   }
   const bk = cal && p.match(/^\/@?([\w-]{3,40})\/book\/?$/);
   if (bk && cal) {
@@ -1057,6 +1399,19 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     const o = cal.page(of, Object.fromEntries(u.searchParams), me);
     return send(q, r, o.status, o.type!, o.text!, { ...o.head, ...(o.frame ? FRAMED : {}) });
   }
+  /* photos and facts in one ZIP, for somebody who writes about them */
+  const pk = p.match(/^\/([\w-]{3,40})\/press$/);
+  if (pk) {
+    slow('pk' + ip(q), 20, 60);
+    const k = pressKit(pk[1]!);
+    if (!k) return lost(q, r);
+    if (learns(q)) return send(q, r, 403, TYPE['.txt'], 'This press kit is for people.\n', QUIET);
+    return send(q, r, 200, 'application/zip', zip(k.files), {
+      'content-disposition': `attachment; filename="${k.name}"`,
+      'cache-control': 'public, max-age=300',
+      'x-robots-tag': 'noindex, noai',
+    });
+  }
   /* the page as a CV, for somebody who has to print or file it */
   const vi = p.match(/^\/@?([\w-]{3,40})\/cv\/?$/);
   if (vi) {
@@ -1085,6 +1440,24 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     r.setHeader('x-robots-tag', l.shy ? 'noindex, noai, noimageai' : 'noindex');
     return plain(q, r, 200, o.title, o.html);
   }
+  /* a demo that somebody wrote. Only inside their page: opened alone, it leads back there. */
+  const dm = p.match(/^\/([\w-]{3,40})\/demo\/(\d)$/);
+  if (dm) {
+    const x = bySlug(dm[1]);
+    const b =
+      x?.live &&
+      (JSON.parse(x.live) as Public).extra?.find(
+        (y) => y.k === 'demo' && (!y.lock || lent(p, u.searchParams.get('k') || '')),
+      );
+    const h = b && b.l[+dm[2]!]?.h;
+    if (!h) {
+      return lost(q, r);
+    }
+    if ((q.headers['sec-fetch-dest'] || 'iframe') !== 'iframe') {
+      return go(r, '/' + x.slug + '#try');
+    }
+    return send(q, r, 200, TYPE['.html']!, Buffer.from(h), BOXED);
+  }
   /* the page's own small picture */
   const ic = p.match(/^\/([\w-]{3,40})\/icon\.svg$/);
   if (ic) {
@@ -1093,20 +1466,107 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       ? fresh(q, r, TYPE['.svg']!, R.badge(JSON.parse(x.live)), { 'cache-control': 'public, max-age=3600' })
       : lost(q, r);
   }
+  /* the codes for the tables of a restaurant, ready to print */
+  const ts = p.match(/^\/([\w-]{3,40})\/tables$/);
+  if (ts) {
+    const x = bySlug(ts[1]);
+    const l: Public | null = x?.live ? kind<Public>(JSON.parse(x.live)) : null;
+    if (!x || !l?.extra?.some((b) => b.k === 'price' && !b.lock)) return lost(q, r);
+    const n = Math.max(1, Math.min(60, parseInt(u.searchParams.get('n') || '') || 8));
+    r.setHeader('x-robots-tag', 'noindex');
+    return plain(
+      q,
+      r,
+      200,
+      'Codes for your tables',
+      `<div class="tbs"><h1>Codes for your tables</h1><p>Print this page, cut it and put one on each table. Every order then says which table it is for.</p><form><label>How many tables? <input name="n" inputmode="numeric" value="${n}" maxlength="2"></label><button>Show them</button></form><div>${Array.from({ length: n }, (_, i) => `<figure>${code(`${at()}/${x.slug}/table/${i + 1}`)}<figcaption><b>Table ${i + 1}</b><span>${E(l.name)}</span></figcaption></figure>`).join('')}</div></div>`,
+    );
+  }
+  /* one part on an address of its own, and the price list of a restaurant for one table */
+  const tb = p.match(/^\/@?([\w-]{3,40})\/table\/([\w-]{1,8})\/?$/);
+  const wd = tb ? null : p.match(/^\/@?([\w-]{3,40})\/([a-z-]{3,20})\/?$/i);
+  let only: BlockKind | '' = '';
+  if (tb || wd) {
+    const x = bySlug((tb || wd!)[1]);
+    const l: Public | null = x?.live ? JSON.parse(x.live) : null;
+    if (l)
+      only = tb
+        ? l.extra?.some((b) => b.k === 'price' && !b.lock)
+          ? 'price'
+          : ''
+        : ownPart(l, wd![2]!.toLowerCase());
+    if (tb && !only) return x?.live ? go(r, '/' + x.slug) : lost(q, r);
+  }
+  /* the page as a printed portfolio */
+  const pf = p.match(/^\/@?([\w-]{3,40})\/print\/?$/i);
+  if (pf) {
+    const x = bySlug(pf[1]);
+    const whole: Public | null = x?.live ? JSON.parse(x.live) : null;
+    if (!x || !whole || (whole.adult && !/(^|;\s*)canopy-18=1/.test(q.headers.cookie || ''))) {
+      return x?.live ? go(r, '/' + x.slug) : lost(q, r);
+    }
+    if (whole.shy && learns(q)) {
+      return send(
+        q,
+        r,
+        403,
+        TYPE['.txt'],
+        'The owner does not allow this page to be used for AI training.\n',
+        QUIET,
+      );
+    }
+    const l = kind<Public>(whole);
+    const o = { base: at(), url: `${at()}/${x.slug}`, un: x.slug!, ...alive(x.id, l) };
+    return send(q, r, 200, TYPE['.html'], printPage(l, o), {
+      'x-robots-tag': l.shy ? 'noindex, noai, noimageai' : 'noindex',
+    });
+  }
+  /* everything on a page as one map */
+  const mp = p.match(/^\/@?([\w-]{3,40})\/map(\.json)?\/?$/i);
+  if (mp) {
+    const x = bySlug(mp[1]);
+    const whole: Public | null = x?.live ? JSON.parse(x.live) : null;
+    if (!x || !whole?.map || (whole.adult && !/(^|;\s*)canopy-18=1/.test(q.headers.cookie || ''))) {
+      return x?.live ? go(r, '/' + x.slug) : lost(q, r);
+    }
+    if (whole.shy && learns(q)) {
+      return send(
+        q,
+        r,
+        403,
+        TYPE['.txt'],
+        'The owner does not allow this page to be used for AI training.\n',
+        QUIET,
+      );
+    }
+    const l = kind<Public>(whole);
+    const o = { base: at(), url: `${at()}/${x.slug}`, un: x.slug!, ...alive(x.id, l) };
+    const w = world(l, o);
+    if (!enough(w)) return go(r, '/' + x.slug);
+    const inside = u.searchParams.get('in') === '1';
+    return mp[2]
+      ? json(q, r, 200, w)
+      : send(q, r, 200, TYPE['.html'], mapPage(l, o, w, inside), {
+          ...(inside ? FRAMED : {}),
+          ...(l.shy ? QUIET : {}),
+        });
+  }
   /* a short link of somebody's own: canopy/name/word */
   const sh = p.match(/^\/@?([\w-]{3,40})\/([a-z0-9][a-z0-9-]{0,29})\/?$/i);
-  if (sh) {
+  if (sh && !only) {
     const x = bySlug(sh[1]);
     const to = x?.live ? shortOf(x.id, sh[2]!.toLowerCase()) : '';
     if (!to) {
-      return lost(q, r);
+      /* the page is there, only not this part of it */
+      const l: Public | null = x?.live ? kind<Public>(JSON.parse(x.live)) : null;
+      return l && !l.adult ? send(q, r, 404, TYPE['.html'], gonePage(l, x!.slug!, sh[2]!)) : lost(q, r);
     }
     if (M === 'GET' && !quiet(q)) {
       hit(x!.id, 'short', sh[2]!.toLowerCase());
     }
     return go(r, to, { 'x-robots-tag': 'noindex' });
   }
-  const g = p.match(/^\/(@?[\w-]{3,40})(\.json)?\/?$/);
+  const g = (only ? '/' + p.split('/')[1] : p).match(/^\/(@?[\w-]{3,40})(\.json)?\/?$/);
   if (g) {
     const k = g[1]!.toLowerCase().replace(/^@/, '');
     const x = s.get<LiveRow>(
@@ -1116,7 +1576,7 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
     if (!x?.live) {
       return g[2] ? json(q, r, 404, { error: 'Not found' }) : lost(q, r);
     }
-    if (x.slug !== g[1] || p.endsWith('/')) {
+    if (x.slug !== g[1] || (p.endsWith('/') && !only)) {
       return go(r, `/${x.slug}${g[2] || ''}`);
     }
     const o = {
@@ -1128,10 +1588,15 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
       fans: fans(x.id),
       sure: sureOf(x.user, JSON.parse(x.live)),
       ...booking(x.user, x.slug),
+      ...(waysOf(x.user)?.mail ? { nudge: true } : {}),
       ...alive(x.id, JSON.parse(x.live)),
     };
-    const l = kind<Public>(JSON.parse(x.live));
-    const part = g[2] ? undefined : partFor(x.id, l, u.searchParams.get('for'));
+    const l = kind<Public>(
+      JSON.parse(x.live),
+      g[2] ? {} : { land: landOf(q), word: u.searchParams.get('to') || '', lens: u.searchParams.get('lens') },
+    );
+    if (only && !l.extra?.some((b) => b.k === only)) return go(r, '/' + x.slug);
+    const part = g[2] || only ? undefined : partFor(x.id, l, u.searchParams.get('for'));
     const crumbs = q.headers.cookie || '';
     /* two choices of a visitor, kept in their own browser: the easier page, and being old enough */
     for (const [k, name] of [
@@ -1144,6 +1609,12 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
           'set-cookie': `${name}=${v}; Path=/; SameSite=Lax; HttpOnly${v === '0' ? '; Max-Age=0' : k === 'easy' ? '; Max-Age=31536000' : ''}${secure ? '; Secure' : ''}`,
         });
       }
+    }
+    const lang = g[2] ? null : u.searchParams.get('lang');
+    if (lang && Object.hasOwn(TONGUES, lang)) {
+      return go(r, '/' + x.slug, {
+        'set-cookie': `canopy-lang=${lang}; Path=/; SameSite=Lax; HttpOnly; Max-Age=31536000${secure ? '; Secure' : ''}`,
+      });
     }
     if (l.adult && !g[2] && !/(^|;\s*)canopy-18=1/.test(crumbs)) {
       return plain(
@@ -1179,10 +1650,19 @@ export const route = async (q: Req, r: Res): Promise<unknown> => {
           r,
           200,
           TYPE['.html'],
-          /(^|;\s*)canopy-easy=1/.test(crumbs) ? easy(l, o) : R.html(l, { ...o, part }),
+          inTongue(
+            /(^|;\s*)canopy-easy=1/.test(crumbs)
+              ? easy(l, o)
+              : R.html(l, { ...o, part, ...(only ? { only } : {}), ...(tb ? { table: tb[2]! } : {}) }),
+            tongueOf(q),
+            l,
+            x.slug,
+            [o.notes, part?.t],
+          ),
           {
+            vary: 'Accept-Encoding, Accept-Language, Cookie',
             ...(l.shy ? QUIET : {}),
-            ...(l.extra?.some((b) => b.k === 'video' || b.k === 'place' || b.lock) ? FILM : {}),
+            ...(l.extra?.some((b) => ['video', 'place', 'demo'].includes(b.k) || b.lock) ? FILM : {}),
           },
         );
   }

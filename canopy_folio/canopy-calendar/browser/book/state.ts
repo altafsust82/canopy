@@ -6,6 +6,8 @@ import { many, t as word, w } from '../shared/say.ts';
 export type Extra = { id: string; name: string; mins: number; price: number };
 export type Kind = {
   id: string;
+  /** Not in the list: only an answer leads to it. */
+  hidden?: boolean;
   name: string;
   mins: number;
   place: Place;
@@ -16,6 +18,11 @@ export type Kind = {
   asks: Question[];
   extras: Extra[];
   months?: number[];
+  /** The visitor says what to pay, from the price up. */
+  pick?: boolean;
+  /** Everybody gets a table. areas: where they can sit, when there is a choice. */
+  table?: boolean;
+  areas?: string[];
   staff: { id: string; name: string }[];
 };
 export type Info = {
@@ -38,7 +45,13 @@ export type Info = {
   gifts: number[];
   /** must: paid by card before the visit counts. can: by card or at the visit. */
   card: '' | 'can' | 'must';
+  /** How many percent the card is asked for. The rest is for the visit. */
+  part?: number;
+  /** Can one reminder leave for somebody who does not finish? */
+  nudge?: boolean;
   once: boolean;
+  /** One question first; each answer opens a visit. */
+  route?: { ask: string; l: { say: string; type: string; staff: string }[] };
 };
 export type Ticket = {
   id: string;
@@ -66,6 +79,13 @@ export type Ticket = {
   gift: number;
   /** What the card is asked for, with tax. */
   total: number;
+  /** Only this part by card, and what is left for the visit. */
+  dep: number;
+  rest: number;
+  /** What was given back. */
+  given: number;
+  receipt: string;
+  table: string;
   card: '' | 'open' | 'paid';
   pay: string;
   /** Until when the time is kept for somebody who pays first. */
@@ -113,8 +133,15 @@ export const S = {
   made: '',
   answers: {} as Record<string, string | boolean>,
   agree: false,
+  nudge: false,
   staff: '',
   n: 1,
+  /** Where they want to sit. */
+  area: '',
+  /** What a practice booking showed. */
+  tried: null as unknown,
+  /** The time that is kept for them, and until when. */
+  hold: { key: '', until: 0 },
   extras: [] as string[],
   weeks: 0,
   times: 4,
@@ -157,9 +184,20 @@ export const picked = (): Extra[] => (S.type?.extras || []).filter((x) => S.extr
 export const mins = (): number =>
   (S.type?.mins || 0) + ((S.type?.seats || 1) > 1 || moving() ? 0 : picked().reduce((a, x) => a + x.mins, 0));
 const cents = (n: number) => Math.round(n * 100) / 100;
+/** What one person pays: the price, or what they wrote when that is more. */
+export const own = (): number => {
+  const t = S.type,
+    v = t?.pick ? Number((S.form.pay || '').replace(',', '.')) : 0;
+  return t ? Math.max(t.price, v > 0 && v <= 1e5 ? cents(v) : 0) : 0;
+};
+/** What the card is asked for now, when it is only a part. */
+export const partOf = (n: number): number => {
+  const p = S.info?.part ?? 100;
+  return p >= 100 ? n : Math.min(n, Math.max(1, cents((n * p) / 100)));
+};
 /** What it costs, before a code and after it. */
 export const costs = (): { full: number; total: number } => {
-  const visit = (S.type?.price || 0) * S.n,
+  const visit = own() * S.n,
     more = picked().reduce((a, x) => a + x.price, 0),
     times = Math.max(1, S.dates.filter((d) => d.free).length),
     one = cents(visit + more),

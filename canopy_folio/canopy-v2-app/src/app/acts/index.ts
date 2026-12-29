@@ -7,8 +7,11 @@ import { handActs } from '../hand.ts';
 import { lockActs } from '../locks.ts';
 import { postActs } from './post.ts';
 import { copyActs } from './copies.ts';
+import { roomActs } from './rooms.ts';
+import { pageActs } from '../pages.ts';
 import { eventActs } from './events.ts';
 import { shareActs } from './share.ts';
+import { speakActs } from '../speak.ts';
 
 export const acts = () => ({
   ...moveActs,
@@ -19,6 +22,9 @@ export const acts = () => ({
   ...lockActs,
   ...postActs,
   ...copyActs,
+  ...roomActs,
+  ...pageActs,
   ...eventActs,
   ...handActs,
+  ...speakActs,
 });

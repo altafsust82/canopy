@@ -46,7 +46,14 @@ if (me && !hush) {
   /* remembered from the first page on, also when somebody books before they write */
   came();
   camp();
-  const count = (o: { kind: string; from?: string; label?: string; camp?: string }) => {
+  const count = (o: {
+    kind: string;
+    from?: string;
+    label?: string;
+    camp?: string;
+    part?: string;
+    parts?: string[];
+  }) => {
     try {
       navigator.sendBeacon(
         '/api/hit',
@@ -69,13 +76,70 @@ if (me && !hush) {
     } catch {}
     count({ kind: 'view', from: h, ...(camp() ? { camp: camp() } : {}) });
   }
+  /* Which parts were really looked at: half of it, or half the screen, for a moment. Told once, when they leave. */
+  const spot = (e: Element | null): string => {
+    const x = e?.closest<HTMLElement>('[data-k],.sx,.pj,.tml,#message');
+    return !x
+      ? ''
+      : x.dataset.k ||
+          (x.id === 'message'
+            ? 'msg'
+            : x.classList.contains('sx')
+              ? 'svc'
+              : x.classList.contains('pj')
+                ? 'pj'
+                : 'tml');
+  };
+  const read = new Set<string>();
+  const told = new Set<string>();
+  const KEEP = 'read-' + me;
+  try {
+    for (const k of (sessionStorage.getItem(KEEP) || '').split(',')) if (k) told.add(k);
+  } catch {}
+  const tell = () => {
+    const l = [...read].filter((k) => !told.has(k)).slice(0, 40);
+    if (!l.length) return;
+    l.forEach((k) => told.add(k));
+    try {
+      sessionStorage.setItem(KEEP, [...told].join());
+    } catch {}
+    count({ kind: 'read', parts: l });
+  };
+  if (typeof IntersectionObserver === 'function') {
+    const wait = new Map<Element, ReturnType<typeof setTimeout>>();
+    const io = new IntersectionObserver(
+      (l) =>
+        l.forEach((x) => {
+          const on = x.intersectionRatio >= 0.5 || x.intersectionRect.height >= innerHeight * 0.45;
+          clearTimeout(wait.get(x.target));
+          if (on) {
+            wait.set(
+              x.target,
+              setTimeout(() => {
+                read.add(spot(x.target));
+                io.unobserve(x.target);
+              }, 1200),
+            );
+          }
+        }),
+      { threshold: [0, 0.15, 0.3, 0.5, 0.75, 1] },
+    );
+    document
+      .querySelectorAll('main [data-k],main .sx,main .pj,main .tml,#message')
+      .forEach((e) => io.observe(e));
+    setTimeout(() => read.add('in'), 1500);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') tell();
+    });
+    addEventListener('pagehide', tell);
+  }
   document.addEventListener(
     'toggle',
     (e) => {
       const t = hit(e) as HTMLDetailsElement;
       const l = t.dataset?.sx;
       if (l && t.open) {
-        count({ kind: 'tap', label: l });
+        count({ kind: 'tap', label: l, part: spot(t) });
       }
     },
     true,
@@ -120,6 +184,8 @@ if (me && !hush) {
                               : '');
       if (!l && /^https?:/.test(u)) {
         l =
+          d.en ||
+          a.querySelector<HTMLElement>('[data-en]')?.dataset.en ||
           a.getAttribute('aria-label') ||
           (a.querySelector('b') || a.querySelector('span') || a).firstChild?.textContent ||
           '';
@@ -129,7 +195,7 @@ if (me && !hush) {
         l = 'Website';
       }
       if (l) {
-        count({ kind: 'tap', label: l });
+        count({ kind: 'tap', label: l, part: spot(a) });
       }
     },
     true,

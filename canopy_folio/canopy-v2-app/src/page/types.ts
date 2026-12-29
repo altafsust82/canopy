@@ -1,5 +1,5 @@
 /* What goes into drawing a page, and what the styles hand to each other. */
-import type { Block, Detail, Moment, Note, OwnLink, Pic, Post, Project, Said } from '../types.ts';
+import type { BlockKind, Block, Detail, Moment, Note, OwnLink, Pic, Post, Project, Said } from '../types.ts';
 import type { Kind } from './library.ts';
 
 /** Everything about the owner that a page may show. All of it is optional: a page is finished with only a name. */
@@ -31,6 +31,20 @@ export type Me = {
   fans?: string;
   /** Proof: true for their website, "mail" for a business email. */
   sure?: boolean | 'mail';
+  /** Accounts the network itself says are theirs, with numbers when they show them. */
+  /** Newer numbers from an open list, in place of the same ones on the page. */
+  counts?: { v: string; t: string }[];
+  tied?: {
+    k: string;
+    net: string;
+    who: string;
+    u: string;
+    show: boolean;
+    day: number;
+    n?: number;
+    views?: number;
+    rate?: number;
+  }[];
   tone?: string;
   font?: string;
   shade?: string;
@@ -42,12 +56,33 @@ export type Me = {
   pics?: Record<string, Pic>;
   order?: boolean;
   hand?: boolean;
+  /** There is a map of the page. */
+  map?: boolean;
+  pace?: string;
+  mood?: string;
+  stick?: string;
+  adult?: boolean;
+  face?: string;
+  css?: string;
+  /** Applause: whether visitors can give it, and how much there is for each thing. */
+  clap?: boolean;
+  claps?: Record<string, Record<string, number>>;
+  /** The newest letter of their newsletter, to read before signing up. */
+  issue?: Post;
+  /** This is the page of one part, not the whole page. */
+  only?: BlockKind;
   extra?: Block[];
   /** Newest posts for each address in the "latest" part. */
   posts?: Record<string, Post[]>;
   /** Guest book notes the owner let in, and reviews by real customers. */
   notes?: Note[];
   said?: Said[];
+  /** How many are in a group, for each invitation. */
+  clubs?: Record<string, { n: number; on: number }>;
+  /** The people they recommend, by @name. */
+  pals?: Record<string, { n: string; j: string; p: string }>;
+  /** How many said they are coming, for each date. */
+  going?: Record<string, number>;
   /** Booking: where, whether it is the main button, for which services, and the next free time. */
   book?: string;
   bookMain?: boolean;

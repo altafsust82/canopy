@@ -4,6 +4,7 @@ import { $, calm, type Trouble } from './dom.ts';
 import { J, S } from './state.ts';
 import { fromExport } from '../google.ts';
 import { zip } from '../zip.ts';
+import { fromLinkedIn, WANTED } from '../linkedin.ts';
 import type { Cv } from '../cv/read.ts';
 import type { Found } from './types.ts';
 import { read } from './nets.ts';
@@ -13,15 +14,23 @@ import { go } from './flow.ts';
 import { mark } from './road.ts';
 import { say } from './say.ts';
 
-type Ask = { url?: string; urls?: string[]; file?: string; zip?: boolean; paste?: boolean; google?: string };
+type Ask = {
+  url?: string;
+  urls?: string[];
+  file?: string;
+  zip?: boolean;
+  paste?: boolean;
+  google?: string;
+  tie?: string;
+};
 export const fetch1 = (b: Ask, pics: string[] = []) => {
-  if (!b.file && !b.url && !b.urls && b.google === undefined) {
+  if (!b.file && !b.url && !b.urls && b.google === undefined && !b.tie) {
     $('#bx')!.textContent = 'Paste a link first.';
     return $('#bu')!.focus();
   }
   S.bu = b.urls ? '' : b.url || S.bu;
   S.bus = b.urls || [];
-  S.bk = b.google === undefined ? '' : 'google';
+  S.bk = b.google === undefined && !b.tie ? '' : 'google';
   return found(async () => {
     const o: Found = await api('POST', '/api/import', b);
     return pics.length ? { ...o, pics } : o;
@@ -73,6 +82,17 @@ export const cv = (f: Blob) => {
 /* the file somebody downloaded from Google: one part describes the business, the pictures are beside it */
 export const archive = async (f: File) => {
   const l = await zip(f);
+  /* the data somebody asked LinkedIn for. Only the lists about themselves are opened, here on this device. */
+  const own = l.filter((e) => WANTED.test(e.name) && e.size < 3e6);
+  if (own.some((e) => /(profile|positions)\.csv$/i.test(e.name))) {
+    const files: Record<string, string> = {};
+    for (const e of own) files[WANTED.exec(e.name)![1]!.toLowerCase()] ??= await (await e.open()).text();
+    const o = fromLinkedIn(files, { netOf, jobs: J.map((j) => j.name) });
+    if (o) {
+      S.bk = 'cv';
+      return () => found(async () => ({ ...o, feel: '', photo: '', left: 0, cv: true }));
+    }
+  }
   const small = l.filter((e) => /\.json$/i.test(e.name) && e.size < 2e6);
   const maybe = small.filter((e) => /business|my business|location/i.test(e.name));
   for (const e of [...maybe, ...small].slice(0, 80)) {
@@ -182,7 +202,7 @@ export const cards = (l: File[]) => {
   });
 };
 
-const found = async (get: () => Promise<Found>, paste = false) => {
+export const found = async (get: () => Promise<Found>, paste = false) => {
   S.word = '';
   go('bringing');
   const w = (t: number | undefined) => new Promise((r) => setTimeout(r, calm() ? 0 : t));
@@ -224,6 +244,8 @@ const found = async (get: () => Promise<Found>, paste = false) => {
       o.hours && 'Found your opening hours',
       o.pics?.length &&
         `Found ${o.pics.length} ${S.bk === 'cards' ? 'card' : 'photo'}${o.pics.length === 1 ? '' : 's'}`,
+      o.nums?.length && 'Found how often your work is cited',
+      o.said?.length && `Found ${o.said.length} review${o.said.length === 1 ? '' : 's'}`,
       n && `Found ${n} link${n === 1 ? '' : 's'}`,
     ].filter((x) => typeof x === 'string' && x)) {
       line(t as string);
@@ -235,7 +257,7 @@ const found = async (get: () => Promise<Found>, paste = false) => {
     }
     S.got = o;
     S.feel = S.tapb ? 'tap' : o.feel || '';
-    S.drop = { mail: 1, tel: 1 };
+    S.drop = { mail: 1, tel: 1, mates: 1 };
     /* the same work as photos and as a list is once too often. The list waits for a tick. */
     o.feeds?.forEach((x, i) => /dribbble/.test(x.u) && o.pics?.length && (S.drop['f:' + i] = 1));
     o.more.slice(12).forEach((m: any, i: number) => (S.drop['m:' + (i + 12)] = 1));

@@ -210,7 +210,7 @@ test('over all pages: by work, town, price and day, and only those who are liste
   s = await tool('get_free_times', { username: 'benray' });
   assert.equal(s.error.code, 'no_such_part');
   r = await ai('GET', '/.well-known/canopy.json');
-  assert.equal(r.o.tools.length, 7);
+  assert.equal(r.o.tools.length, 8);
   assert.match(r.o.mcp.url, /\/mcp$/);
   assert.equal((await ai('GET', '/mcp')).s, 405);
   assert.equal((await nora('GET', '/api/calls')).o.calls[0].who, 'Claude');

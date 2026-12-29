@@ -3,6 +3,7 @@ import { esc } from '../dom.ts';
 import { mailOk } from '../../rules.ts';
 import { I, since, soon, svg } from '../icons.ts';
 import { S } from '../state.ts';
+import { replyHelp } from '../mind.ts';
 
 const none = (icon: string, title: string, words: string, go = '', button = ''): string =>
   `<div class="none"><i>${svg(icon, 34, 1.7)}</i><b>${title}</b><p>${words}</p>${button ? `<button class="btn w" data-fx="${go}">${button}</button>` : ''}</div>`;
@@ -28,7 +29,7 @@ const notes = (): string => {
   return `<ul class="crw">${l
     .map(
       (n) =>
-        `<li class="${n.shown ? '' : 'new'}" data-key="${n.id}"><p>${esc(n.body)}</p><small>${esc(n.name)}, ${since(n.at).toLowerCase()}${n.shown ? '' : ', not on your page'}</small>${n.answer ? `<p class="an"><b>You</b>${esc(n.answer)}</p>` : ''}<div>${n.shown ? act('nhide', n.id, 'Take it off', 'w') : act('nshow', n.id, 'Show it')}<details class="anw"><summary class="rb w">${n.answer ? 'Change answer' : 'Answer'}</summary><label class="nf"><span>Everybody can read this</span><textarea data-na="${n.id}" rows="2" maxlength="280">${esc(n.answer)}</textarea></label>${act('nans', n.id, 'Save answer')}</details>${act('ndrop', n.id, 'Delete', 'w')}</div></li>`,
+        `<li class="${n.shown ? '' : 'new'}" data-key="${n.id}"><p>${esc(n.body)}</p><small>${esc(n.name)}, ${since(n.at).toLowerCase()}${n.shown ? '' : ', not on your page'}</small>${n.answer ? `<p class="an"><b>You</b>${esc(n.answer)}</p>` : ''}<div>${n.shown ? act('nhide', n.id, 'Take it off', 'w') : act('nshow', n.id, 'Show it')}<details class="anw"><summary class="rb w">${n.answer ? 'Change answer' : 'Answer'}</summary><label class="nf"><span>Everybody can read this</span><textarea data-na="${n.id}" rows="2" maxlength="280">${esc(n.answer)}</textarea></label>${replyHelp(n.id, true)}${act('nans', n.id, 'Save answer')}</details>${act('ndrop', n.id, 'Delete', 'w')}</div></li>`,
     )
     .join('')}</ul>`;
 };

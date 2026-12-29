@@ -114,6 +114,29 @@ const other = http.createServer((q, r) => {
       '# bare\n\n[![x](y)](z)\n\nA very small server for people who like quiet things.\n\n- a list',
     );
   if (q.url === '/pub.orcid.org/v3.0/0000-0002-1825-0097/record') return void r.end(JSON.stringify(RECORD));
+  if (q.url!.startsWith('/api.openalex.org/authors/orcid:0000-0002-1825-0097'))
+    return void r.end(
+      JSON.stringify({
+        id: 'https://openalex.org/A5000',
+        orcid: 'https://orcid.org/0000-0002-1825-0097',
+        works_count: 41,
+        cited_by_count: 1204,
+        summary_stats: { h_index: 14 },
+      }),
+    );
+  if (q.url!.startsWith('/api.openalex.org/works?filter=author.id:A5000&')) {
+    const by = (...l: string[]) =>
+      ['A5000', ...l].map((x) => ({ author: { id: 'https://openalex.org/' + x, display_name: x } }));
+    return void r.end(
+      JSON.stringify({
+        results: [
+          { doi: 'https://doi.org/10.5555/NEW', cited_by_count: 12, authorships: by('Bo', 'Cy') },
+          { doi: 'https://doi.org/10.5555/old', cited_by_count: 1, authorships: by('Bo') },
+          { doi: null, cited_by_count: 3, authorships: by(...Array(30).fill('Di')) },
+        ],
+      }),
+    );
+  }
   if (q.url === '/ada.html')
     return html(
       '<title>Ada at home</title><meta property="og:site_name" content="Ada M"><meta name="description" content="Pots and pages."><a href="https://shop.example/pots">My pots</a><a href="https://lab.example/ada/">The lab</a><a href="https://www.instagram.com/adamoor/">me</a><a href="tel:+44 113 496 0000">Call</a>',
@@ -276,6 +299,19 @@ test('over a real server: GitHub, ORCID and a website at once, and the list stay
   assert.deepEqual(o.path[1], { y: '2019–now', t: 'Lecturer, Leeds School of Clay' });
   assert.deepEqual(o.badge, ['Kiln Medal']);
   assert.equal(o.feeds.length, 2);
+  /* how often the work is cited, and with whom */
+  assert.deepEqual(
+    o.nums.map((x: { v: string; t: string }) => [x.v, x.t.split(',')[0]]),
+    [
+      ['41', 'Published works'],
+      ['1,204', 'Citations'],
+      ['14', 'h-index'],
+    ],
+  );
+  assert.equal(o.mates, 'Bo (2)');
+  const papers = o.feeds.find((x: { t: string }) => x.t === 'Published work').posts;
+  assert.equal(papers[0].s, 'Clay Letters, 2024, cited 12 times');
+  assert.equal(papers[3].s, '2014, cited once');
   /* the lab is named by two pages and shows once; a link that runs code never does */
   assert.equal(o.more.filter((m: { u: string }) => /lab\.example/.test(m.u)).length, 1);
   assert.ok(!JSON.stringify(o).includes('javascript:'));

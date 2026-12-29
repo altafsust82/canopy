@@ -7,4 +7,5 @@ import './events/click.ts';
 import './events/type.ts';
 import './events/window.ts';
 import './events/more.ts';
+import './find.ts';
 import './start.ts';
